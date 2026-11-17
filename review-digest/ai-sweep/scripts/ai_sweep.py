@@ -6,7 +6,7 @@ evaluative adverbs, rhetorical scaffolding, sentences about the document
 itself. The law is a plain-prose discipline, scoped to its
 negative side: every sentence delivers a fact; no scaffolding, no
 self-credentialing, no evaluative filler. Voice mechanics (connective
-placement, em-dash austerity, sentence-length targets) are calibrated on
+placement, sentence-length targets) are calibrated on
 the operator's byline prose; a swept document may not be that voice, so
 they surface as notes, not fails.
 
@@ -14,7 +14,7 @@ This sweep runs two layers over the reader-facing prose:
 
   - a mechanical tell pass — stock AI filler ('it is worth noting',
     evaluative adverbs, 'delve', 'sheds light on', 'the problem is'),
-    with em-dashes and over-long sentences as non-failing notes;
+    with over-long sentences as non-failing notes;
   - a passage-scanner scan (--questions battery): every passage gets an ai_register
     score (0 = plain declarative … 3 = dominant machine register), a
     fact_free_sentences judgment, and a deliberation_leak probability —
@@ -133,10 +133,6 @@ STOCK_RES = [
                 r"highlight|underscor|sitting|dwelling|recalling|"
                 r"remember)\w*\b", re.I),
      "'worth X' filler"),
-    (re.compile(r"\b(?:notably|crucially|remarkably|importantly|"
-                r"interestingly|strikingly|tellingly|fundamentally)\b",
-                re.I),
-     "evaluative adverb"),
     (re.compile(r"\bdelv(?:e|es|ed|ing)\b", re.I), "'delve'"),
     (re.compile(r"\bshed(?:s|ding)? light\b|"
                 r"\bunderscor(?:e|es|ed|ing)\b|"
@@ -170,6 +166,20 @@ STOCK_RES = [
                 r"\bthat lands\b|\bhold space\b", re.I),
      "AI-casual register"),
 ]
+
+# Evaluative adverbs fail only mid-sentence. Sentence-initial ("Crucially,
+# the sample...") is the operator's own usage and passes.
+ADVERB_RE = re.compile(r"\b(?:notably|crucially|remarkably|importantly|"
+                       r"interestingly|strikingly|tellingly|fundamentally)\b",
+                       re.I)
+SENT_START_RE = re.compile(r"(?:^|[.!?:][\"'’”)\]]*)[\s>#*_\-\"'‘“(\[]*$")
+
+
+def mid_sentence_adverb(ln):
+    """True if an evaluative adverb appears anywhere but a sentence start."""
+    return any(not SENT_START_RE.search(ln[:m.start()])
+               for m in ADVERB_RE.finditer(ln))
+
 
 # Deliberation-leak hypotheses — the plumbing catalogue. A different
 # fault class from the stock tells: the prose can be perfectly declarative and still be
@@ -205,8 +215,6 @@ PLUMB_RES = [
                 re.I),
      "reconciliation gloss", True),
 ]
-
-EMDASH_RE = re.compile(r"—|(?<=\w)--(?=\w)| -- ")
 
 WORD_LIMIT = 30
 QUOTE_CHARS = set("\"'‘’“”")
@@ -388,14 +396,15 @@ def mechanical(lines, internal, is_yaml=False, plumb_on=True):
         for rx, label in STOCK_RES:
             if rx.search(ln):
                 flags.append((i, "fail", label, norm(ln)[:150]))
+        if mid_sentence_adverb(ln):
+            flags.append((i, "fail", "mid-sentence evaluative adverb",
+                          norm(ln)[:150]))
         if plumb_on:
             for rx, label, needs_digit in PLUMB_RES:
                 if needs_digit and not DIGIT_RE.search(ln):
                     continue
                 if rx.search(ln):
                     flags.append((i, "plumb", label, norm(ln)[:150]))
-        if EMDASH_RE.search(ln):
-            flags.append((i, "emdash", "em-dash", norm(ln)[:150]))
     for start, block in prose_blocks(lines, internal, is_yaml):
         for sent in sentences(block):
             if (prose_word_count(sent) > WORD_LIMIT
@@ -656,12 +665,8 @@ def main():
     fails, plumbs, n_ok = [], [], 0
 
     print("== MECHANICAL TELLS ==")
-    emdash_lines = []
     for lo, level, label, excerpt in mechanical(
             lines, internal, is_yaml, plumb_on=not a.no_plumbing):
-        if level == "emdash":
-            emdash_lines.append(lo)
-            continue
         if level == "fail":
             k = kept_keep(norm(lines[lo - 1]), keeps)
             if k:
@@ -685,10 +690,6 @@ def main():
         else:
             print(f"  note  L{lo} {label}")
             print(f"          {excerpt}")
-    if emdash_lines:
-        print(f"  note  em-dashes on {len(emdash_lines)} lines "
-              f"(plain prose is em-dash-sparse, ~1/1500 words): "
-              + ", ".join(f"L{l}" for l in emdash_lines))
 
     scan_dir = a.scan_dir or os.path.join(
         os.path.dirname(target) or ".", ".style-scan")

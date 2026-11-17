@@ -7,7 +7,7 @@ description: >-
   context, and records what the evidence establishes claim by claim. Use when asked
   to review a paper, audit a draft, or start a replication.
 metadata:
-  version: "0.9.4"
+  version: "0.9.5"
 ---
 
 # Review
@@ -57,7 +57,9 @@ their go (unattended, pull), then re-read this file. A clone held at a tag stays
    only the defective cells, run the shipped code unmodified, and save the data diff
    as the variant's patch.
    Always save a moments file (mean, sd, min, max, N of the corrected object and
-   the outcome, before and after), and list every result family that uses it when
+   the outcome, before and after) as JSON in the layout of `assets/moments.json`:
+   `check_manifest.py` reads `baseline` and `variant` `outcome_mean` and
+   `outcome_sd` to flag a variant that moves the outcome implausibly far. List every result family that uses it when
    it is shared (its `consumers:` line; see the code-and-data stage).
    A repair made only to get the authors' code to run is held to the same rule: run
    the unmodified code first and diff every output it produces; a repair that moves
@@ -88,7 +90,13 @@ their go (unattended, pull), then re-read this file. A clone held at a tag stays
    - **Power against the paper's own estimate** (simulate where no formula exists).
      A test that would seldom reject were the paper right says nothing by not
      rejecting; a degenerate test says nothing at all. A null, ours or the paper's,
-     is informative only for the range it excludes, never "exactly zero". An
+     is informative only for the range it excludes, never "exactly zero": the
+     values outside its equivalence interval (the 90% CI for a 5% test), never
+     a range read off an MDE. It shows an effect negligible only when that
+     interval lies inside a threshold fixed before the results, computed from
+     a cost–benefit break-even, or taken from outside the paper, and stated
+     beside it; otherwise state the interval's outer bound in outcome units
+     (`references/methods/fitzgerald_2026_equivalence_testing.md`). An
      estimator whose weak-identification-robust set is unbounded measures no
      magnitude: it neither supports the paper's size nor refutes it. Write such a
      result as what the data cannot say, with its numbers: "the data cannot say
@@ -183,8 +191,10 @@ lit/<Author>_<Year>_<ShortTitle>.pdf                            # other papers
   `python3 <review skill>/assets/deposit_inventory.py 04_replication_*/ --out review/deposit-inventory.json`
   first. Classify each file by the content the script probes, never by its filename.
 - Write `AGENTS.md` at the job root (heading, objective, packet list) and `00_INTAKE.md` (inventory, deposit status, version of
-  record, and `Suite version: <x>` copied from this skill's `metadata.version`, so a
-  later audit knows which requirements the run was given). `review/extracts/` holds the pdftotext dumps of the packet and of every
+  record, `Suite version: <x>` copied from this skill's `metadata.version`, and
+  `Run started: <YYYY-MM-DD>`, so a later audit knows which requirements the run was
+  given: the version names the next public release and does not move while it is in
+  progress, so the date separates the rows the run had from rows added later). `review/extracts/` holds the pdftotext dumps of the packet and of every
   `lit/` work the review quotes — later quote checks read only these.
 
 ## Job tree
@@ -215,31 +225,35 @@ from `work/scripts/`. All computation lives under `work/` — never `/tmp`.
 
 Run in order. Each stage is its own job: open its `SKILL.md` and produce its report
 and artifacts. Applicability is decided per result family (`NOT_APPLICABLE` with a
-reason), never for the paper as a whole.
+reason), never for the paper as a whole. The tag after each stage is the kind of task
+it is for model routing ("Agents and cost").
 
-1. **`paper/`** — no code. The version history (what moved between drafts), the
-   printed-table consistency pass (do the printed cells support the prose?), and the
+1. **`paper/`** *(analysis)* — no code. The version history (what moved between drafts), the
+   printed-exhibit consistency pass (do the printed cells and figures support the prose?), and the
    research-design critique (identification, confounders, controls).
-2. **`code-and-data/`** — the code read against the text (with the formula map), the
+2. **`code-and-data/`** *(analysis, as is each fired module)* — the code read against the text (with the formula map), the
    package executed and its anchors reproduced, the data audit, and the fragility
    battery with its design-specific modules.
-3. **`claims/`** — the claim ledger: for each load-bearing claim, how central it is,
+3. **`claims/`** *(analysis)* — the claim ledger: for each load-bearing claim, how central it is,
    whether it holds, what survives and what is not established, and the strongest
    defence. Provisional until the verdict stage.
-4. **`challenge/`** — required before any verdict. A fresh agent on the model the
+4. **`challenge/`** *(verdict)* — required before any verdict. A fresh agent on the model the
    operator's routing assigns to verdicts, never the context that wrote the stage
    reports (one agent per group of result families where the run is large), gets
    `challenge/SKILL.md`, the packet, and the evidence under test: every claim-ledger
    row verbatim, every finding in the stage and module reports, and every calculation
    the review built itself that a finding rests on, each with its evidence paths in
-   both directions. It rebuilds what it tests from the pristine deposit and the
+   both directions. `scripts/build_challenge_packet.py` writes it to
+   `work/challenge/evidence-under-test.md` (`--rows` for one group's rows); the
+   coordinator, which has seen the work under test, does not assemble it. It rebuilds what it tests from the pristine deposit and the
    printed page, and rules on each element in both directions: STANDS, STANDS WITH
    CHANGES, WRONG or ADD. It rules on evidence only. Before a WRONG or STANDS WITH
-   CHANGES ruling is relied on, a worker re-runs its load-bearing script and opens
-   the page it cites. Without `review/challenge-REPORT*.md` the run is `INTERIM`. A
+   CHANGES ruling is relied on, a worker *(mechanical)* re-runs its load-bearing
+   script and opens the page it cites, and records what it checked in
+   `work/challenge/rerun-check.md`. Without `review/challenge-REPORT*.md` the run is `INTERIM`. A
    run made before this stage existed gets it when it next feeds a publication or is
    next audited.
-5. **`verdict/`** — one fresh agent on the verdict model, given `verdict/SKILL.md` and
+5. **`verdict/`** *(verdict)* — one fresh agent on the verdict model, given `verdict/SKILL.md` and
    the inputs it names, writes `SYNTHESIS.md`: the final claim ledger, the
    design-level findings, the bottom line, the estimator table, the data-integrity
    rung, the findings, and the counts. It never sees the coordinator's reasoning.
@@ -337,7 +351,7 @@ model.
     effort for the challenge and verdict stages.
   - OpenAI: Luna or Terra for mechanical tasks, Terra or Sol for analysis, Astra for
     the challenge and verdict stages.
-  - A lead-and-worker harness (Devin Fusion, for example): the lead takes the
+  - A lead-and-worker harness (an orchestrator model directing a cheaper worker): the lead takes the
     coordinator and the verdict tier, the worker the mechanical tier, and analysis
     goes to whichever of the two is strong enough for it.
   - A model from a different family for the challenge stage, so that its errors are
@@ -348,9 +362,25 @@ model.
   acquisition list — that it can finish in well under a hundred tool calls. An agent
   past about eighty calls with work left writes its findings to their files and its
   state to `PROGRESS.md`, and stops; a fresh agent resumes from `PROGRESS.md`.
+- **Briefs never cap quotation.** Readers quote sources verbatim with the printed page
+  (`references/literature-protocol.md`, quote and page verification). A limit the
+  coordinating harness has on quotations in its own replies does not pass into a brief.
 - **The coordinator stays thin.** The agent that dispatches stages and modules reads
   their reports and the gate outputs, not their logs, scripts or page images. A check
-  it needs on a worker's output goes to another worker.
+  it needs on a worker's output goes to another worker. It briefs by pointer: the
+  skill file to open, the job root, the inputs, the outputs, the kind of task and any
+  run-specific facts. It does not read a stage's or module's `SKILL.md` or a gate
+  script to paraphrase them; the agent reads its own instructions.
+- **Every dispatch names its kind** — mechanical, analysis or verdict, as tagged on
+  each stage and step — and the coordinator sets the model the routing assigns to
+  that kind on the dispatch itself, not by default inheritance.
+- **Read the inputs in one turn.** An agent opens the inputs its brief lists in its
+  first turn, as one batch of parallel reads (by section where a file is long), not
+  one `cat` or `sed` per turn: every extra turn re-reads everything before it.
+- **Formats are in the skills.** Each artifact's columns are in `assets/`, the
+  moments file's layout in `assets/moments.json`, and each gate's checks in its
+  script's docstring (`--help`). Read a gate's code only when it fails with a message
+  you cannot act on.
 - **A subagent the harness bars from writing files** returns its report text in
   full; the coordinator saves it unchanged at the report's path.
 - **Never hold a large context across a wait.** The cache that makes re-reading cheap

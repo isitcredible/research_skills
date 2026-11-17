@@ -250,6 +250,76 @@ foreach r of local regions {
 Preserve the original sample rule inside each iteration and save results to a
 table rather than relying on console history.
 
+### Equivalence and three-sided tests (`tsti`)
+
+`tsti` (SSC, v1.0.0) runs the three-sided test on an estimate, its SE and the
+equivalence bounds. Method and how to set the bounds:
+`methods/fitzgerald_2026_equivalence_testing.md`.
+
+```stata
+ssc install tsti
+regress outcome treatment controls, vce(cluster assignment_id)
+local b  = _b[treatment]
+local se = _se[treatment]
+local df = e(df_r)               // G - 1 under vce(cluster)
+* bounds in the coefficient's units, fixed before running; numbers only,
+* expressions must be evaluated first (e.g. ln(1.05) = .04879016)
+tsti `b' `se' -0.05 0.05, df(`df')
+local eci_ub = real("`r(ECI_UB)'")   // r() results are string macros
+assert !missing(`eci_ub')            // bad input prints a message, exits rc 0
+```
+
+It prints the classic CI, the equivalence interval (ECI), a "TST confidence
+interval" and the three tests. Read conclusions off the ECI (inside the bounds:
+practically zero) and the classic CI (outside the bounds: practically
+significant). The TST interval is not the estimate's CI (in the worked example
+below it stops at the bound, 0.200); never quote it as one. Without `df()` the critical values are normal; pass the df of
+the design's inference: `e(df_r)` is set by `regress` and `reghdfe`, not by every
+estimator (`ivreg2` sets it only with `small`). Where the design's inference is
+not a t interval (wild-cluster bootstrap, robust bias-corrected RD,
+Anderson–Rubin), skip `tsti` and take the method's own 90% interval as the ECI.
+On invalid input (se ≤ 0, lower bound ≥ upper bound) `tsti` prints a message
+and exits without an error, leaving `r()` empty; the `assert` catches it. The
+test table's column says "z-statistic" even when `df()` is given. The help file's hours example passes the wage coefficient.
+
+### Bayesian bootstrap and the normal-approximation check (`bayesboot`, `rwgen bayes`)
+
+Stata 19+ (checked in StataNow 19.5). Method, the SK distance and what it does
+not license: `methods/andrews_moon_shapiro_2026_bayesian_bootstrap.md`.
+
+```stata
+* Commands that accept iweights (regress, and most ML estimators): the prefix works.
+* id(cluster_id) makes the weight constant within the cluster: the cluster scheme.
+bayesboot b = _b[treatment] r = (0.42/_b[treatment]), reps(10000) rseed(20261106) ///
+    id(cluster_id) saving(work/logs/bb_reps, replace): regress outcome treatment controls
+assert e(N_misreps) == 0
+
+* areg and xtreg, fe refuse iweights; every replicate fails. Generate the weights
+* and loop with aweights (xtreg, fe also needs them constant within panel, which
+* cluster weights are when units nest in clusters; reghdfe takes aweights too).
+rwgen bayes w, reps(10000) id(cluster_id) rseed(20261106)
+tempname h
+postfile `h' b using work/logs/bb_reps_fe, replace
+forvalues j = 1/10000 {
+    quietly areg outcome treatment controls i.year [aweight = w`j'], absorb(unit_id)
+    post `h' (_b[treatment])
+}
+postclose `h'
+```
+
+`bayesboot`'s results table prints a normal-based interval from the bootstrap
+SE. That is the normal under test, not the bootstrap's answer: take quantiles
+from the saved replicates.
+
+Then compare the replicates with the printed normal:
+`python3 ../scripts/sk_distance.py --replicates bb_reps.csv --column r --estimate
+<printed> --se <printed SE> --claim below:14 --plot pp.png` (export the saved
+`.dta` to CSV first; one `--claim` per bound the text reads off the interval). Under `iweight`s `regress` prints N = 0 and missing degrees of freedom
+because the weights sum to one: read the replicate coefficients, never the
+per-replicate SEs. `bayesboot` has no `cluster()` or `strata()` option. To audit
+an authors' own `bootstrap`, rerun it with `saving()`, then count `e(N_misreps)`
+and replicates exactly equal to zero.
+
 ## R
 
 ### Cluster-robust covariance
@@ -299,6 +369,27 @@ adjusted <- p.adjust(unadjusted_p_values, method = "holm")
 
 Holm requires the full, predeclared family of raw p-values. It does not reproduce
 a dependence-aware Romano–Wolf resampling scheme.
+
+### Equivalence and three-sided tests (`eqtesting::tst`)
+
+```r
+# CRAN eqtesting 0.1.1: tst(estimate, se, ROPE, df = NA, alpha = 0.05, plot = TRUE)
+ct <- fixest::coeftable(fit)            # fit clustered at the design's level
+res <- eqtesting::tst(estimate = ct["treatment", "Estimate"],
+                      se = ct["treatment", "Std. Error"],
+                      ROPE = c(-0.05, 0.05),   # fixed before running
+                      df = fixest::degrees_freedom(fit, "t"),  # G - 1 if clustered
+                      plot = FALSE)
+res$bounds       # TST CI, equivalence CI, classic CI
+res$test         # the three tests; "Relevant" marks the one that decides
+res$conclusion
+```
+
+`ROPE` given as one number is a symmetric half-width (`ROPE = 0.05` means
+±0.05). Same reading rules as `tsti` above: conclusions from the equivalence and
+classic intervals, never from the TST interval; omit `df` only for a
+large-sample normal test. Check: `tst(0.02, 0.1, ROPE = 0.2, df = 100)` gives the
+equivalence interval [−0.146, 0.186].
 
 ### Local-randomization RD
 
@@ -678,9 +769,11 @@ belongs only in the OVB-sensitivity record).
 relaimpo::calc.relimp(fit, type = "lmg", rela = FALSE)
 ```
 
-`rela = FALSE` reports shares of total variance (they sum to the model R²);
-`rela = TRUE` rescales to shares of explained variance — if reported, label it
-as such. `domir` generalizes dominance analysis to other model classes and
+`rela = FALSE` reports shares of total variance (they sum to the model R²); these
+are the shares to report. Never use `rela = TRUE`, and never divide hand-coded
+Shapley values by R²: that rescales to shares of explained variance, which sum to
+1 however poor the fit and are not reported, even labelled
+(`design-matrix.md`, denominator rule). `domir` generalizes dominance analysis to other model classes and
 custom fit statistics, which is one route to grouped/block decompositions.
 Stata's community `shapley2` covers the basic case.
 
@@ -697,6 +790,12 @@ weights and fixed effects: for weighted specifications, hand-code the weighted
 decomposition over block subsets and reconcile before reporting; for fixed
 effects, either include the FE as an explicit block or decompose the
 within-transformed data, and state which you did. Within shares sum to within R². To express them against original total outcome variance, scale by SST_within/SST_original with the same weights and sample, accounting separately for the FE contribution.
+
+A decomposition run on collapsed cells (cell means weighted by cell size) gets
+the explained sums of squares right, but its total sum of squares leaves out the
+variance within cells. Divide by the individual-level total sum of squares, from
+the microdata; hand-coded, the share is `lmg[block] / tss_individual`, never
+`lmg[block] / r2_full` and never `lmg[block] / tss_cells`.
 
 If no Shapley/LMG implementation can be run or reimplemented for the estimator,
 mark the check `NOT_RUN` — do not invent a PROXY from

@@ -184,6 +184,98 @@ class CoverageTest(_JobRootCase):
         self.assertIn("FAIL printed ref 'Figure 2'", out)
         self.assertEqual(rc, 1)
 
+    def test_figure_logged_not_run_fails(self):
+        build_root(self.root, surface="Figure 4 maps the flows.\n",
+                   ledgers={"analysis/code-and-data/feasibility-matrix.csv":
+                            "exhibit,inputs,status\n\"Figure 1, Figure 4\",make_map.jl,"
+                            "\"available; not run (descriptive maps)\"\n"})
+        rc, out, rows = self.run_cov()
+        self.assertEqual(rows["Figure 4"]["status"], "unchecked")
+        self.assertIn("logged but never checked", out)
+        self.assertEqual(rc, 1)
+
+    def test_figure_not_run_plus_checked_row_covered(self):
+        build_root(self.root, surface="Figure 4 maps the flows.\n",
+                   ledgers={"analysis/code-and-data/feasibility-matrix.csv":
+                            "exhibit,inputs,status\nFigure 4,make_map.jl,available; not run\n",
+                            "analysis/code-and-data/battery-manifest.csv":
+                            "id,family,state\nF4-1,Figure 4 rebuilt from deposit,done\n"})
+        rc, out, rows = self.run_cov()
+        self.assertEqual(rows["Figure 4"]["status"], "covered")
+        self.assertEqual(rc, 0, out)
+
+    def test_exhibit_id_is_not_a_prefix_match(self):
+        build_root(self.root, surface="Table I and Table II; Figure 1 and Figure 11.\n",
+                   ledgers={"analysis/code-and-data/battery-manifest.csv":
+                            "id,family,state\nT1,Table I,NOT_RUN\nT2,Table II,done\n"
+                            "F1,Figure 1,NOT_RUN\nF11,Figure 11 rebuilt,done\n",
+                            "analysis/literature/sources.csv":
+                            "source,note\nBook,Figures 1.1-1.4 use city data; see fig1.png\n"})
+        rc, out, rows = self.run_cov()
+        self.assertEqual(rows["Table I"]["status"], "unchecked")
+        self.assertEqual(rows["Figure 1"]["status"], "unchecked")
+        self.assertEqual(rows["Table II"]["status"], "covered")
+        self.assertEqual(rows["Figure 11"]["status"], "covered")
+        self.assertEqual(rc, 1)
+
+    def test_end_states_resolve_despite_not_run_wording(self):
+        build_root(self.root, surface="Figure 3, Figure 7, Table 1 and Table 2.\n",
+                   ledgers={"analysis/code-and-data/battery-manifest.csv":
+                            "id,family,note,state\n"
+                            "F3,Figure 3,rebuilt from deposit: not reproduced (gap 0.4),NONREPRODUCED\n"
+                            "F7,Figure 7,raw file not shipped so not run (listing: x),BLOCKED\n"
+                            "T1,Table 1,descriptive statistics only; all cells reproduced,done\n"
+                            "T2,Table 2,shipped do-file does not run; one-line patch,done\n"})
+        rc, out, rows = self.run_cov()
+        for ref in ("Figure 3", "Figure 7", "Table 1", "Table 2"):
+            self.assertEqual(rows[ref]["status"], "covered", ref)
+        self.assertEqual(rc, 0, out)
+
+    def test_unexamined_wordings_and_abbreviations_fail(self):
+        build_root(self.root, surface="Figure 4 and Figure 5 and Figure 6.\n",
+                   ledgers={"analysis/code-and-data/feasibility-matrix.csv":
+                            "exhibit,status\nFig. 4,pending\nFigure 5a,TODO\n"
+                            "\"Figure 6\nevent study\",\"available;\nnot yet run\"\n"})
+        rc, out, rows = self.run_cov()
+        for ref in ("Figure 4", "Figure 5", "Figure 6"):
+            self.assertEqual(rows[ref]["status"], "unchecked", ref)
+        self.assertEqual(rc, 1)
+
+    def test_claims_report_citation_is_not_a_status(self):
+        build_root(self.root, surface="Figure 4 maps the flows.\n",
+                   ledgers={"analysis/code-and-data/feasibility-matrix.csv":
+                            "exhibit,status\nFigure 4,available; not run\n",
+                            "review/claims-REPORT.md":
+                            "# Claims\n\nThe paper reads Figure 4 as showing a collapse.\n"})
+        rc, out, rows = self.run_cov()
+        self.assertEqual(rows["Figure 4"]["status"], "unchecked")
+        self.assertEqual(rc, 1)
+
+    def test_prose_end_words_and_file_names_do_not_resolve(self):
+        build_root(self.root, surface="Figure 1, Figure 4, Figure 5 and Figure 6.\n",
+                   ledgers={"analysis/code-and-data/battery-manifest.csv":
+                            "id,family,artifact,note,state\n"
+                            "F1,Figure 1,x,,NOT_RUN\nB2,other,`fig1_rows.log`,,done\n"
+                            "F4,Figure 4,x,,not run; still to be done\n"
+                            "F5,Figure 5,x,uses income proxy,not run\n"
+                            "F6,Figure 6,x,,not yet reproduced; not run\n",
+                            "analysis/claims/claim-ledger.csv":
+                            "id,claim,evidence\nCL1,collapse,(Figure 4)\n"})
+        rc, out, rows = self.run_cov()
+        for ref in ("Figure 1", "Figure 4", "Figure 5", "Figure 6"):
+            self.assertEqual(rows[ref]["status"], "unchecked", ref)
+        self.assertEqual(rc, 1)
+
+    def test_chapter_numbers_panels_and_ranges_match(self):
+        build_root(self.root, surface="Figure 1.1, Figure 4 and Table I.\n",
+                   ledgers={"analysis/code-and-data/battery-manifest.csv":
+                            "id,family,state\nF11,Figure 1.1 rebuilt,done\n"
+                            "F4,Figure 4A rebuilt,done\nT,Table I-III rebuilt,done\n"})
+        rc, out, rows = self.run_cov()
+        for ref in ("Figure 1.1", "Figure 4", "Table I"):
+            self.assertEqual(rows[ref]["status"], "covered", ref)
+        self.assertEqual(rc, 0, out)
+
     def test_figure_prose_only_warns(self):
         build_root(self.root, surface="Figure 2 plots the series.\n",
                    ledgers={"analysis/code-and-data/formula-map.csv":

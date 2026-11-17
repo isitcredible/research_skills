@@ -387,9 +387,11 @@ own estimates and say so.
   covariates and clustering, against an effect fixed from outside the data —
   never the paper's own estimate. Conventional-variance power is not
   admissible. Without the data, the MDE at 80% power and two-sided α = 0.05
-  is approximately 0.71 × the width of the printed RBC interval. A null whose
-  MDE exceeds the smallest effect the paper claims to rule out is
-  uninformative about it (`cattaneo_titiunik_vazquezbare_2019_rd_power.md`).
+  is approximately 0.71 × the width of the printed RBC interval. The MDE is a
+  design diagnostic; what a null rules out is read off its 90% RBC interval
+  (`rdrobust …, level(90)`) against a stated threshold
+  (`cattaneo_titiunik_vazquezbare_2019_rd_power.md`,
+  `fitzgerald_2026_equivalence_testing.md`).
   For local-randomization headlines, use randomization power instead.
 - **Spatial dependence** — for geographic RDDs, apply the battery's spatial
   record to the paper's own pooled border regression. For `rd2d` fits report

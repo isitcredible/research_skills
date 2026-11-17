@@ -63,6 +63,21 @@ everything under review/extracts/ counts as accepted.
 
 Matching ignores zero-width characters and rejoins words hyphenated
 at a line break (`enrol-\nment` = `enrolment`), on both sides.
+
+ISSUES.facts.md, the judgment pass's record, holds three kinds of line:
+  - an elision disposition: a line containing the elided quote's first
+    30 characters, saying no negation or qualifying clause was dropped;
+  - an outside-match ruling: a `backticked` phrase of 15+ characters
+    from the flagged line, plus the reason (a backticked phrase of that
+    length anywhere in the file acts as a ruling — keep ledger wording
+    out of backticks unless it is one);
+  - the gate line, which this script never reads; render_digest.py
+    --finalize checks it (format in its docstring):
+      gate: fresh-context — <date> — sha256:<first-12> — <saved output path>
+      gate: operator|in-context — <date> — sha256:<first-12>
+    with `— scope: since <old-12>` appended on a re-pass scoped to the
+    changes since an earlier ruled revision.
+Exit 0 from this script says nothing about the gate line.
 """
 import argparse
 import fnmatch

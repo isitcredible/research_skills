@@ -407,3 +407,73 @@ def test_provenance_line_under_title_in_html_and_markdown(tmp_path):
     assert html.index(rd.PROVENANCE) > title
     assert html.index(rd.PROVENANCE) < html.index("<h2>Summary</h2>")
     assert json.dumps(f"*{rd.PROVENANCE}*")[1:-1] in html
+
+
+# ---- a scoped re-pass must extend a ruling kept in the same file ------------
+OLD = "cd" * 6
+
+
+@pytest.mark.parametrize("lines,ok", [
+    ([f"superseded: gate: fresh-context — 2026-11-16 — sha256:{OLD} — work/fresh/out.md",
+      f"gate: fresh-context — 2026-11-17 — sha256:{SHA[:12]} — work/fresh/out.md — scope: since {OLD}"], True),
+    ([f"gate: operator — 2026-11-17 — sha256:{SHA[:12]} — scope: since {OLD}",
+      f"superseded: gate: operator — 2026-11-16 — sha256:{OLD}"], True),
+    ([f"gate: fresh-context — 2026-11-17 — sha256:{SHA[:12]} — work/fresh/out.md — scope: since {OLD}"], False),
+    ([f"gate: operator — 2026-11-17 — sha256:{SHA[:12]} — scope: since {SHA[:12]}"], False),
+    ([f"superseded: gate: operator — 2026-11-16 — sha256:{OLD}",
+      f"gate: operator — 2026-11-17 — sha256:{SHA[:12]} — scope: since {OLD[:8]}"], False),
+])
+def test_scoped_gate_record(tmp_path, lines, ok):
+    write(tmp_path, {"work/fresh/out.md": "x\n", "ISSUES.facts.md": "\n".join(lines) + "\n"})
+    assert rd.gate_record(str(tmp_path / "ISSUES.facts.md"), SHA, rd.PASS_MODES) is ok
+
+
+# ---- the step-7 verify record is its own saved output -----------------------
+@pytest.mark.parametrize("body,ok", [
+    (f"Passed.\n\ngate: fresh-context — 2026-11-17 — sha256:{SHA[:12]}\n", True),
+    (f"gate: in-context — 2026-11-17 — sha256:{SHA[:12]}\n", True),
+    (f"gate: manual pass — 2026-11-17 — sha256:{SHA[:12]}\n", False),
+    ("gate: fresh-context — 2026-11-17 — sha256:ffffffffffff\n", False),
+    (None, False),
+])
+def test_verify_recorded(tmp_path, body, ok):
+    if body is not None:
+        write(tmp_path, {rd.VERIFY_RECORD: body})
+    refusals = []
+    rd.verify_recorded(str(tmp_path), SHA, refusals)
+    assert (refusals == []) is ok
+
+
+# ---- nothing internal or unrendered reaches the digest ----------------------
+def _issue(body):
+    return [{"rank": 1, "body_raw": body}]
+
+
+@pytest.mark.parametrize("body,needle", [
+    ("Text.\n\nsources: review/x.md\n", "internal field `sources:`"),
+    ("Text.\n\n- severity-reason: the kernel\n", "internal field `severity-reason:`"),
+    ("A **bold claim that never closes.\n", "unclosed bold marker"),
+    ("A `code span that never closes.\n", "unclosed code span"),
+    ("See [the table](.\n", "broken link"),
+])
+def test_render_problems_flag(body, needle):
+    probs = rd.render_problems(_issue(body), {"Summary": "s", "Assessment": "a"})
+    assert any(needle in p for p in probs), probs
+
+
+@pytest.mark.parametrize("body", [
+    "Plain text with **bold** and `a ** b` in code.\n",
+    "The evidence: is printed on p. 3, mid-line.\n",
+    "Evidence: capitalised prose is not a field.\n",
+    "```\nsources: inside a fence\n**\n```\n",
+])
+def test_render_problems_clean(body):
+    assert rd.render_problems(_issue(body), {"Summary": "s", "Assessment": "a"}) == []
+
+
+@pytest.mark.parametrize("body", [
+    "The headline (−0.215***, SE 0.05) and 58.46** → 48.81 (p = .101).\n",
+    "Collateral×Post +2.679***/+2.812***; (0.887)** in col 2.\n",
+])
+def test_significance_stars_are_not_markup(body):
+    assert rd.render_problems(_issue(body), {"Summary": "s", "Assessment": "a"}) == []

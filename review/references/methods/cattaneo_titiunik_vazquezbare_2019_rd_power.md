@@ -158,13 +158,16 @@ Confirm in the installed help.
   report the MDE at 80% power with two-sided α = 0.05.
 - **Quick check without data** (*inference*, from the RBC power function
   on p. 217, ignoring the opposite tail): se_rbc ≈ (RBC CI width)/3.92,
-  and MDE₈₀ ≈ 2.80 × se_rbc ≈ 0.71 × the RBC CI width. If the MDE exceeds
-  the smallest effect the paper says it rules out, the null is
-  uninformative about that effect.
-- **What a failure costs.** An underpowered null is reported as
-  'inconclusive at effects below the MDE', not as evidence of no effect. A
-  paper that claims to rule out an effect smaller than its MDE has
-  overclaimed.
+  and MDE₈₀ ≈ 2.80 × se_rbc ≈ 0.71 × the RBC CI width. The MDE describes
+  what the design can detect; it does not decide what a null rules out.
+- **What a null rules out.** The values outside its 90% RBC interval
+  (`rdrobust …, level(90)`), judged against a stated threshold
+  (`fitzgerald_2026_equivalence_testing.md`). A null whose 90% RBC interval
+  still contains effects the paper says it rules out is inconclusive at
+  those effects, not evidence of no effect; a paper that claims to rule them
+  out has overclaimed. An MDE above the claimed bound does not by itself
+  show this: an estimate near zero can bound the effect below a value
+  smaller than the MDE.
 - **Scope.** These tools do not give a detectable effect for the density
   or balance tests. A non-rejected `rddensity` test needs its own
   sensitivity argument.

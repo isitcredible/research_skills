@@ -68,8 +68,12 @@ Output:
 
 Hard fails (exit 1, unless --warn-only): any declared finding neither
 mapped nor dispositioned; a `→ issue N` ruling whose issue N no longer
-exists or no longer overlaps its finding (deletion and renumbering
-re-open the flag); a `→ caveats`/`→ avenues` ruling whose target
+exists or whose quoted title words that issue no longer has (deletion,
+renumbering and retitling re-open the flag); an unbound legacy ruling
+(no title words) whose finding shares too few words with the issue
+(best target below .15 containment, any below .08) — a bound ruling
+below that overlap passes with a note, since a short issue scores low
+and the hash-bound gate line already re-opens a rewritten ledger; a `→ caveats`/`→ avenues` ruling whose target
 section is empty or no longer overlaps; a finding tagged
 [undeclared-source]; an issue carrying no `sources:` field —
 extraction requires an upstream anchor; an issue whose severity departs
@@ -85,6 +89,10 @@ Dispositions in ISSUES.coverage.md beside the ledger, one per line:
     finding-bearing ERRATA.md item that quotes the phrase)
   - gate: fresh-context — <date> — sha256:<first-12> — <saved output path>
   - gate: operator|in-context — <date> — sha256:<first-12>
+    (append `— scope: since <old-12>` on a re-pass scoped to the changes
+    since an earlier ruled revision). This script never reads the gate
+    line and its exit 0 says nothing about it; render_digest.py
+    --finalize checks it.
 
 Severity is the digest's reading aid (SKILL.md, "Severity"). Each
 truth-ledger row carries a default — not established: High for headline
@@ -681,21 +689,38 @@ def main():
                 flags.append(f"  FLAG    {head} — stale title → issue "
                              f"{', '.join(map(str, stale))}")
                 continue
-            if all(tgts) and any(
-                    containment(f["toks"], t["toks"]) >= .15 for t in tgts) \
-                    and all(containment(f["toks"], t["toks"]) >= .08
-                            for t in tgts):
-                if f["default"]:
-                    for n in nums:
-                        defaults.setdefault(n, []).append(
-                            (f["default"], f["id"]))
+            missing = [n for n, tg in zip(nums, tgts) if not tg]
+            if missing:
+                fails.append(f"{f['id']} ruling → issue "
+                             f"{', '.join(map(str, missing))}: no such issue "
+                             "in the ledger — re-adjudicate")
+                flags.append(f"  FLAG    {head} — stale → issue {label} "
+                             "ruling (issue missing)")
+                continue
+            scores = [containment(f["toks"], t["toks"]) for t in tgts]
+            overlap = ", ".join(f"issue {n} {sc:.2f}"
+                                for n, sc in zip(nums, scores))
+            if f["default"]:
+                for n in nums:
+                    defaults.setdefault(n, []).append((f["default"], f["id"]))
+            if max(scores) >= .15 and min(scores) >= .08:
                 oks.append(f"  ok      {head} → issue {label} (ruled)")
                 continue
-            fails.append(f"{f['id']} ruling → issue {label} no longer "
-                         "holds — issue missing or rewritten; "
-                         "re-adjudicate")
-            flags.append(f"  FLAG    {head} — stale → issue {label} "
-                         "ruling")
+            if not unbound:
+                # Bound by title words, and the gate line is bound to the
+                # ledger hash, so a rewrite re-opens the pass anyway: a low
+                # overlap here usually means a short issue, not a stale
+                # ruling. The pass that ruled confirms it; nothing fails.
+                oks.append(f"  ok      {head} → issue {label} (ruled; low "
+                           f"word overlap {overlap} — below .15 best / .08 "
+                           "each; the title binding holds, confirm the "
+                           "mapping in the pass)")
+                continue
+            fails.append(f"{f['id']} ruling → issue {label}: word overlap "
+                         f"{overlap} is below the .15 best / .08 each that "
+                         "an unbound ruling needs — bind it to the title "
+                         "(`→ issue N (\"title words\")`) or re-adjudicate")
+            flags.append(f"  FLAG    {head} — weak → issue {label} ruling")
             continue
         must_issue = (f["cent"] in ("headline", "supporting")
                       or (f["holds"] and not f["cent"])

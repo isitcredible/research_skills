@@ -6,6 +6,45 @@ in `review/spec-changes.csv`, which records every requirement change in full.
 
 Below 1.0 any release may change what the skills require of a run.
 
+## 0.9.5 — 2026-11-17
+
+- **Figures are reproduced like tables.** Every printed figure is rebuilt from the code
+  that draws it and compared with print; "descriptive" is no exemption. The paper
+  stage's consistency pass now walks figures as well as tables, and the audit's
+  coverage gate fails any printed table or figure logged as not run or not examined.
+- **Null claims are tested for equivalence.** A claim of no or negligible effect,
+  whether the paper's or the review's own, is judged against a negligibility threshold
+  and a smallest meaningful effect fixed in advance, and reads what it rules out off
+  its equivalence interval, never off a minimum detectable effect. The challenge
+  stage tests every such null. A new method note distils Fitzgerald (2026) on
+  equivalence testing.
+- **Normal-approximation check and bootstrap audit.** A headline object that is
+  nonlinear in the estimates and printed with a normal-type standard error, and any
+  object the authors bootstrapped, gets a Bayesian bootstrap to check whether the
+  normal approximation describes its uncertainty. Every resampling loop the authors
+  run is audited for draws in which a thin cell vanishes and a coefficient is
+  silently zeroed or dropped. New method note on Andrews, Moon and Shapiro (2026)
+  and Andrews and Shapiro (2026); new script `review/scripts/sk_distance.py`.
+- **Shapley and LMG variance shares** are shares of the outcome's total variance only,
+  never of R² or of explained variance; for regressions on collapsed cells the
+  denominator is the individual-level total. `audit-review` checks it.
+- **Source readers quote verbatim** with the printed page, as fully as the evidence
+  needs; no brief caps quotation length.
+- **Runs record their start date** (`Run started:` in `00_INTAKE.md`), and
+  `audit-review`'s spec-drift check uses it to tell which of a version's requirements
+  a run was given.
+- **Fewer wasted agent turns.** Each stage and step is tagged as mechanical, analysis
+  or verdict work, and every dispatch names its kind and model. Each overlapping check
+  has one owner and runs once. A new script, `review/scripts/build_challenge_packet.py`,
+  builds the challenge stage's evidence packet. Templates ship for the moments file and
+  three ledgers, and `HANDOFF.md` inputs may name a directory.
+- **Digest.** The verify pass reads the rendered preview before finalizing; every
+  render checks for leaked internal field lines and unrendered Markdown; every required
+  edit from a fact or coverage pass is applied, with scoped re-passes; the coverage
+  check no longer fails correct mappings to very short issues.
+
+Spec rows: R538–R559.
+
 ## 0.9.4 — 2026-10-29
 
 - The digest's Assessment carries a short **What we know** paragraph, after the

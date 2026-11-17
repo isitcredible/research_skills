@@ -66,7 +66,31 @@ Modes:
         `ai-sweep` skill absent — ModuleNotFoundError/ImportError), the
         style gate takes the manual-pass route like a missing scanner.
         <first-12> is exactly the first 12 hex digits of the ledger's
-        sha256; a shorter or longer prefix is no ruling.
+        sha256; a shorter or longer prefix is no ruling. A re-pass scoped
+        to the changes since an earlier ruled revision appends
+        `— scope: since <old-12>`, and the same file must keep the
+        ruling bound to <old-12> (marked superseded);
+      * the step-7 verify pass, run on the preview render of this
+        revision, ended work/digest/verify-pass.md (its own saved
+        output) with `gate: fresh-context|operator|in-context — <date>
+        — sha256:<first-12>`;
+      * nothing internal renders: no `sources:`, `severity-reason:`,
+        `evidence:`, `verdict:` or `status:` field line in an issue body
+        or section, and no Markdown left as literal text outside code
+        (`**`, `__`, a backtick, `](`, `<!--`). A preview prints the
+        same problems as RENDER lines without refusing.
+
+    Gate-line format, for every ruling file (ISSUES.facts.md,
+    ISSUES.coverage.md, FAIRNESS.md, ISSUES.keeps.md, the verify record),
+    one line, any of the dash forms — – -- -:
+
+      gate: fresh-context — 2026-11-17 — sha256:0123456789ab — work/digest/facts-pass.md
+      gate: fresh-context — 2026-11-17 — sha256:0123456789ab — work/digest/facts-pass-2.md — scope: since ba9876543210
+      gate: operator — 2026-11-17 — sha256:0123456789ab
+      gate: manual pass — 2026-11-17 — sha256:0123456789ab
+
+    The saved-output path is relative to the ruling file's folder (the job
+    root for the four ISSUES/FAIRNESS files); the verify record names none.
 
     A hand-edited `status: COMPLETE` is not any of these.
 
@@ -120,6 +144,7 @@ digest asserts evidence that is not on disk — fix the ledger or pass
 """
 import hashlib
 import html as htmllib
+from html.parser import HTMLParser
 import json
 import os
 import re
@@ -407,13 +432,25 @@ def parse_errata(path):
     return blocked
 
 
-def gate_record(path, ledger_sha, modes):
+SCOPE = re.compile(r"scope\s*:\s*since\s+(?:sha256\s*:\s*)?([0-9a-f]+)\b", re.I)
+
+
+def gate_record(path, ledger_sha, modes, self_record=False):
     """A `gate: <mode> — <date> — sha256:<first-12>` ruling bound to THIS
-    ledger revision — exactly the first 12 hex digits of its sha256. An unbound or stale-revision claim is no ruling. A
-    `fresh-context` ruling must also name the fresh context's saved
-    output — `… — sha256:<first-12> — <path>` — and that path must exist
-    (relative to the ruling file's folder): a fresh context that left
-    no output is unverifiable."""
+    ledger revision — exactly the first 12 hex digits of its sha256. An
+    unbound or stale-revision claim is no ruling. A `fresh-context` ruling
+    must also name the fresh context's saved output — `… —
+    sha256:<first-12> — <path>` — and that path must exist (relative to
+    the ruling file's folder): a fresh context that left no output is
+    unverifiable. With self_record the ruling file IS the fresh context's
+    saved output (the step-7 verify record), so no path is needed.
+
+    A re-pass after a ledger edit may be scoped to the changes: its line
+    then carries `— scope: since <old-12>`, and the same file must keep
+    the ruling it extends — a gate line bound to <old-12>, normally
+    marked superseded — so the chain back to a whole-ledger pass stays on
+    record. A scope naming a revision with no ruling in the file is no
+    ruling."""
     if not os.path.isfile(path):
         return False
     base = os.path.dirname(path) or "."
@@ -421,15 +458,28 @@ def gate_record(path, ledger_sha, modes):
         r"gate\s*:\s*(%s)\b.*?sha256\s*:\s*([0-9a-f]+)\b"
         r"(?:\s*(?:—|–|--|-)\s*`?([^\s`]+)`?)?" % "|".join(modes),
         re.I)
-    for line in open(path, encoding="utf-8", errors="replace"):
+    lines = open(path, encoding="utf-8", errors="replace").read().splitlines()
+    ruled = set()
+    for l in lines:
+        m = re.search(r"gate\s*:.*?sha256\s*:\s*([0-9a-f]+)\b", l, re.I)
+        if m and len(m.group(1)) == 12:
+            ruled.add(m.group(1).lower())
+    for line in lines:
         m = pat.search(line)
         if not (m and len(m.group(2)) == 12
                 and ledger_sha.startswith(m.group(2).lower())):
             continue
-        if m.group(1).lower() == "fresh-context":
+        if m.group(1).lower() == "fresh-context" and not self_record:
             out = m.group(3)
+            if out and out.lower().startswith("scope:"):
+                out = None
             if not (out and os.path.isfile(os.path.join(base, out))):
                 continue
+        sc = SCOPE.search(line)
+        if sc and not (len(sc.group(1)) == 12
+                       and sc.group(1).lower() in ruled
+                       and sc.group(1).lower() != m.group(2).lower()):
+            continue
         return True
     return False
 
@@ -438,6 +488,77 @@ def manual_pass_recorded(path, ledger_sha):
     """A `gate: manual pass — <date> — sha256:<first-12>` ruling — the
     sanctioned substitute when the passage scanner is unavailable."""
     return gate_record(path, ledger_sha, ("manual pass",))
+
+
+VERIFY_RECORD = "work/digest/verify-pass.md"
+VERIFY_MODES = ("fresh-context", "operator", "in-context")
+INTERNAL_FIELD = re.compile(
+    r"(?m)^[ \t]*(sources|severity-reason|evidence|verdict|status)[ \t]*:")
+SIG_STARS = re.compile(r"(?<=[0-9)%])\*{1,3}")
+STRAY_MARKUP = (("**", "unclosed bold marker or bare star notation (put stars in a code span)"),
+                ("__", "unclosed underscore marker"),
+                ("`", "unclosed code span"), ("](", "broken link"),
+                ("<!--", "comment text"))
+
+
+class _TextOutsideCode(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.depth, self.text = 0, []
+
+    def handle_starttag(self, tag, attrs):
+        if tag in ("code", "pre"):
+            self.depth += 1
+
+    def handle_endtag(self, tag):
+        if tag in ("code", "pre") and self.depth:
+            self.depth -= 1
+
+    def handle_data(self, data):
+        if not self.depth:
+            self.text.append(data)
+
+
+def render_problems(issues, sections):
+    """Mechanical checks on what will render (step 7's deterministic half):
+    an internal ledger field that would print in a body or section, and
+    Markdown that failed to render (a marker left as literal text outside
+    code). Both are read off the rendered text outside code and pre
+    blocks, so a fenced example is never flagged. Run on every render; --finalize refuses on any."""
+    problems = []
+    parts = [(f"issue #{i['rank']}", i["body_raw"]) for i in issues]
+    parts += [(f"## {k}", v) for k, v in sections.items() if v]
+    for where, raw in parts:
+        p = _TextOutsideCode()
+        p.feed(md(raw))
+        text = "".join(p.text)
+        for m in INTERNAL_FIELD.finditer(text):
+            problems.append(f"{where}: internal field `{m.group(1)}:` would "
+                            "render — move it to the issue's field block or "
+                            "cut it")
+        # significance stars after a number (−0.215***, 58.46**) are content
+        text = SIG_STARS.sub("", text)
+        for marker, what in STRAY_MARKUP:
+            if marker in text:
+                at = text.index(marker)
+                ctx = text[max(0, at - 30):at + 30].replace("\n", " ")
+                problems.append(f"{where}: {what} renders as literal "
+                                f"'{marker}' (…{ctx}…)")
+    return problems
+
+
+def verify_recorded(review_dir, ledger_sha, refusals):
+    """Step 7's verify pass reads the preview render and must have ruled
+    on THIS ledger revision before the final render: its record
+    (work/digest/verify-pass.md, the pass's own saved output) ends with
+    `gate: fresh-context|operator|in-context — <date> — sha256:<first-12>`."""
+    path = os.path.join(review_dir, VERIFY_RECORD)
+    if not gate_record(path, ledger_sha, VERIFY_MODES, self_record=True):
+        refusals.append(
+            "verify pass not recorded for this ledger revision — run step 7 "
+            "on the preview render and end "
+            f"{VERIFY_RECORD} with 'gate: fresh-context — <date> — "
+            f"sha256:{ledger_sha[:12]}'")
 
 
 def run_gates(ledger, review_dir, manifest_path, refusals):
@@ -925,6 +1046,9 @@ def main():
     ledger_sha = sha256_file(src)
 
     mode, gate_results = "preview", {}
+    if not finalize_mode:
+        for prob in render_problems(issues, sections):
+            print(f"  RENDER — {prob}", file=sys.stderr)
     if finalize_mode:
         if not check:
             die("--finalize cannot be combined with --no-source-check")
@@ -937,6 +1061,8 @@ def main():
         if man is not None:
             gate_results = run_gates(src, review_dir, manifest_path,
                                      refusals)
+            verify_recorded(review_dir, ledger_sha, refusals)
+        refusals += render_problems(issues, sections)
         if refusals:
             print("FINALIZE REFUSED:", file=sys.stderr)
             for r in refusals:

@@ -75,6 +75,17 @@ def test_stock_phrase_fails_on_its_line_only():
     assert fails == [(7, "'it is worth' filler"), (7, "'worth X' filler")]
 
 
+def test_sentence_initial_evaluative_adverb_passes():
+    text = ("Crucially, the sample is small. Output rose. Notably, prices fell.\n"
+            "- **Remarkably,** the series is flat.\n")
+    assert by_level(flags_for(text), "fail") == []
+
+
+def test_mid_sentence_evaluative_adverb_fails():
+    fails = by_level(flags_for("The sample is, crucially, small.\n"), "fail")
+    assert fails == [(1, "mid-sentence evaluative adverb")]
+
+
 def test_frontmatter_and_fenced_code_are_exempt():
     lines = [ln for ln, _ in by_level(flags_for(SAMPLE), "fail")]
     assert 2 not in lines        # frontmatter title
@@ -97,9 +108,8 @@ def test_reconciliation_gloss_needs_a_number():
         == [(1, "reconciliation gloss")]
 
 
-def test_em_dash_and_long_sentence_are_notes():
+def test_long_sentence_is_a_note():
     flags = flags_for(SAMPLE)
-    assert [ln for ln, _ in by_level(flags, "emdash")] == [11]
     notes = by_level(flags, "note")
     assert len(notes) == 1 and notes[0][0] == 17
     assert re.match(r"3\d-word prose sentence", notes[0][1])

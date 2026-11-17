@@ -10,7 +10,7 @@ description: >-
   goes back to the review's verdict stage. Declares the evidence handoff for the
   digest. Use after a review, or to bring an old run up to the current spec.
 metadata:
-  version: "0.9.4"
+  version: "0.9.5"
 ---
 
 # Audit a review
@@ -71,7 +71,10 @@ Before starting, check for updates as the `review` skill describes.
   *Agents and cost* section. Every audit task is mechanical: re-runs, print checks,
   row checks, coverage, propagation, artifact completion. The one judgement task, a
   verdict re-run (step 4), is the review's verdict stage, run by its own rules on the
-  verdict model; so is any stage or module the completeness check finds missing.
+  verdict model; so is any stage or module the completeness check finds missing. Each
+  dispatch names its kind (mechanical; verdict for step 4) and sets that kind's model
+  on the dispatch, and each worker reads its inputs in one turn, as that section
+  says.
 - **Back up with the repository, never with copies.** Commit the job tree before
   applying corrections, so the diff is the record; never copy files or trees as
   backups. A job folder that is not a repository gets `git init` (local, no remote)
@@ -114,10 +117,11 @@ check), not to note it.
   cite their bootstrap as the result.
 - **Spec drift.** A report that exists may still predate a requirement. Run
   `python3 <audit-review skill>/scripts/check_spec_drift.py --root <job> --write`
-  (add `--run-date YYYY-MM-DD` when `00_INTAKE.md` records no `Suite version:`).
-  It lists every requirement in the review skill's `spec-changes.csv` added since the
-  run's version, or, for a run older than that history, a full re-walk of every stage
-  and module. Do each item and record `done: <artifact path>`, or rule it
+  (add `--run-date YYYY-MM-DD` when `00_INTAKE.md` records no `Run started:`).
+  It lists every requirement in the review skill's `spec-changes.csv` the run was
+  never given: a row at a later version, or a row at the run's own version dated on
+  or after the run started. For a run older than that history it lists a full
+  re-walk of every stage and module. Do each item and record `done: <artifact path>`, or rule it
   `na: <reason>` (e.g. the module never fired); then run it without `--write` until it
   exits 0 (it prints `PASS`).
 - **The printed paper.** Run
@@ -125,9 +129,16 @@ check), not to note it.
   `01_*.pdf` and `02_*.pdf` under the root; it fails when it can read no printed
   surface, or no deposit inventory unless `00_INTAKE.md` records `Deposit: none`).
   It lists every equation (numbered and lettered), table and figure. It fails an
-  equation with no formula-map row and a table or figure with no row or mention; a
-  table or figure carried only by prose WARNs — confirm it has a row. Fix by deriving the row, or rule it not applicable with a reason in
-  `coverage-na.csv` (`ref,reason`). A printed equation missing from the formula map is
+  equation with no formula-map row, a table or figure with no row or mention, and a
+  table or figure that a ledger row logs as unexamined (not run, not yet run, not
+  done, not checked, not assessed, examined, audited or attempted, `NOT_RUN`,
+  skipped, pending, TODO, unchecked) when no row gives it an end state (a `done`
+  state, an un-negated "reproduced", `NONREPRODUCED`, `PROXY`, `BLOCKED`,
+  `NOT_APPLICABLE`): logged is not checked. A row that only cites the exhibit, and
+  the claims report, record no state. A table or figure carried
+  only by prose WARNs — confirm it has a row. Fix by deriving the row, recording
+  `BLOCKED` with its evidence, or ruling it not applicable (or recording the
+  operator's waiver) with a reason in `coverage-na.csv` (`ref,reason`). A printed equation missing from the formula map is
   the canonical miss. The script sees only tagged equations: check every untagged
   display equation against the formula map by hand.
 - **The deposit.** The same script fails every code file in
@@ -170,7 +181,7 @@ c. **Row check.** Each reproduced number comes from the script and log row that
    residual cointegration tests (Engle–Granger, Phillips–Ouliaris) use MacKinnon
    response-surface critical values (`urca:::.urcval`) rather than raw `ur.df` /
    `punitroot` unit-root tables, and that variance-explained numbers reported as
-   Shapley/LMG are order-averaged LMG shares and never raw nested $\Delta R^2 =
+   Shapley/LMG are order-averaged LMG shares divided by the outcome's total sum of squares (individual-level when the regression ran on cells), never by R² (`rela = TRUE`, "share of explained variance", "% of R²"), and never raw nested $\Delta R^2 =
    R^2_{\text{full}} - R^2_{\text{without}}$, partial $R^2$, or $\eta^2$.
 d. **Propagation.** Every logged anomaly states which claims it weakens or voids. A
    failed shared input (generator, denominator, helper) withdraws every finding built
@@ -214,7 +225,7 @@ rebuilding. `check_manifest.py` fails missing module reports and unassessed
 robustness claims. An open item that does not meet this bar is a FAIL. Nothing
 is forced green.
 
-## 4. Route to the verdict stage
+## 4. Route to the verdict stage *(verdict)*
 
 If any item is marked `→ VERDICT`, apply the mechanical items first (step 5), then run
 the review's verdict stage once, fresh, on the corrected reports, scoped to the routed
@@ -277,8 +288,10 @@ inputs, status) and rebuilds the manifest:
   is `INTERIM`; list only finding-bearing conflicts there) / `INTERIM` /
   `BLOCKED`; a reason goes after a `#`;
 - `audit:` the date of this audit's `CHANGELOG.md` entry;
-- `## inputs` — every artifact the findings rest on: one file per bullet, as a bare
-  path from the job root (a `§locator` or `# note` may follow);
+- `## inputs` — every artifact the findings rest on: one file or directory per
+  bullet, as a bare path from the job root (a `§locator` or `# note` may follow); a
+  directory (`work/logs/`) stands for every file in it, each hashed on its own, and a
+  file under it that `## excluded` names stays out;
 - `## primaries` — the published article and appendix (and `review/extracts/`, which
   the quote check reads), each working paper relied on,
   the deposited code and data (files by hash, a directory by listing);

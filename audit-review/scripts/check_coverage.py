@@ -22,7 +22,19 @@ coverage-na.csv:
    formula-map ledgers, and prose mentions count as weak only in the
    eq/equation forms. A lettered tag is covered by the bare tag or an
    expanded `A.2-A.4` range. Prose mention alone fails every equation;
-   tables and figures fail when absent and warn when prose-carried. An
+   tables and figures fail when absent, and warn when prose-carried. They
+   also fail when a structured-ledger record naming them (a CSV row, read
+   by its `state`/`status` cell where it has one, or a line of a
+   construction ledger) logs them as unexamined — not run, not yet run, not
+   done, not checked, not assessed/examined/audited/attempted, NOT_RUN,
+   skipped, pending, TODO, unchecked — and no record gives an end state (a
+   `done` state cell, an un-negated "reproduced", or NONREPRODUCED, PROXY,
+   BLOCKED, NOT_APPLICABLE as written): "logged is not checked". A record
+   that cites the exhibit without a state counts for neither, and the
+   claims report records no state. An exhibit
+   matches its own id only (`Table I` is not Table II; `Figure 1` is not
+   Figure 10), with `Fig.`/`Tab.` and panel letters (`Figure 4a`) read as
+   that exhibit. An
    absent ref is an unaudited object — the canonical miss is a printed
    equation with no formula-map row.
 2. DEPOSIT-ABSENCE CLAIMS. Every `unshipped`/`not in the deposit`/`source
@@ -77,6 +89,7 @@ every `analysis/**/construction-ledger.md`, and `review/claims-REPORT.md`.
 import argparse
 import csv
 import fnmatch
+import io
 import json
 import os
 import re
@@ -87,7 +100,7 @@ from pathlib import Path
 EQ = re.compile(r"\(([A-Z]{1,2}\.\d+[a-z]?)\)")
 EQ_NUM = re.compile(r"\((\d{1,3}[a-z]?)\)[.,;:]?[^\S\n]*$")
 DISPLAY = re.compile(
-    r"\b(?i:Table|Figure)\s+([IVXLC]+\b|[A-Za-z]{1,2}\.?\d+[A-Za-z]?\b|\d+[A-Za-z]?\b)"
+    r"\b(?i:Table|Figure)\s+([IVXLC]+\b|[A-Za-z]{1,2}\.?\d+[A-Za-z]?\b|\d+(?:\.\d+)?[A-Za-z]?\b)"
 )
 DEFERRAL = re.compile(
     r"(unshipped|not\s+shipped|not\s+in\s+the\s+(deposit|package|packet)|"
@@ -96,6 +109,19 @@ DEFERRAL = re.compile(
 ADJUDICATE = re.compile(
     r"(infeasible|cannot\s+be\s+(re)?(computed|verified|checked)|"
     r"not\s+computable|deferred)", re.I)
+# a ledger record that only logs an exhibit as unexamined is not coverage;
+# a record carrying an end state (done, reproduced, NONREPRODUCED, PROXY,
+# BLOCKED, NOT_APPLICABLE) is resolved whatever else it says
+UNCHECKED = re.compile(
+    r"(\bnot[\s_-]+(yet[\s_-]+)?(run|done|checked|assessed|examined|audited|attempted)\b|"
+    r"\bNOT_RUN\b|\bskipped\b|\bpending\b|\bTODO\b|\bunchecked\b)", re.I)
+# end states are the manifest's tokens, read case-sensitively; lower-case
+# `done` counts only as a state cell's value, and `reproduced` only where
+# nothing negates it (`not`, `not yet`, `to be`, `been`)
+END_STATE = re.compile(r"\b(NONREPRODUCED|PROXY|BLOCKED|NOT_APPLICABLE)\b")
+REPRODUCED = re.compile(r"\breproduc(?:ed|es)\b", re.I)
+NEGATED = re.compile(r"(\bnot|n't|\byet|\bbe|\bbeen)[\s_-]+(\w+[\s_-]+)?$", re.I)
+STATE_COLS = ("state", "status")
 LISTING = re.compile(r"(?:listing|checked|inventory)\s*[:=]\s*<?([^\s>)`,;]+)", re.I)
 
 # ledger coverage tokens for a numbered equation ref
@@ -185,6 +211,59 @@ def extract_text(root, extdir):
 
 def norm(ref):
     return ref.replace(" ", "").rstrip(".")
+
+
+def display_pattern(ref):
+    """`Table IV` / `Figure 2` -> a regex for that exhibit and no other:
+    `Table I` never matches Table II or IV, `Figure 1` never Figure 10.
+    Accepts `Fig.`/`Tab.`, a missing space, `A1` for `A.1`, and a panel
+    letter after a numeric id (`Figure 4a`, `Figure 4(b)`); `Figure 1.1` and
+    file names are not matches."""
+    word, token = ref.split(" ", 1)
+    head = r"fig(?:ure)?s?\.?" if word.lower() == "figure" else r"tab(?:le)?s?\.?"
+    m = re.fullmatch(r"([A-Za-z]{1,2})\.?(\d+)([A-Za-z]?)", token)
+    if m:
+        body = re.escape(m.group(1)) + r"\.?" + m.group(2) + re.escape(m.group(3))
+    else:
+        body = re.escape(token)
+    panel = r"(?:[a-z]|\([a-z]\))?" if token[-1].isdigit() else ""
+    # not inside a word or file name (`econ_fig10.png`, `fig1.png`), and not
+    # a decimal sub-number (`Figure 1.1` is not Figure 1)
+    return re.compile(r"(?i)(?<![A-Za-z0-9_/])" + head + r"\s*" + body + panel
+                      + r"(?![0-9A-Za-z_])(?!\.\w)")
+
+
+def ledger_records(path, text):
+    """A ledger as (record, state) pairs: CSV rows (a quoted multi-line cell
+    stays one record) with the row's `state`/`status` cell where the header
+    has one, else lines with no state cell."""
+    if path.endswith(".csv"):
+        try:
+            rows = [r for r in csv.reader(io.StringIO(text)) if r]
+        except csv.Error:
+            rows = None
+        if rows:
+            head = [h.strip().lower() for h in rows[0]]
+            col = next((head.index(c) for c in STATE_COLS if c in head), None)
+            return [(", ".join(r), r[col] if col is not None and col < len(r) else None)
+                    for r in rows[1:]]
+    return [(ln, None) for ln in text.splitlines()]
+
+
+def record_status(record, state):
+    """'resolved' (an end state), 'unchecked' (logged as unexamined) or None
+    (the record cites the exhibit without recording a state for it)."""
+    for text in ([state] if state is not None else []) + [record]:
+        if END_STATE.search(text):
+            return "resolved"
+    if state is not None and re.match(r"\s*done\b", state):
+        return "resolved"
+    for m in REPRODUCED.finditer(record):
+        if not NEGATED.search(record[:m.start()]):
+            return "resolved"
+    if UNCHECKED.search(state if state is not None else record):
+        return "unchecked"
+    return None
 
 
 def num_eq_tags(text, allow_bare_paren):
@@ -323,9 +402,19 @@ def main():
             carriers = [lp for lp, t, tags, ntags in ledger_tags if token in tags]
             weak = not carriers and norm(token) in norm(report_blob)
         else:
-            ntok = norm(token).lower()
-            carriers = [lp for lp, t in ledgers if ntok in norm(t).lower()]
-            weak = not carriers and ntok in norm(report_blob).lower()
+            pat = display_pattern(token)
+            carriers = [lp for lp, t in ledgers if pat.search(t)]
+            weak = not carriers and bool(pat.search(report_blob))
+            # the status test reads the structured ledgers' records: a claims
+            # report citing an exhibit records no status for it
+            # a record citing the exhibit with no state is neither
+            statuses = {record_status(r, st) for lp, t in ledgers
+                        if not lp.endswith("claims-REPORT.md")
+                        for r, st in ledger_records(lp, t) if pat.search(r)}
+            if "unchecked" in statuses and "resolved" not in statuses:
+                rows.append({"ref": ref, "kind": kind, "carrier": ";".join(carriers),
+                             "status": "unchecked"})
+                continue
         status = "covered" if carriers else ("weak" if weak else "open")
         rows.append({"ref": ref, "kind": kind, "carrier": ";".join(carriers),
                      "status": status})
@@ -438,6 +527,10 @@ def main():
             # not a row
             fails.append(f"printed ref '{ref}' has no formula-map row"
                          + (" (prose mention only)" if weak else ""))
+        elif kind == "display" and status == "unchecked":
+            fails.append(f"printed ref '{ref}' is logged but never checked (a ledger row "
+                         "names it as unexamined and none gives it an end state) — reproduce it, record "
+                         "BLOCKED with its evidence, or rule it n/a with a reason")
         elif kind == "display":
             if weak:
                 warns.append(f"printed ref '{ref}' carried by prose only — confirm a row exists")

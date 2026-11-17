@@ -23,6 +23,7 @@ HANDOFF.md lives at the review root beside ISSUES.md:
   - review/claims-REPORT.md
   - analysis/code-and-data/results.csv
   - analysis/claims/claim-ledger.csv
+  - work/logs/                # a directory: every file in it, each hashed
 
   ## primaries
   - 01_paper_<authors>_<year>_<journal>.pdf
@@ -43,7 +44,11 @@ Rules enforced here (exit 1):
   - every `## inputs` path exists under the review folder — inputs are
     bare repo-relative paths, one per bullet (`path §locator` or
     `path # note` tails are stripped; any other trailing text makes the
-    path unresolvable and fails here);
+    path unresolvable and fails here). A directory (`work/logs/`) stands
+    for every file beneath it, dotfiles and __pycache__ aside: each is
+    recorded with its own sha256, exactly as a bullet of its own would
+    be, so a file added later is not an input. A file under it that
+    `## excluded` names is left out; an empty directory fails;
   - `## primaries` is required and non-empty: the primary dependencies the
     findings attribute content to or measure against — the published
     article/appendix (or its operative extract), shipped working papers,
@@ -118,6 +123,23 @@ def dir_listing_sha256(path):
     for n in sorted(names):
         h.update(n.encode("utf-8")); h.update(b"\0")
     return h.hexdigest(), len(names)
+
+
+def dir_files(review_dir, rel):
+    """Every file under a declared input directory, as review-relative
+    paths, skipping dotfiles and __pycache__: each is bound by its own
+    sha256, exactly as if it had its own bullet."""
+    out = set()
+    base = os.path.join(review_dir, rel)
+    for root, dirs, files in os.walk(base):
+        dirs[:] = [d for d in dirs
+                   if not d.startswith(".") and d != "__pycache__"]
+        for fn in files:
+            if fn.startswith("."):
+                continue
+            out.add(os.path.relpath(os.path.join(root, fn),
+                                    review_dir).replace(os.sep, "/"))
+    return out
 
 
 def parse_handoff(path):
@@ -251,10 +273,20 @@ def main():
     status, audit, inputs, primaries, excluded, conflicts = \
         parse_handoff(handoff)
 
-    in_set = {p.split("§")[0].split("#")[0].strip() for p in inputs}
+    raw_in = {p.split("§")[0].split("#")[0].strip() for p in inputs}
     pr_set = {p.split("§")[0].split("#")[0].strip() for p in primaries}
     ex_set = {e["path"] for e in excluded}
-    both = in_set & ex_set
+    in_set = set()
+    for p in raw_in:
+        if os.path.isdir(os.path.join(review_dir, p)):
+            files = dir_files(review_dir, p)
+            if not files:
+                die(f"declared input directory {p} holds no files")
+            in_set |= files - ex_set   # an explicit exclusion wins
+        else:
+            in_set.add(p)
+    both = {p for p in raw_in
+            if not os.path.isdir(os.path.join(review_dir, p))} & ex_set
     if both:
         die(f"path(s) declared both input and excluded: {sorted(both)}")
     both_pr = pr_set & ex_set

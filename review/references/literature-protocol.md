@@ -116,6 +116,13 @@ When quoting or attributing a precise proposition:
 4. cite the printed page or stable section identifier;
 5. keep paraphrase scope no broader than the passage.
 
+Reading notes on a source give its own words verbatim, with the printed page, for
+every point they record, as fully as the evidence needs. A brief for a source reader
+never caps quotation length or asks for paraphrase in place of quotation: paraphrase
+is weaker evidence, and the quote checks need the words. A limit a chat interface
+places on quotations in its own replies binds those replies only, never notes or
+briefs.
+
 ## Independence test
 
 Classify each source:

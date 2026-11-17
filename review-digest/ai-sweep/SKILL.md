@@ -2,8 +2,8 @@
 name: ai-sweep
 description: >-
   Sweep a piece of writing for machine-register prose AND for exposed
-  plumbing — stock AI filler ('it is worth noting', 'delve', evaluative
-  adverbs), rhetorical scaffolding, fact-free sentences, and
+  plumbing — stock AI filler ('it is worth noting', 'delve', mid-sentence
+  evaluative adverbs), rhetorical scaffolding, fact-free sentences, and
   deliberation leak (self-narrating verification, tours of rejected
   alternatives, pre-empted objections, process autopsies, stale
   hedging, trivial-derivation apparatus). Two layers: a mechanical tell
@@ -41,7 +41,8 @@ where facts matter.
 
 ## Two fault classes, two tests
 
-- **Register** — machine voice: stock filler, evaluative adverbs,
+- **Register** — machine voice: stock filler, mid-sentence evaluative
+  adverbs (sentence-initial ones are the operator's own usage),
   rhetorical scaffolding, sentences about the document itself. The test
   is how the sentences *sound*.
 - **Plumbing** — deliberation leak: internal show-your-working that
@@ -78,8 +79,8 @@ where facts matter.
 Every sentence delivers a fact. No scaffolding, no self-credentialing,
 no evaluative filler, no sentences about the document itself — and no
 sentences whose subject is our deliberation. This is the negative side
-of a plain-prose discipline. Voice mechanics — em-dash
-austerity, sentence length, connective placement — surface as notes,
+of a plain-prose discipline. Voice mechanics — sentence
+length, connective placement — surface as notes,
 not fails: they calibrate on the operator's byline register and a swept
 document may not be that voice.
 
@@ -93,8 +94,8 @@ Three layers over the reader-facing prose:
 
 1. **Mechanical tells** — a regex net over every rendered line: the
    stock phrases (FAIL) plus the plumbing phrase net (`plumb` —
-   hypothesis tier, never a hard fail). Non-failing notes: em-dash
-   lines, unquoted sentences over 30 words of prose.
+   hypothesis tier, never a hard fail). Non-failing note: unquoted
+   sentences over 30 words of prose.
 2. **Register scan** — the passage scanner chunks the file into passages; each
    gets an `ai_register` score (0–3), a `fact_free_sentences` judgment,
    and a `deliberation_leak` probability against `--questions`

@@ -27,7 +27,10 @@ STANDS on a sound finding is as useful a ruling as WRONG on a bad one.
   the review counted against the claim and what it counted for it (where the ledger
   has one undirected evidence column, sort it into the two directions yourself); every finding in
   the stage and module reports; and every calculation the review built itself that a
-  finding rests on.
+  finding rests on. It is in `work/challenge/evidence-under-test.md`, built by
+  `../scripts/build_challenge_packet.py` (ledger rows verbatim, finding headings with
+  their `bears on:` and `evidence:` lines, review-built manifest rows); open the
+  reports it names for the full findings.
 - **Packet:** {job root}: the published article, its appendix, and the pristine
   `04_replication_*/`.
 - **Work folder:** `work/challenge/`, holding scripts `s1…`, each with a log of the
@@ -71,6 +74,11 @@ Test every element for each of these:
   needs an estimate that excludes the paper's. A claim whose evidence is uninformative
   is stated as not established. That is the finding, not a softer one, because the
   burden is the paper's. Say what the data cannot say, plainly, with the interval.
+- **A significant estimate read as refuting a claim of negligible effect.**
+  Significance against zero does not show the effect matters: if the estimate's
+  equivalence interval lies inside the stated threshold, the paper's negligibility
+  claim stands however small the p-value, as negligible rather than zero
+  (`../references/methods/fitzgerald_2026_equivalence_testing.md`).
 - **An attack on a claim the paper does not make**: find every quoted claim on the
   printed page and read the whole sentence for qualifiers ("In our model", "of
   final goods"). A quote that is not on the page, or a significance claim the paper
@@ -98,6 +106,20 @@ Test every element for each of these:
   its lower endpoint above its upper, or with an infinite standard error, is
   unbounded. Never describe such an estimator as "identified by" the units that
   dominate it.
+- **A claim of no effect accepted as a bounded zero.** For every ledger row where
+  the paper says an effect is absent, negligible or absent in a direction, and for
+  every null the review itself leans on, check that the row names its thresholds and
+  their sources, that the negligibility threshold comes from a source that can pass a
+  claim (fixed before the results, computed from a cost–benefit break-even, or an
+  outside magnitude; an uncorroborated author threshold cannot) and lies below the
+  smallest effect the paper treats as real, and that the equivalence interval (the
+  90% CI for a 5% test, at the design's inference level) lies inside it. Insignificance plus "adequate power"
+  is not that test. A row that passes a null without it holds wider than its
+  evidence; the kernel is the interval's outer bound in outcome units. An effect
+  called economically meaningful needs its 95% interval clear of the negligibility
+  threshold, and one called as large as some magnitude needs it clear of that
+  magnitude, not just its point estimate beyond it
+  (`../references/methods/fitzgerald_2026_equivalence_testing.md`).
 - **Inference borrowed from another table, sample or level**: a bootstrap, permutation
   or robust set cited for one result but run on another.
 - **A concession that pairs numbers across specifications, samples or clustering

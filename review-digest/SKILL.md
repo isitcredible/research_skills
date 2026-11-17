@@ -6,7 +6,7 @@ description: >-
   human evaluators. Use when asked to "make the reviewer digest", "write the issues
   file", "render the review", or produce an evaluator-facing version of a review.
 metadata:
-  version: "0.9.4"
+  version: "0.9.5"
 ---
 
 # Review digest
@@ -50,7 +50,10 @@ review's reach, never an issue against the paper.
 
 ## Steps
 
-Before starting, check for updates as the `review` skill describes.
+Before starting, check for updates as the `review` skill describes. Size and route
+agents by the `review` skill's *Agents and cost*: the compile and the fact, coverage
+and verify passes are analysis tasks, and each dispatch names that kind and sets its
+model; each agent reads its inputs in one turn.
 
 Commands run from the job root — the folder holding `SYNTHESIS.md`, where `ISSUES.md`,
 `HANDOFF.md`, `ERRATA.md` and the ruling files live (not its `review/` subfolder); every
@@ -142,11 +145,14 @@ written, each carrying `gate: manual pass — <date> — sha256:<first-12>`, kee
    declared findings only; a finding upstream never wrote down is `audit-review`'s
    completeness gap.
 
-6. **Render + finalize** — `python3 scripts/render_digest.py ISSUES.md` (preview) then
-   `--finalize`,
-   which refuses over: no `status: COMPLETE` in the ledger, missing/drifted
-   `HANDOFF.manifest.json`, sources outside the accepted set, undeclared report-class
-   files, open `finding-bearing` errata, or gates unruled on this ledger revision.
+6. **Render the preview** — `python3 scripts/render_digest.py ISSUES.md`. It prints a
+   `RENDER` line for anything internal that would show (a `sources:`, `evidence:`,
+   `severity-reason:`, `verdict:` or `status:` line in a body or section) and for
+   Markdown left as literal text (`**`, `__`, a stray backtick, `](`); fix the ledger
+   and re-render. `--finalize` (step 7) refuses over: no `status: COMPLETE` in the
+   ledger, missing/drifted `HANDOFF.manifest.json`, sources outside the accepted set,
+   undeclared report-class files, open `finding-bearing` errata, gates or the verify
+   pass unruled on this ledger revision, or any `RENDER` problem.
    INTERIM renders as preview only. Report-class = every other `*.md` at the job root
    and every `*-REPORT.md` below it. Apparatus — `ISSUES.md`, `ERRATA.md`, `FAIRNESS.md`,
    `CHANGELOG.md`, `HANDOFF.md`, `HANDOFF.manifest.json`, `ISSUES.keeps.md`,
@@ -155,12 +161,17 @@ written, each carrying `gate: manual pass — <date> — sha256:<first-12>`, kee
    report-class and never needs declaring; a `not-evidence` exclusion of one (the
    audit's usual `00_INTAKE.md`, `PROGRESS.md`) is accepted and changes nothing.
 
-7. **Verify** — `--stale-check` CURRENT; open `DIGEST.html` (issues in the order the case needs, bodies
-   carry substance, no markup corruption); **bottom-line check** — Summary+Assessment
-   convey SYNTHESIS's bottom line, "What the paper establishes and what it does not",
-   led by the same finding and no softer than it; a different bottom line is
-   `FOR-AUDIT-REVIEW`, never a reorder; **reader-gate** — every
-   rendered sentence's subject is the finding, not the review's activity.
+7. **Verify, then finalize** — the verify pass reads the preview of the ledger
+   revision the gates ruled on: `--stale-check` CURRENT; open `DIGEST.html` (issues in
+   the order the case needs, bodies carry substance, no markup corruption);
+   **bottom-line check** — Summary+Assessment convey SYNTHESIS's bottom line, "What the
+   paper establishes and what it does not", led by the same finding and no softer than
+   it; a different bottom line is `FOR-AUDIT-REVIEW`, never a reorder; **reader-gate**
+   — every rendered sentence's subject is the finding, not the review's activity. It
+   writes `work/digest/verify-pass.md` and ends it with its `gate:` line only if the
+   digest passes; a failure is fixed in the ledger (which re-opens the gates) or filed
+   in `ERRATA.md`. Then `python3 scripts/render_digest.py ISSUES.md --finalize`, which
+   refuses without that record.
 
 **Judgment-pass independence:** the fact, coverage, and step-7 verify passes run
 fresh-context where the harness dispatches (record `gate: <context> — <date> —
@@ -173,6 +184,27 @@ is `work/digest/verify-pass.md`, ending with its `gate:` line), else the operato
 in-context recorded as the limitation it is — in-context where dispatch existed is a
 process violation. Fairness/prose stay
 in-context; their keeps are externally checkable.
+
+**Fixing after a pass.** Every required edit a pass lists is applied, and so is an
+advisory one the compiler accepts: no fix is left undone to keep a gate line valid.
+The edit voids the gate lines, and the re-pass may be scoped to it. A fresh agent gets
+the previous pass's saved output and the diff between the ruled revision and the new
+one, re-judges every changed passage and whatever depends on it (a renumbered or
+retitled issue re-opens every coverage ruling naming it; changed counts re-open the
+Summary and Assessment), and saves its own output. Its gate line carries
+`— scope: since <old-12>`, and the ruling file keeps the line it extends, prefixed
+`superseded:`; `--finalize` refuses a scope whose revision has no ruling in the file.
+The fairness and prose scripts re-run on the whole ledger; their manual passes may be
+scoped the same way.
+
+**Formats.** Each ruling file's lines are defined above (fairness keeps under step 2,
+prose keeps under step 3, coverage dispositions under step 5, errata under Errata), and
+the gate line is
+`gate: <fresh-context|operator|in-context|manual pass> — <date> — sha256:<first-12>`,
+then for a fresh context ` — <saved output path>` (relative to the ruling file's
+folder; none for the verify record, which is the output), then any
+` — scope: since <old-12>`. Each script's docstring restates its own formats. Read a
+script's code only when it fails with a message you cannot act on.
 
 ## Errata — bounded upstream fixes
 

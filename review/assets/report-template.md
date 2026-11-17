@@ -27,7 +27,7 @@ evidence: [paths to script + log, ledger row, or page/cell]
 
 What is wrong, the printed value against what was found, and its effect on the
 result: the headline quantity before and after, in practical magnitude, significance
-and (for estimates) variance share; for theory, the consequence for the theorem.
+and (for estimates) variance share (of the outcome's total variance, never of R²); for theory, the consequence for the theorem.
 State direction — a defect that understates the paper's estimate is written as
 understating. Say so plainly when a correction leaves the result unchanged or
 strengthens it. Combined rules are decomposed so the report names which part moves

@@ -42,14 +42,14 @@ files, never a remembered coefficient. Screen every row:
    A conclusion resting on a WHIMSICAL premise (`assumption-ledger.csv`) supports only
    the ledger's minimal repair.
 2. **State the supportable story** — who, what exposure, what mechanism, when, how big
-   (outcome units plus the three dimensions: magnitude, significance, variance share),
+   (outcome units plus the three dimensions: magnitude, significance, and variance share as a share of the outcome's TOTAL variance, never of R² or of explained variance),
    against what counterfactual, over what scope. Do not import the abstract's causal
    nouns where the estimate supports only a contrast. An average effect does not say
    who carries it: one carried by a subpopulation does not support a population-wide
    story (`../references/methods/gelman_hullman_kennedy_2024_causal_quartets.md`). A
    hypothesis never stated precisely enough to fail was never tested.
 3. **Test it** (`../references/claim-test-matrix.md`):
-   - printed-table contradictions and version-history leads from `paper`;
+   - printed-exhibit contradictions and version-history leads from `paper`;
    - each mechanism link — existence, direction, timing, magnitude — and the
      load-bearing cases checked in the data; a mechanism read off effect
      heterogeneity needs its two exclusion assumptions named and an outcome that
@@ -143,6 +143,35 @@ finding matters to a reader is decided when the digest is written.
   the abstract or conclusion, or as the premise of a later result — that sentence is its
   own row, judged as stated. A hedge in wording only, a "may" on a result the paper then
   builds on, does not count.
+- **A claim of no effect is an equivalence claim.** A sentence saying an effect is
+  absent, negligible, absent in a direction, or confined to a subset or period holds
+  only if the estimate's equivalence interval (the 90% CI for a 5% test, at the
+  design's inference level and by its own method where that is not a t interval)
+  lies inside a negligibility threshold δ. Fix the thresholds before computing the
+  interval and record each with its source on the row. Take δ from the first that
+  exists: a threshold fixed before the results (pre-analysis plan, pre-registration,
+  an earlier version), a cost–benefit break-even from the paper's numbers, an outside
+  magnitude (policy threshold, the specialist literature's negligible effect), or the
+  paper's own statement only where one of these corroborates it; an uncorroborated
+  author threshold can fail the claim, never pass it. Separately take M, the
+  smallest effect the paper's argument treats as real (its headline effects, what
+  its argument needs ruled out; failing those, the literature's median effect for
+  the outcome; Cohen's small conventions only as a labelled last resort). A δ at or
+  above an M from the paper or its literature is no threshold. The claim holds if the
+  interval lies inside ±δ, is `narrower` if it excludes ±M but not ±δ (or no δ
+  exists), and is not established if it reaches M or is unbounded. The kernel is the
+  interval's outer bound in outcome units (for a one-sided claim, its bound on the
+  claimed side). Insignificance with an MDE below the threshold does not suffice; a
+  significant but tiny estimate inside ±δ holds as negligible, not zero, and the
+  kernel says so. The estimate the sentence rests on decides; where the paper cites
+  several as jointly defending it, each must pass. A claim about every outcome or covariate needs every interval
+  inside, with no multiplicity adjustment; a claim of no heterogeneity is tested on
+  the difference between groups. A non-rejection claim ("no significant effect",
+  "no evidence that") in the abstract, introduction or conclusion, without a
+  magnitude or power qualifier, is judged as a claim of no effect; elsewhere it holds
+  as stated if the test did not reject, with the outer bound on the row, and a later
+  use of it as an absence is its own row. Machinery and worked cases:
+  `../references/methods/fitzgerald_2026_equivalence_testing.md`.
 - **Guard both directions.** Reproducibility, transparency and good faith are not
   evidence for a claim; equally, do not inflate a narrower-but-true claim into one
   not established. A defence that accounts for the evidence resolves the attack or

@@ -23,6 +23,13 @@ near-null that carries interpretive weight — whether the paper leans on the
 null or the battery produced it. `NOT_APPLICABLE` when the design has ample
 units and no null is load-bearing.
 
+When this module fires it owns the few-cluster ladder below (G*, CV3, the
+restricted wild bootstraps, randomization inference) and the MDE and
+equivalence intervals for every result it covers: the stage's battery and
+the other modules cite these rows rather than computing their own. A
+shift-share regressor's shock-level jackknife stays with the shift-share
+module, as below.
+
 ## Core checks
 
 - **Minimum detectable effect at conventional power**, computed against
@@ -30,8 +37,15 @@ units and no null is load-bearing.
   specialist literature makes plausible. State the comparison in the same
   units as the claim: "this design could detect an effect of X; the
   plausible effect is Y." Underpowered does not mean refuted — and a null
-  from an underpowered design is uninformative in both directions
-  — the evidence `claims` needs to decide whether a null is informative.
+  from an underpowered design is uninformative in both directions.
+- **Equivalence interval for every load-bearing null.** Beside the MDE,
+  report the 90% CI (the equivalence interval for a 5% test) at the
+  design's inference level and its outer bound in outcome units: the
+  smallest effect the data rule out. Adequate power with an insignificant
+  estimate does not show the effect is below the MDE; the interval does.
+  This is the evidence `claims` needs to decide whether a null is
+  informative (`../../references/methods/fitzgerald_2026_equivalence_testing.md`;
+  `tsti` / `eqtesting::tst()` in `../../references/software-examples.md`).
 - **Lean and bivariate re-tests** — when saturated controls sit on a small
   sample: re-estimate with minimal controls. In a small sample, a control
   set approaching the number of observations manufactures fit; the lean
@@ -133,6 +147,7 @@ units and no null is load-bearing.
 Lead with what each check found and what it costs the claim, not a row for
 every check. Still account for coverage: say what you ran, what was
 `NOT_APPLICABLE` and why, and what was blocked (exact file, command, error). Record EVERY power and design-validity threat in the module report's `## Leads for later stages` (folded into the `code-and-data` report) for `claims` as it appears, whether or not the
-result is a null — the MDE-versus-plausible-effect comparison is the
-central input to the informative-null branch decision, and it is this
-skill's job to compute it, not `claims`' job to wish for it.
+result is a null — the equivalence interval of each load-bearing null,
+with the MDE beside it as the design diagnostic, is the central input to
+the informative-null decision, and it is this skill's job to compute it,
+not `claims`' job to wish for it.

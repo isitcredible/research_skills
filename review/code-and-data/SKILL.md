@@ -62,7 +62,27 @@ Ground rules:
 ## B. Run the package and reproduce
 
 - Inventory software and resources; map every result family (headline, mechanism,
-  balance, placebo, robustness, appendix — not just the headline).
+  balance, placebo, robustness, appendix — not just the headline). Every printed
+  figure is in that map, as every table is.
+- **Figures are reproduced like tables. "Descriptive" is no exemption:** a figure the
+  text draws a conclusion from carries a claim. For each figure, rebuild the plotted
+  data from the code that draws it (or the data its note names). Check the note's
+  sample, windows and filters against that code, and compare the rebuilt points,
+  series or counts with the printed figure. Check the encoding: whether panels share
+  scales, how size, width and colour are mapped, binning, cropping, excluded areas.
+  Then check every sentence the text hangs on the figure against the plotted data,
+  with the counts behind it. Where the encoding carries the impression, redraw it the
+  defensible way: a common scale across compared panels, value where the claim is
+  about value, the few largest units removed. A figure reprinted from another source
+  is checked against that source, and the text's reading of it is checked as above. A
+  theoretical or simulated curve with no shipped code is recomputed from the printed
+  formula and parameters; route it to theory diagnostics when it carries a claim.
+- **Every printed table and figure ends in a recorded state.** Its row or rows in
+  `battery-manifest.csv` carry `state` `done` (reproduced), `NONREPRODUCED`, `PROXY`,
+  `BLOCKED` with its evidence, or `NOT_APPLICABLE` with a reason (a schematic, a
+  photograph, a figure carrying no data). An exhibit whose only rows are `NOT_RUN`
+  was never examined: run it, record why it cannot be run (`BLOCKED` with its
+  evidence), or get the operator's waiver, which the audit records with its reason. "Available, not run" is not a status.
 - **Reproduce anchors** natively: estimate, N, SE/p, fixed effects, weights,
   clustering. Tolerance: exact match on N and degrees of freedom; relative difference
   < 1e-4 on estimates and SEs, or agreement to the printed rounding. Outside tolerance
@@ -73,6 +93,16 @@ Ground rules:
   runs (a 1% false-alarm rate when the printed value is itself one draw); with fewer
   runs, report its rank among them and make no call. The missing seed is recorded as
   a documentation gap.
+- **Audit every resampling loop the authors run** (a `bootstrap` prefix, a `bsample`
+  loop, `boot`, a hand-written resample). Save the replicates and count the failed
+  draws and the coefficients recorded as exactly zero: a cell absent from a draw
+  leaves its indicator collinear, and the software drops it and records zero, which
+  shows as a second mode at zero. For the thinnest cell that identifies the object
+  (switchers, a small stratum, a rare category), state its size m and the share of
+  draws in which it vanishes, about e⁻ᵐ. Split the replicates in half and compare the
+  conclusions. Where draws failed or zeroed, rerun with a Bayesian bootstrap at the
+  same resampling level, which never drops a unit, and report it beside theirs
+  (`../references/methods/andrews_moon_shapiro_2026_bayesian_bootstrap.md`).
 - **Reconcile code with paper cell by cell**: what variation identifies the cell;
   outcome, transform and units as the table claims; every claimed subsample rebuilt
   against *all* published columns (a match matrix, not a diagonal); subset labels
@@ -156,7 +186,8 @@ equally defensible alternative move the result, and which way; is it applied
 symmetrically? Re-run the alternative in **every column it enters**. A shared object
 lists its users on a `consumers: F1, F2` line.
 
-**Manifest** — `analysis/code-and-data/battery-manifest.csv`, one row per check
+**Manifest** — `analysis/code-and-data/battery-manifest.csv` (header
+`../assets/battery-manifest.csv`), one row per check
 (every distinct estimator a row; an unrunnable check a row too, never absent):
 `id | family | hypothesis | spec | artifact | seed | state | validity | row_role`,
 plus `variant_of | patch | moments | ledger_item | consumer` where they apply.
@@ -175,7 +206,7 @@ plus `variant_of | patch | moments | ledger_item | consumer` where they apply.
   holds corroborates nothing; one that fails counts against the claim.
 - A review-built variant needs `patch` (diff against the shipped builder, only the
   defective lines changed; for a defect in shipped data, the data diff) and `moments`
-  (the sidecar file). **A variant implementing
+  (the sidecar file, JSON as `../assets/moments.json`). **A variant implementing
   the paper's own documented method** — a printed equation, a stated appendix rule — is
   never `invalid` however far it moves: code disagreeing with the documented method
   is the finding, reported as a measured discrepancy.
@@ -188,8 +219,11 @@ failures for missing module reports are expected and the stage is `INTERIM`.
 
 **For each empirical estimate report three things**: practical magnitude (outcome
 units, against the baseline rate; standardised at the regressor's real variation),
-design-appropriate significance, and Shapley/LMG share of explained variance (R
-`relaimpo`/`domir`, Stata `shapley2` — `../references/software-examples.md`; never
+design-appropriate significance, and Shapley/LMG share of the outcome's TOTAL variance
+(raw Shapley value ÷ total sum of squares, at the individual level when the regression
+runs on cells; never ÷ R², never a share of explained variance, even labelled; R
+`relaimpo`/`domir` with `rela = FALSE`, Stata `shapley2` —
+`../references/design-matrix.md` and `../references/software-examples.md`; never
 partial R² or η²; `NOT_APPLICABLE` where no R²-style decomposition exists,
 `NOT_RUN` where one exists but cannot be run). They can disagree; that is information.
 
@@ -204,6 +238,21 @@ partial R² or η²; `NOT_APPLICABLE` where no R²-style decomposition exists,
    test where a key regressor is constant within coarser units; "significant in A, not
    B" needs a direct A−B test (`../references/methods/gelman_stern_2006_difference_test.md`); Type M / Edlin
    factor on headline estimates (`../references/methods/gelman_carlin_2014_type_ms.md`).
+   **Normal-approximation check** on every headline object that is nonlinear in the
+   estimates and printed with a normal-type SE or interval, and on every object the
+   authors bootstrapped (the trigger list is in `../references/design-matrix.md`): run
+   a Bayesian bootstrap (B ≥ 10,000, or the largest feasible B with its noise floor;
+   weights at the paper's resampling or cluster level) and compare it with N(printed estimate, printed SE²) using `../scripts/sk_distance.py`.
+   τ is 0.1 unless the run states another before computing. Record the SK distance, its
+   noise floor, the verdict and the bootstrap quantiles in `results.csv`, with the p-p
+   plot as the artifact; a `MISDESCRIBES` verdict means the printed SE misdescribes the
+   object. Whatever the distance, test every bound a claim reads off the printed normal
+   ("below $14", "excludes zero", "at least X") against the bootstrap tail at the
+   paper's interval level (`--claim below:14`). A bound that fails there is restated
+   with the bootstrap quantiles; one that holds is not overturned by the distance alone.
+   Those quantiles carry no coverage guarantee, and few-cluster, weak-IV and boundary
+   cases keep their own inference rules
+   (`../references/methods/andrews_moon_shapiro_2026_bayesian_bootstrap.md`).
 3. **Stability**: leave-one-out, influence, transforms, subsets, timing, negative
    controls, placebos (inside the corrected specification; one that passes is a failure to
    reject unless equivalence-tested — `../references/methods/eggers_tunon_dafoe_2024_placebo_tests.md`). Check the sign before
@@ -226,9 +275,22 @@ partial R² or η²; `NOT_APPLICABLE` where no R²-style decomposition exists,
    grade, not "graded UNTESTED"). A paragraph from general knowledge in place of a
    module run is the commonest silent failure here.
 
-   **Fired modules as separate agents.** The stage agent does A–D and the walk; the
-   fired modules then run in parallel; the stage agent resumes to fold them in, finish
-   its report and run the gates. Each module agent writes its own report, puts its
+   **Fired modules as separate agents.** The stage agent does A–C, the construction
+   ledger and the walk first; the fired modules then run in parallel while the stage
+   agent runs the rest of D; it then folds the modules in, finishes its report and
+   runs the gates.
+
+   **One owner per check.** A check that a fired module owns runs once, in that
+   module; the battery and every other module cite the owner's rows by `id` and do
+   not compute their own. When `small-n-diagnostics` fires it owns, for every result
+   it covers, the few-cluster ladder (G*, CV3, the restricted wild bootstraps,
+   randomization inference) and the MDE and equivalence intervals; check 2 above then
+   fixes the inference level and cites those rows. When `controls-samples-diagnostics`
+   fires it owns the OVB-sensitivity record (Cinelli–Hazlett robustness value, Oster
+   δ/Rmax), and `cross-sectional-diagnostics` names it as the owner. A shift-share
+   regressor's shock-level jackknife and G* belong to `shift-share-diagnostics`. A
+   module that doubts an owner's row says so in its report, with its reason; it does
+   not write a competing row. Each module agent writes its own report, puts its
    leads under that report's `## Leads for later stages` (the stage agent folds them
    into the stage report), keeps scripts and logs in `work/scripts/` and `work/logs/`
    with names prefixed by the module, and appends its rows to `results.csv` and
@@ -272,4 +334,4 @@ untested.
 `COMPLETE` = every family anchored, ledger and manifest built, applicable checks done
 with inspected output, `check_manifest.py` and `check_inference.py` passing. `INTERIM` = a required check or
 artifact missing (name it, keep working on what is independent). `BLOCKED` = nothing
-anchorable, with exact evidence — printed tables still read.
+anchorable, with exact evidence — printed tables and figures still read.

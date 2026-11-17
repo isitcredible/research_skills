@@ -125,3 +125,33 @@ def test_excluded_report_needs_declared_replacement(tmp_path, entry, ok):
     assert (rc == 0) == ok, out
     if not ok:
         assert "review/old-claims-REPORT.md" in out
+
+
+# ---- a directory under ## inputs binds each file by its own hash ----------
+DIR_BODY = ("status: COMPLETE\naudit: 2026-11-17\n\n## inputs\n- SYNTHESIS.md\n"
+            "- work/logs/\n\n## primaries\n- 01_paper.pdf\n\n## excluded\n"
+            "- work/logs/old.log | superseded | rerun as a.log\n\n## conflicts\n- none\n")
+
+
+def test_input_directory_expands_to_files(tmp_path):
+    write(tmp_path, {"HANDOFF.md": DIR_BODY, "SYNTHESIS.md": "s", "01_paper.pdf": b"%PDF",
+                     "work/logs/a.log": "a", "work/logs/sub/b.log": "b",
+                     "work/logs/old.log": "o", "work/logs/.hidden": "h",
+                     "work/logs/__pycache__/x.pyc": b"x"})
+    rc, out = run("build_manifest.py", tmp_path / "HANDOFF.md")
+    assert rc == 0, out
+    man = json.loads((tmp_path / "HANDOFF.manifest.json").read_text())
+    ins = man["inputs"]
+    assert {"work/logs/a.log", "work/logs/sub/b.log"} <= set(ins)
+    assert "work/logs/" not in ins and "work/logs/old.log" not in ins
+    assert not any(".hidden" in k or "__pycache__" in k for k in ins)
+    assert all("sha256" in ins[k] for k in ("work/logs/a.log", "work/logs/sub/b.log"))
+    assert "work/logs/old.log" in man["excluded"]
+
+
+def test_empty_input_directory_fails(tmp_path):
+    body = DIR_BODY.replace("- work/logs/old.log | superseded | rerun as a.log\n", "")
+    write(tmp_path, {"HANDOFF.md": body, "SYNTHESIS.md": "s", "01_paper.pdf": b"%PDF"})
+    (tmp_path / "work/logs").mkdir(parents=True)
+    rc, out = run("build_manifest.py", tmp_path / "HANDOFF.md")
+    assert rc == 1 and "holds no files" in out

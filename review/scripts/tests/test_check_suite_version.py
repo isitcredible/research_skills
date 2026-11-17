@@ -76,20 +76,51 @@ class SuiteVersionTest(unittest.TestCase):
         self.make("0.2", "0.2", "0.2", rows=ROWS + "R003,0.2,2026-09-22,added,review,x,x,2026-09-01,\n")
         self.assertIn("removed before it was added", self.run_check("--no-git").stdout)
 
-    def test_change_after_tag_needs_bump(self):
-        self.git("init", "-q")
+    def commit_all(self):
         self.git("-c", "user.email=t@t", "-c", "user.name=t", "add", "-A")
         self.git("-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "x")
+
+    def test_change_after_release_needs_bump(self):
+        self.git("init", "-q")
+        self.commit_all()
         self.git("tag", "v0.2")
-        self.assertEqual(self.run_check().returncode, 0)
+        r = self.run_check()
+        self.assertEqual(r.returncode, 0)
+        self.assertIn("current public release", r.stdout)
         (self.root / "review/new.md").write_text("new rule\n")
         r = self.run_check()
         self.assertEqual(r.returncode, 1)
-        self.assertIn("suite changed since v0.2", r.stdout)
+        self.assertIn("suite changed since the public release v0.2", r.stdout)
         self.make("0.2.1", "0.2.1", "0.2.1")
         r = self.run_check()
         self.assertEqual(r.returncode, 0, r.stdout)
-        self.assertIn("v0.2.1 is not tagged yet", r.stdout)
+        self.assertIn("0.2.1 is in progress", r.stdout)
+
+    def test_in_progress_version_does_not_move(self):
+        # Many changes while 0.2.1 is in progress: no bump, no tag, still PASS.
+        self.git("init", "-q")
+        self.commit_all()
+        self.git("tag", "v0.2")
+        self.make("0.2.1", "0.2.1", "0.2.1",
+                  rows=ROWS + "R003,0.2.1,2026-09-23,added,review,first,x,,\n")
+        self.commit_all()
+        (self.root / "review/more.md").write_text("second change\n")
+        self.make("0.2.1", "0.2.1", "0.2.1",
+                  rows=ROWS + "R003,0.2.1,2026-09-23,added,review,first,x,,\n"
+                              "R004,0.2.1,2026-09-25,added,review,second,x,,\n")
+        r = self.run_check()
+        self.assertEqual(r.returncode, 0, r.stdout)
+
+    def test_skipped_version_fails(self):
+        self.git("init", "-q")
+        self.commit_all()
+        self.git("tag", "v0.2")
+        self.make("0.2.2", "0.2.2", "0.2.2")
+        self.assertIn("skips a version", self.run_check().stdout)
+        self.make("0.3", "0.3", "0.3")
+        self.assertEqual(self.run_check().returncode, 0)
+        self.make("1.0", "1.0", "1.0")
+        self.assertEqual(self.run_check().returncode, 0)
 
     def test_version_older_than_tag(self):
         self.git("init", "-q")
@@ -97,8 +128,7 @@ class SuiteVersionTest(unittest.TestCase):
                  "--allow-empty", "-m", "x")
         self.git("tag", "v0.5")
         r = self.run_check()
-        self.assertIn("older than tag v0.5", r.stdout)
-
+        self.assertIn("older than the last public release v0.5", r.stdout)
 
 if __name__ == "__main__":
     unittest.main()

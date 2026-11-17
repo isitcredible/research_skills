@@ -2,7 +2,7 @@
 name: paper
 description: >-
   First review stage, no code: the paper's version history (what moved between
-  drafts and print), the printed-table consistency pass (do the printed cells
+  drafts and print), the printed-exhibit consistency pass (do the printed cells and figures
   support the prose?), and the research-design critique (identification,
   confounders, controls).
 ---
@@ -50,24 +50,28 @@ or renaming is not a moved effect until the underlying quantity is confirmed. Ne
 report a working-paper number as the paper's result; a drift claim resting on a
 version not on disk is `unverified-here`, naming the missing draft.
 
-## 2. Printed-table consistency
+## 2. Printed-exhibit consistency
 
-Walk every headline, mechanism and robustness table in the published article and
-appendix (page image for load-bearing signs). Findings:
+Walk every headline, mechanism and robustness table, and every figure, in the
+published article and appendix (page image for load-bearing signs). Findings:
 
 - columns in one table that disagree (sign flips, nulls beside "robust" cells, the
   paper's preferred estimator already null);
 - prose asserting significance, a range, or robustness that the printed cells do not
   support;
 - sibling tables telling opposite stories; a range that is non-zero only by averaging
-  contradictory columns.
+  contradictory columns;
+- a figure read in the prose for more than it can show: a contrast between panels
+  drawn on scales that may differ, a count shown where the claim is about value,
+  "almost no" or "much smaller" with no number behind it. Pass each to
+  `code-and-data` as a lead, naming the sentence and the page.
 
 **Robustness claims.** Every sentence of the form "results are robust / similar /
-unchanged / not sensitive to X" is a testable claim about a cited table. For each,
-open the table, check *every outcome the sentence covers*, and classify it
+unchanged / not sensitive to X" is a testable claim about a cited exhibit, table or
+figure. For each, open it, check *every outcome the sentence covers*, and classify it
 `SUPPORTED` / `QUALIFIED` / `CONTRADICTED` / `UNRESOLVED` in
 `analysis/paper/robustness-claims.csv` (`claim, page, cited_exhibit,
-outcomes_covered, classification, evidence`). A scan that finds no such sentence is
+outcomes_covered, classification, evidence`; header `../assets/robustness-claims.csv`). A scan that finds no such sentence is
 one row classified `NONE_FOUND`, its `evidence` naming the search stems; a
 header-only file cannot be told from a skipped scan. A blanket claim backed by a
 check run on a subset is a scope claim — pass it to `code-and-data` as a lead.
@@ -106,7 +110,7 @@ Structural problems only: no comments on typos, style or code mechanics.
 ## Output
 
 `review/paper-REPORT.md` from `../assets/report-template.md`, with findings `P1, P2, …`
-grouped under version history, printed-table consistency and research design (bold
+grouped under version history, printed-exhibit consistency and research design (bold
 labels; finding blocks keep the template's `###` heads), most important first within
 each, and the gravest named in Status; the two
 artifacts above; and leads for `code-and-data` (checks to run, controls to drop,

@@ -13,8 +13,10 @@ Two uses in this battery:
    Pick the index the test dictates from the table below; always state the
    index, the denominator, and the level at which the regressor varies.
 2. **The power/MDE machinery** wherever a stage asks "could this design
-   have detected the effect" — few-cluster checks, null results, the
-   informative-null branch in `claims`.
+   have detected the effect" — few-cluster checks, the power of a test
+   against the paper's estimate. It does not decide whether a null is
+   informative: that is the equivalence interval against a stated
+   threshold (`fitzgerald_2026_equivalence_testing.md`).
 
 ## The four-parameter framework (§1.5, p. 14)
 
@@ -112,9 +114,18 @@ Equivalences and conversions:
   structure the right proportion-of-variance figure can be r, not r²
   (Ozer 1985, cited §11.2). Report the index, not an impression of it.
 - **Null ≠ no effect.** A null from an underpowered design is
-  uninformative — that is the book's founding result. The
-  informative-null question is MDE versus the plausible-effect range,
-  not p > .05.
+  uninformative — that is the book's founding result. But adequate power
+  does not make a null informative either: insignificance plus an MDE below
+  δ is neither necessary nor sufficient for demonstrating that the effect is
+  below δ
+  (Schuirmann 1987; `fitzgerald_2026_equivalence_testing.md` §2). What a
+  null rules out is read off its equivalence interval (the 90% CI at
+  α = .05) against a stated threshold.
+- **Conventions in an equivalence test.** d = .20 or r = .10 may stand in
+  for the smallest meaningful effect only as a last resort, labelled as such,
+  when the paper and its literature supply none. An interval reaching past
+  even that lenient bar supports "not established"; a convention never
+  serves as the negligibility threshold, so it never makes a null claim hold.
 
 ## Wiring
 
@@ -122,10 +133,12 @@ Equivalences and conversions:
   design's index at the level the regressor varies; label index and
   denominator.
 - **`code-and-data` battery — few-cluster / weak-power rows and every null
-  family:** solve the design's MDE at stated power and read the interval
-  against it.
-- **`review` Rule 8 — informative nulls, ours or the paper's:** the branch is decided by
-  MDE vs the plausible-effect range.
+  family:** solve the design's MDE at stated power as a design diagnostic;
+  beside it, the equivalence interval and its outer bound for each
+  load-bearing null.
+- **`review` Rule 8 — informative nulls, ours or the paper's:** decided by
+  the equivalence interval against a stated threshold, not by the MDE
+  (`fitzgerald_2026_equivalence_testing.md`).
 - **`claims` magnitude assessment:** conventions are the
   absolute-magnitude frame; domain benchmarks and the realistic-dose
   counterfactual carry the substantive verdict.

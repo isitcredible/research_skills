@@ -161,6 +161,11 @@ sweep beyond the trigger set that prompted it; all PDF-backed):
 - `eggers_tunon_dafoe_2024_placebo_tests.md` — placebo typology +
   sensitivity requirement; Hartman–Hidalgo equivalence testing (the
   backwards-null fix) in the same crib.
+- `fitzgerald_2026_equivalence_testing.md` — TOST, the equivalence
+  interval (= the 90% CI) and its outer bound; why insignificance plus an
+  MDE cannot certify a null; three-sided testing; setting the threshold
+  in a review; the null-claim ledger mapping; the paper's
+  partial-correlation failure rates as a cluster-df artefact.
 - `andrews_kasy_2019_publication_bias.md` — nonparametric selection
   identification; ~30× publication odds for significant results;
   corrected estimators.
@@ -225,11 +230,22 @@ Protocol crib added 2026-09-29:
   Source is public (arXiv + GitHub); the paper's own math is
   unverified — techniques adopted on merit.
 
+Single-source pair added 2026-11-06 (both published versions audited):
+
+- `andrews_moon_shapiro_2026_bayesian_bootstrap.md` — AMS (JEP 2026) and
+  Andrews–Shapiro (Econometrica 2026): the normal-approximation check (the
+  signed Kolmogorov distance between a printed estimate and SE and a
+  Bayesian bootstrap, its regret reading, the Monte Carlo floor); the
+  nonparametric bootstrap's dropped-cell pathology and the e⁻ᵐ vanishing
+  rate; the AER 2021 census (distance above 0.1 for 72% of bootstrapped
+  objects); why the check is not a coverage guarantee; Stata `bayesboot`
+  behaviour (iweights only, `id()` as the cluster scheme).
+
 The source PDFs are **not distributed** — they are published articles or
 working papers under their publishers' and authors' copyright. Each crib
 records in its first paragraph which version it was verified against
 (published vs working paper) and flags where the two differ.
 
 These are the canonical cribs: there is no other copy. A change to one is a
-suite change (version bump; a `spec-changes.csv` row if it alters what a run
-must do).
+suite change: it ships in the next public release, and gets a
+`spec-changes.csv` row if it alters what a run must do.

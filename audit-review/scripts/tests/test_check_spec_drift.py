@@ -69,6 +69,22 @@ class SpecDriftTest(unittest.TestCase):
         self.assertEqual(self.run_drift("--write").returncode, 0)
         self.assertEqual(self.ids(), ["R004", "R005"])  # R006 dropped; R007/R008 downstream scopes excluded
 
+    def test_same_version_rows_after_run_start_are_pending(self):
+        # 0.6 unreleased: the run started 2026-10-08 had R005-R008's version but
+        # not rows added later at that same version.
+        extra = "R009,0.6,2026-10-12,added,review,Later rule at the same version.,x,,\n"
+        (self.review / "spec-changes.csv").write_text(CHANGES + extra)
+        (self.job / "00_INTAKE.md").write_text(
+            "- **Suite version**: 0.6\n- **Run started**: 2026-10-10\n")
+        self.assertEqual(self.run_drift("--write").returncode, 0)
+        self.assertEqual(self.ids(), ["R009"])
+        (self.job / "00_INTAKE.md").write_text("- **Suite version**: 0.6\n")
+        r = self.run_drift("--write")
+        self.assertIn("taken as given", r.stdout)
+        self.assertEqual(self.ids(), [])
+        r = self.run_drift("--write", "--run-date", "2026-10-09")
+        self.assertEqual(self.ids(), ["R005", "R009"])
+
     def test_by_date(self):
         self.run_drift("--write", "--run-date", "2026-09-20")
         self.assertEqual(self.ids(), ["R002", "R004", "R005"])

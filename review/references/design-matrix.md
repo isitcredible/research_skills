@@ -12,11 +12,12 @@ permits it. “Conditional” means mandatory when the stated feature is present
 | Collapse test (point estimate) | A load-bearing regressor or instrument is constant within a coarser unit than the rows carry it — assigned, measured, or imputed at that coarser level | Collapse mode (average / drop-to-source), genuine-unit count vs nominal N, coefficient (and first-stage F for IV) before and after, and what the movement means — see the collapse-test record |
 | Leave-unit/group-out | Independent units or natural groups exist | Full coefficient range and influential omissions |
 | Functional form | Transform or nonlinear coding is load-bearing | Original and defensible alternative forms |
+| Normal approximation | A headline object is nonlinear in the estimates and printed with a normal-type SE or interval (a ratio with an estimate in its denominator, cost per unit, a coefficient ratio, exp(b) − 1, NPV, welfare, a multiplier, an impulse response), or the authors bootstrapped it | Bayesian bootstrap with weights at the paper's resampling or cluster level, B ≥ 10,000 (or the largest feasible B with its noise floor); SK distance to N(printed estimate, printed SE²), its noise floor, τ (default 0.1) and verdict from `../scripts/sk_distance.py`; every bound a claim reads off the printed normal tested against the bootstrap tail at the paper's interval level, whatever the distance; bootstrap 2.5/50/97.5 quantiles beside the printed interval — `methods/andrews_moon_shapiro_2026_bayesian_bootstrap.md`. A large distance says the printed SE misdescribes the object, not that the bootstrap interval covers |
 | Sample/scope | Inclusion rules or components may drive result | Named subsets, sample counts, estimate movement |
 | Multiple testing | A family of outcomes/specifications supports one claim | Family definition, raw and adjusted inference |
 | Negative control/placebo | A causally inert analogue can be justified | Rationale established before result |
-| Magnitude / significance / variance | Each substantive empirical family; formal/model families use their own records | (a) **Practical magnitude** — effect in outcome units with baseline (always), plus the practical-significance measures the design supports: a realistic-dose counterfactual and a standardized effect size (Cohen's d / partial correlation / β·SD(x)/SD(ε)) computed at the level the regressor varies, per the practical-significance record — ES index formulas and conventions in `methods/cohen_1988_effect_sizes.md`; (b) design-appropriate inference for that estimate, including multiplicity where a family supports one claim; (c) Shapley values (LMG / dominance / relative-importance) for shares of variance actually explained when an R²-style decomposition is possible, per the decomposition record; `NOT_APPLICABLE` with reason when impossible. Never report (b) alone. The standardized effect size is a magnitude measure, not a variance-share proxy — never substitute partial R², semi-partial R², nested/incremental ΔR², or η² for (c); those are not Shapley shares and are not a PROXY for them. |
-| Minimum detectable effect | A null or near-null carries interpretive weight; also record when MDE evidence appears during any check | MDE at conventional power against plausible effect sizes (power machinery in `methods/cohen_1988_effect_sizes.md`); hand design-validity threats to `claims` whether or not the result is a null |
+| Magnitude / significance / variance | Each substantive empirical family; formal/model families use their own records | (a) **Practical magnitude** — effect in outcome units with baseline (always), plus the practical-significance measures the design supports: a realistic-dose counterfactual and a standardized effect size (Cohen's d / partial correlation / β·SD(x)/SD(ε)) computed at the level the regressor varies, per the practical-significance record — ES index formulas and conventions in `methods/cohen_1988_effect_sizes.md`; (b) design-appropriate inference for that estimate, including multiplicity where a family supports one claim; (c) Shapley values (LMG / dominance / relative-importance) as shares of the outcome's TOTAL variance (raw Shapley value ÷ total sum of squares, never ÷ R²) when an R²-style decomposition is possible, per the decomposition record; `NOT_APPLICABLE` with reason when impossible. Never report (b) alone. The standardized effect size is a magnitude measure, not a variance-share proxy — never substitute partial R², semi-partial R², nested/incremental ΔR², or η² for (c); those are not Shapley shares and are not a PROXY for them. |
+| Minimum detectable effect | A null or near-null carries interpretive weight; also record when MDE evidence appears during any check | MDE at conventional power against plausible effect sizes (power machinery in `methods/cohen_1988_effect_sizes.md`) as a design diagnostic; for each load-bearing null, the equivalence interval (90% CI for a 5% test) and its outer bound against a threshold whose source is stated (`methods/fitzgerald_2026_equivalence_testing.md`) — the MDE never decides whether a null is informative; hand design-validity threats to `claims` whether or not the result is a null |
 | Omitted-variable sensitivity | A causal claim rests on selection-on-observables (controls) or on IV exogeneity/exclusion | Robustness value and partial R² of the treatment (or instrument); benchmark against named observed covariates; the confounder strength needed to overturn the claim — see the OVB-sensitivity record. Applies to OLS-with-controls and IV; `NOT_APPLICABLE` when the design identifies without a selection-on-observables or exogenous-instrument assumption |
 | Variable semantics | Always, before quoting or correcting any number | Labels, generated columns, filters, and the file the live code actually loads |
 
@@ -346,7 +347,9 @@ Core:
 
 - minimum detectable effect at conventional power against the claimed and
   plausible effect sizes — underpowered does not mean refuted, and a null
-  from an underpowered design is uninformative; hand every design-validity
+  from an underpowered design is uninformative; adequate power does not make
+  a null informative either: what it rules out is its equivalence interval
+  (`methods/fitzgerald_2026_equivalence_testing.md`); hand every design-validity
   threat (power, identification, isolation, measurement, discriminating
   power) to `claims` as it appears, not only when the result is a null;
 - lean or bivariate re-tests when saturated controls overfit a small sample;
@@ -482,9 +485,11 @@ relative to the noise the model leaves unexplained. Report three dimensions, nev
 2. **Statistical significance** under design-appropriate inference for that
    cell (and the multiplicity-adjusted figure when the cell sits in a
    published family).
-3. **Share of variance explained** whenever an R²-style decomposition is
+3. **Share of the outcome's total variance** whenever an R²-style decomposition is
    possible: **Shapley values** (LMG / dominance analysis / relative-
-   importance) for the focal regressor and the major control blocks. Skip
+   importance) for the focal regressor and the major control blocks, each
+   divided by the total variance of the outcome, never by R² (the denominator
+   rule below). Skip
    only when the estimator or design makes the decomposition impossible;
    mark `NOT_APPLICABLE` and state why.
 
@@ -500,6 +505,25 @@ reason (the module stays `INTERIM` only while a packaged run is feasible) — do
 not fill the cell with a one-order R² increment.
 (Partial R² belongs in the OVB-sensitivity record below, not here.)
 
+**Denominator: the total variance of the outcome, never R² [CRITICAL].** A
+block's share is its raw Shapley value divided by the total sum of squares of
+the outcome on the estimation sample, with the paper's weights: "style explains
+N% of the TOTAL variance in <outcome>". The block shares sum to the model R², so
+a low R² shows that the whole model explains little. Never divide by R²: no
+`rela = TRUE`, no LMG ÷ R², no "share of explained variance", "% of R²" or "of
+the model's variance". That figure sums to 1 however poor the fit, so a regressor
+that explains 1.7% of an outcome reads as 14% when R² is low. Do not report it,
+even labelled, even beside the total share.
+
+**Regressions on collapsed cells.** When the regression runs on cell means
+weighted by cell size (state × cohort × year, say), the cell regression's
+explained sum of squares equals the individual-level one, but the cell-level
+total sum of squares leaves out the variance within cells. The denominator is the
+individual-level total: the between-cell total plus the within-cell sum of
+squares, from the microdata or from the cells' own variances. If the within-cell
+part cannot be had, mark the share `NOT_RUN` with that reason; never report a
+share of cell-level variance in its place.
+
 A large significant coefficient that explains almost none of the outcome is
 a different finding from one that dominates the variance — record both. For
 the variance decomposition specifically, record:
@@ -512,9 +536,12 @@ the variance decomposition specifically, record:
   not acceptable;
 - fixed-effect handling: fixed effects included as blocks, or the
   within/two-way-FE decomposition, stated explicitly;
-- shares reported against a named variance denominator (Shapley values sum to the corresponding R²). Residualizing on FE gives within shares; convert to original-total units with SST_within/SST_original on the same sample and weights, accounting separately for FE. Any
-  share-of-explained-variance figure labelled explicitly as "of the R² the
-  model explains";
+- the denominator: the outcome's total sum of squares on the estimation sample
+  and weights, at the individual level when the regression runs on cells (the
+  rule above), with the model R² beside the shares for scale. Residualizing on FE
+  gives within shares; convert to total-variance units with SST_within/SST_original
+  on the same sample and weights, accounting separately for FE. No share of R² or
+  of explained variance is reported, labelled or not;
 - weights: when the paper estimates with weights, do not trust a packaged
   decomposition to handle them — validate against a hand-coded weighted
   decomposition and record the reconciliation;

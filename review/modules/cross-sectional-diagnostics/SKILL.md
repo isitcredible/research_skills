@@ -93,7 +93,9 @@ OLS columns the claim leans on stay in scope.
   A robustness value near what a single named covariate already explains is
   a different finding from one no plausible confounder could reach — report
   which. The robustness value is NOT a verdict; it quantifies what the
-  claim can absorb, not whether confounding exists.
+  claim can absorb, not whether confounding exists. When
+  `controls-samples-diagnostics` has also fired, it owns this record: name it
+  as the owner and read its rows; do not compute a second set.
 
 ## Report back
 

@@ -7,17 +7,25 @@ Checks:
      versions and dates, known kinds, no row newer than the suite version.
      `removed` holds the date a requirement stopped being in force (blank
      while it stands); `note` is free text.
-  3. Where the skills tree is a git repository: if tag v<version> exists, the
-     suite must not differ from it (a change after tagging needs a version
-     bump); the version must not be older than the newest v* tag.
+  3. Where the skills tree is a git repository, against the tags. A tag
+     v<version> marks a public release and nothing else. The suite version
+     must be the newest tag (just released, suite unchanged since) or the
+     version right after it (in progress): the next patch, minor or major.
+     A change to the suite after its version was tagged fails until the
+     version is bumped.
 
 Versioning: v<major>.<minor>[.<patch>]. Below 1.0 the suite is in testing.
-Internal changes bump the last digit (0.6 -> 0.6.1 -> 0.6.2); a release
-bumps the minor (1.0, 1.1, ...). Every change that adds or alters what a run,
-audit or digest must do gets a row in spec-changes.csv at the new version;
-wording-only changes bump the version without a row. A `process` row records
-a change to how a run is executed (agent sizing, model routing, cost) that
-leaves its outputs unchanged; spec-drift audits ignore it.
+`metadata.version` names the NEXT public release, the one being worked on. It
+does not move while that release is in progress, however many changes land;
+it is bumped once, straight after a release is tagged and published (0.9.4
+public -> work on 0.9.5 -> 0.9.5 public -> bump to 0.9.6). Every change that
+adds or alters what a run, audit or digest must do gets a spec-changes.csv
+row at the in-progress version, dated the day it lands; runs record their
+start date as well as the version, so a spec-drift audit can tell which rows
+of an unreleased version a run was given. A `process` row records a change to
+how a run is executed (agent sizing, model routing, cost) that leaves its
+outputs unchanged; spec-drift audits ignore it. Tags older than v0.9.0 are
+pre-release history, from when every internal change was tagged.
 
 Run: python3 check_suite_version.py [--root <skills tree>] [--no-git]
 Exit 0 on PASS, 1 on FAIL.
@@ -106,6 +114,11 @@ def git(root, *args):
                           capture_output=True, text=True)
 
 
+def next_versions(v):
+    a, b, c = vtuple(v)
+    return {(a, b, c + 1), (a, b + 1, 0), (a + 1, 0, 0)}
+
+
 def check_git(root, version, fails, notes):
     if git(root, "rev-parse", "--is-inside-work-tree").returncode != 0:
         notes.append("not a git repository: tag checks skipped")
@@ -114,11 +127,17 @@ def check_git(root, version, fails, notes):
             if VERSION_RE.match(t[1:])]
     newest = max(tags, key=lambda t: vtuple(t[1:]), default=None)
     if newest and vtuple(version) < vtuple(newest[1:]):
-        fails.append(f"suite version {version} is older than tag {newest}")
+        fails.append(f"suite version {version} is older than the last public "
+                     f"release {newest}")
+        return
     tag = f"v{version}"
     if tag not in tags:
-        notes.append(f"{tag} is not tagged yet; tag it when the version is "
-                     f"settled: git tag -a {tag} -m '<summary>'")
+        if newest and vtuple(version) not in next_versions(newest[1:]):
+            fails.append(f"suite version {version} skips a version: the release "
+                         f"after {newest} is the next patch, minor or major")
+        else:
+            notes.append(f"{version} is in progress (last public release "
+                         f"{newest or 'none'}); tag {tag} only when it is published")
         return
     changed = git(root, "diff", "--name-only", tag, "--", *SUITE).stdout.split()
     untracked = git(root, "ls-files", "--others", "--exclude-standard",
@@ -126,9 +145,14 @@ def check_git(root, version, fails, notes):
     drift = sorted(set(changed + untracked))
     if drift:
         shown = ", ".join(drift[:8]) + (" ..." if len(drift) > 8 else "")
-        fails.append(f"suite changed since {tag} ({len(drift)} files: {shown}); "
-                     f"bump metadata.version in all three SKILL.md files and add "
+        a, b, c = vtuple(version)
+        fails.append(f"suite changed since the public release {tag} ({len(drift)} "
+                     f"files: {shown}); bump metadata.version in all three SKILL.md "
+                     f"files to the next release (e.g. {a}.{b}.{c + 1}) and add "
                      f"spec-changes.csv rows for any changed requirement")
+    else:
+        notes.append(f"{version} is the current public release; bump to the next "
+                     f"version before changing the suite")
 
 
 def main():

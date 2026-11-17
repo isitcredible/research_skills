@@ -394,3 +394,25 @@ def test_runs_under_isolated_mode(script):
     p = subprocess.run([sys.executable, "-I", str(SCRIPTS / script), "--help"],
                        capture_output=True, text=True)
     assert "Traceback" not in p.stderr and "No module named" not in p.stderr, p.stderr
+
+
+# ---- a title-bound ruling to a short issue is not stale ----------------------
+SHORT = "Cluster count."
+
+
+def test_bound_ruling_to_short_issue_passes_with_note(tmp_path):
+    rc, out = cov(tmp_path, {
+        "ISSUES.md": ledger(issue(1, "Few clusters", "High", SHORT)),
+        "SYNTHESIS.md": truth("not established"),
+        "ISSUES.coverage.md": f"- `{PHRASE}` → issue 1 (\"Few clusters\")\n"})
+    assert rc == 0, out
+    assert "low word overlap" in out and "title binding holds" in out
+
+
+def test_unbound_legacy_ruling_to_short_issue_fails_with_overlap(tmp_path):
+    rc, out = cov(tmp_path, {
+        "ISSUES.md": ledger(issue(1, "Few clusters", "High", SHORT)),
+        "SYNTHESIS.md": synthesis("High"),
+        "ISSUES.coverage.md": f"- `{PHRASE}` → issue 1\n"})
+    assert rc == 1, out
+    assert "word overlap issue 1 0.00" in out and "below the .15 best" in out

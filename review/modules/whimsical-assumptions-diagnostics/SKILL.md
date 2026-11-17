@@ -286,7 +286,8 @@ let one role rule on its own output.
 
 ## Output
 
-`analysis/code-and-data/assumption-ledger.csv`, one row per premise:
+`analysis/code-and-data/assumption-ledger.csv` (header
+`../../assets/assumption-ledger.csv`), one row per premise:
 
 `id | assumption | kind | grounding | conclusions | relaxation | artifact | effect | warrant | warrant_source | ruling | note`
 

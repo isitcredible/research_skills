@@ -66,8 +66,9 @@ assignment, cluster at the assignment level.
   least one method whose validity does not ride on low persistence (block/
   time-clustered bootstrap, or the time-aggregated / long-differences
   specification) beside the clustered baseline. If the corrected interval
-  loses significance, route through the MDE machinery rather than reporting
-  "no effect"; if no validated correction exists at this persistence, report
+  loses significance, read what it rules out off its equivalence interval
+  (the 90% interval by the corrected method) rather than reporting "no
+  effect"; if no validated correction exists at this persistence, report
   "uninformative at this T/ρ," not a discounted pass.
 - **Dynamics (lagged dependent variable).** A within estimator with a lagged
   outcome carries Nickell bias — O(1/T), downward on the persistence coefficient,

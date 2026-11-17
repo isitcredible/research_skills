@@ -52,7 +52,8 @@ is not evidence for D.
   2023-04-24; "The Edlin factor strikes again," 2025-08-19 — archive
   `20230424144712_*` / `20250820072138_*`). This paper is the formal
   version of the same idea.
-- `claims` informative-null framing and the main `SKILL.md`
+- `claims` null-claim rule (equivalence interval against a stated
+  threshold) and the main `SKILL.md`
   sampling-vs-misspecification note: significance adds selection, not
   just noise.
 

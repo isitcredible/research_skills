@@ -8,7 +8,7 @@ into a checkable procedure. Section references are to the disk PDFs.
   `Eggers_Tunon_Dafoe_2024_PlaceboTests_AJPS.pdf`, not distributed with
   the skill).
 - **Hartman & Hidalgo, "An Equivalence Approach to Balance and Placebo
-  Tests", *AJPS* 62(4) (2018): 991–1003** — accepted manuscript
+  Tests", *AJPS* 62(4) (2018): 1000–1013** — accepted manuscript
   (`Hartman_Hidalgo_2018_Equivalence_AJPS.pdf`, not distributed with the
   skill).
 
@@ -62,6 +62,10 @@ forces substantive judgment about what balance matters.
 **Review operationalization**: any "covariates are balanced (p > 0.1)"
 or "placebo null (p > 0.1)" claim gets flagged — non-rejection ≠
 confirmation. The bar is a stated equivalence region and a rejection of
-the difference null, or at minimum an honest power statement. Combined
+the difference null; a power statement is a design diagnostic, never a
+pass. Combined
 with ETD: ETD tells you whether the placebo can detect the failure
-mode; HH tells you whether the *test* is structured to detect it.
+mode; HH tells you whether the *test* is structured to detect it. The
+same machinery for a paper's own claims of no effect, the three-sided
+test, and how a review sets the equivalence bound:
+`fitzgerald_2026_equivalence_testing.md`.

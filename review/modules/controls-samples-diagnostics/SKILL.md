@@ -33,6 +33,10 @@ theory — a single-unit/small-group dummy, an ad-hoc interaction, a bespoke
 sample carve-out, a hand-picked control, an unruled tuning constant — in
 any target spec**. `NOT_APPLICABLE` when none of these touches a target result.
 
+When this module fires it owns the OVB-sensitivity record (Cinelli–Hazlett
+robustness value, Oster δ/Rmax) for the results it covers; the battery and
+`cross-sectional-diagnostics` cite its rows rather than computing their own.
+
 Method crib (interim — WP-audited):
 `../../references/methods/goldsmithpinkham_hull_kolesar_2024_contamination.md` —
 contamination bias under multiple treatments + controls; published AER

@@ -1,0 +1,12 @@
+{
+  "object": "<the corrected variable, as named in the code>",
+  "outcome": "<the outcome variable>",
+  "baseline": {
+    "object_mean": null, "object_sd": null, "object_min": null, "object_max": null, "object_n": null,
+    "outcome_mean": null, "outcome_sd": null, "outcome_min": null, "outcome_max": null, "outcome_n": null
+  },
+  "variant": {
+    "object_mean": null, "object_sd": null, "object_min": null, "object_max": null, "object_n": null,
+    "outcome_mean": null, "outcome_sd": null, "outcome_min": null, "outcome_max": null, "outcome_n": null
+  }
+}
