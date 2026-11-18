@@ -34,7 +34,8 @@ STANDS on a sound finding is as useful a ruling as WRONG on a bad one.
 - **Packet:** {job root}: the published article, its appendix, and the pristine
   `04_replication_*/`.
 - **Work folder:** `work/challenge/`, holding scripts `s1…`, each with a log of the
-  same name. A large run is split by group of result families, one agent per group,
+  same name. A run too large for one agent to test in well under a hundred tool calls
+  is split by group of result families, one agent per group (`--rows` for its rows),
   each writing `review/challenge-REPORT-<group>.md`.
 
 ## Rules

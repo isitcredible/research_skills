@@ -7,7 +7,7 @@ description: >-
   context, and records what the evidence establishes claim by claim. Use when asked
   to review a paper, audit a draft, or start a replication.
 metadata:
-  version: "0.9.5"
+  version: "0.9.6"
 ---
 
 # Review
@@ -361,7 +361,13 @@ model.
 - **Brief each agent for one bounded job** — a module, a group of result families, an
   acquisition list — that it can finish in well under a hundred tool calls. An agent
   past about eighty calls with work left writes its findings to their files and its
-  state to `PROGRESS.md`, and stops; a fresh agent resumes from `PROGRESS.md`.
+  state to `PROGRESS.md`, and stops; a fresh agent resumes from `PROGRESS.md`. The
+  limit binds every agent: the coordinator, the challenge agents and the verdict agent
+  as much as a module worker. A coordinator whose harness ends the run when it stops
+  hands the remaining steps to a fresh agent, briefed from `PROGRESS.md` and run in the
+  foreground, instead of stopping. Size challenge groups before dispatch from the
+  counts in `work/challenge/evidence-under-test.md`, so that each agent can finish its
+  rows well inside the limit.
 - **Briefs never cap quotation.** Readers quote sources verbatim with the printed page
   (`references/literature-protocol.md`, quote and page verification). A limit the
   coordinating harness has on quotations in its own replies does not pass into a brief.
@@ -370,7 +376,10 @@ model.
   it needs on a worker's output goes to another worker. It briefs by pointer: the
   skill file to open, the job root, the inputs, the outputs, the kind of task and any
   run-specific facts. It does not read a stage's or module's `SKILL.md` or a gate
-  script to paraphrase them; the agent reads its own instructions.
+  script to paraphrase them; the agent reads its own instructions. Where the harness
+  can dispatch, it runs no stage or module itself and writes no programs inline (a
+  worker writes and runs them), and it never re-opens what a worker read to confirm
+  it: a confirmation is another worker's job.
 - **Every dispatch names its kind** — mechanical, analysis or verdict, as tagged on
   each stage and step — and the coordinator sets the model the routing assigns to
   that kind on the dispatch itself, not by default inheritance.

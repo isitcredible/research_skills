@@ -6,6 +6,27 @@ in `review/spec-changes.csv`, which records every requirement change in full.
 
 Below 1.0 any release may change what the skills require of a run.
 
+## 0.9.6 — 2026-11-18
+
+- **Coordinators stay thin.** An audit's coordinator now holds only the skill, the
+  progress and corrections files, the gates' result lines and its workers' reports.
+  Workers do the re-runs, print and row checks, the re-read of the paper's claims, the
+  instance hunts and any programs, and another worker confirms each mismatch one of
+  them reports. Nothing is checked less: the same checks run, in short-lived contexts
+  instead of one long one. In a review, the coordinator runs no stage or module itself
+  where it can dispatch one, writes no programs inline and never re-opens what a worker
+  has read.
+- **Every agent hands over before it grows too long.** The limit of about eighty tool
+  calls binds the coordinator and the challenge and verdict agents as well as module
+  workers. A coordinator whose harness would end the run if it stopped hands the
+  remaining steps to a fresh agent instead. Challenge groups are sized before dispatch
+  from the evidence-under-test file.
+- **The verdict agent consults the sources.** It no longer reads the article, appendix
+  and deposit through. A worker opens the log, script or printed page a row turns on;
+  the verdict agent opens it itself only when the worker's report leaves the row
+  undecided, or where it sets a challenge ruling aside.
+- Spec row R560 (process).
+
 ## 0.9.5 — 2026-11-17
 
 - **Figures are reproduced like tables.** Every printed figure is rebuilt from the code

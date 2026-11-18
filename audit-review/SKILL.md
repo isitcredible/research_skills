@@ -10,7 +10,7 @@ description: >-
   goes back to the review's verdict stage. Declares the evidence handoff for the
   digest. Use after a review, or to bring an old run up to the current spec.
 metadata:
-  version: "0.9.5"
+  version: "0.9.6"
 ---
 
 # Audit a review
@@ -42,7 +42,8 @@ Before starting, check for updates as the `review` skill describes.
 ## Ground rules
 
 - The run's logs, manifest and SYNTHESIS are what you are checking, not evidence that
-  it is right. Presume nothing is verified until you have checked it yourself.
+  it is right. Presume nothing is verified until this audit has checked it against the
+  print, the script or the log, never on the run's word.
 - A number that reproduces is not thereby correct: re-running a script says nothing
   about whether it matches print, comes from the right row, supports the inference, or
   whether the calculation itself is sound. A bug in a review-built calculation
@@ -74,7 +75,12 @@ Before starting, check for updates as the `review` skill describes.
   verdict model; so is any stage or module the completeness check finds missing. Each
   dispatch names its kind (mechanical; verdict for step 4) and sets that kind's model
   on the dispatch, and each worker reads its inputs in one turn, as that section
-  says.
+  says. The audit's coordinator stays thin, as that section's coordinator does: it
+  holds this skill, `PROGRESS.md`, `CHANGELOG.md`, the gates' result lines and the
+  workers' reports. Re-runs, print and row checks, the claims re-read, the instance
+  hunts and any program the audit needs are workers' jobs; a mismatch a worker reports
+  is confirmed against the source by another worker (on the stronger model, where the
+  routing splits them), not by the coordinator opening the page or log itself.
 - **Back up with the repository, never with copies.** Commit the job tree before
   applying corrections, so the diff is the record; never copy files or trees as
   backups. A job folder that is not a repository gets `git init` (local, no remote)
@@ -145,8 +151,9 @@ check), not to note it.
   `review/deposit-inventory.json` that no report, ledger or log mentions, and lists
   unmentioned data files. Every script was either read or run, or is ruled out with a
   reason.
-- **The claims.** Re-read the abstract, introduction and conclusion yourself. Every
-  claim sentence maps to a claim-ledger row; a missing claim gets its row.
+- **The claims.** A worker re-reads the abstract, introduction and conclusion in the
+  printed article, not the run's account of them. Every claim sentence maps to a
+  claim-ledger row; a missing claim gets its row.
 - **Gaps.** Every `BLOCKED`, `NOT_RUN`, "infeasible" or "not in the deposit" claim
   carries its evidence: the exact file, command and error, or a saved listing (the
   script fails deposit-absence claims without a `listing:` path). A gap that is
@@ -195,7 +202,7 @@ e. **Traceability.** Every reported number traces to a script and log in the job
 One item per FAIL in `CHANGELOG.md`: `file · location · old → new`, the new text
 written as the finding itself, in final wording. Items are mechanical: a number, quote,
 page, path, log row, stale gate line or missing artifact. Mark each `EVIDENCE` (needs
-a number or artifact — produce it now, in your own context) or `TEXT` (applied in step
+a number or artifact — produce it now, in this audit) or `TEXT` (applied in step
 5). An item that could change a claim-ledger row's `holds` or kernel, a design-level
 finding, or the bottom line is also marked `→ VERDICT`. A correction that leaves all of
 these as they stand — a locator, a quote made verbatim, a number restated to its log, a
@@ -248,7 +255,7 @@ routed back from `review-digest` is classified by step 3's own test (TEXT, or
 
 ## 5. Apply
 
-Apply every TEXT item yourself, with its instance hunt. Never infer: anything the list
+Apply every TEXT item in this audit, with its instance hunt. Never infer: anything the list
 does not cover that could change what a claim establishes is a `→ VERDICT` item. No
 narration.
 

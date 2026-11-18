@@ -29,10 +29,12 @@ rests on, this stage runs once more, fresh, on the corrected reports, scoped as 
 - The challenge reports (`review/challenge-REPORT*.md`), read in full.
 - `analysis/code-and-data/results.csv` and `data-findings.csv`.
 - The packet: the published article, its appendix, the pristine `04_replication_*/`,
-  and `review/extracts/`.
+  and `review/extracts/`, to consult where a row needs them, not to read through.
 
-You never see the coordinator's reasoning. Read findings sections first and open a
-log, script or printed page wherever a row turns on it.
+You never see the coordinator's reasoning. Read findings sections first. Where a row
+turns on a log, a script or a printed page, a worker *(mechanical)* opens it and reports
+the line, number or cell with its path and page; open it yourself only when that report
+leaves the row undecided, and always where rule 3 requires it.
 
 ## Rules
 
