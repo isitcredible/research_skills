@@ -616,31 +616,58 @@ run_kelly <- function(d, selected_splines, selected_pcs, n_sim = 1000L) {
 
 ### Conley-Kelly-Kozbur (2026) Spatial Pre-Whitening
 
-The helper `../assets/prewhiten.R` selects PCs of a linear tensor spline basis by nearest-neighbour residual correlation, inspired by Section 5 of Conley, Kelly & Kozbur **UCD working paper WP26/11 (2026)**. It does not compute HAC or certify its coverage. The paper's target is inference; finite-sample correlation with the spatial basis can reduce identifying variation. Compare coefficient movement, SE changes, and retained variation; movement alone is not evidence of confounding.
+The helper `../assets/prewhiten.R` selects PCs of a linear tensor spline basis by nearest-neighbour residual correlation, inspired by Section 5 of Conley, Kelly & Kozbur **UCD working paper WP26/11 (2026)**. It does not compute HAC or certify its coverage; `../assets/conley_bartlett.R` computes the focal coefficient's Conley variance. The paper's target is inference; finite-sample correlation with the spatial basis can reduce identifying variation. Compare coefficient movement, SE changes, and retained variation; movement alone is not evidence of confounding.
 
 **Geometry and bandwidth:** supply projected planar coordinates in common units for the spline and nearest-neighbour calculations. R `bs(df=...)` uses quantile internal knots ([R documentation](https://stat.ethz.ch/R-manual/R-devel/library/splines/html/bs.html)). The helper returns the actual knot vectors and raw support widths; for degree one, each raw spline spans t[j+2] − t[j]. The tensor support bound combines the two axis widths by Euclidean distance. Uniform-gap approximations are invalid for these knots. Moreover, PC mixtures may span the whole domain: the raw spline bound is **not** an automatic cutoff for the augmented model. Establish the support of the actual basis and use the same metric/units when checking the paper's Condition 6. If the practical PC implementation is not covered by that condition, say so and report empirical sensitivity; do not advertise theorem-guaranteed coverage. Keep projected distances and geodesic HAC units distinct and document their relationship.
 
-**R:** This runner accepts an explicitly chosen kilometre cutoff grid, whose justification and support assessment belong in the report. `d` contains y, x, z, projected X/Y and geographical lon/lat on the same complete-case sample. The helper path is resolved relative to this skill's directory by the caller.
+**R:** The runner takes a complete-case sample `d` with `y`, the focal regressor `x`, the other regressors named in `z_vars`, the fixed-effect identifiers named in `fe_vars`, projected `X`/`Y` in km and geographical `lon`/`lat` in degrees, plus an explicitly chosen kilometre cutoff grid whose justification and support assessment belong in the report. `assets_dir` is this skill's `assets/` folder, resolved by the caller.
 ```r
-run_ckk <- function(d, prewhiten_path, cutoffs_km) {
+run_ckk <- function(d, assets_dir, z_vars, fe_vars = character(), cutoffs_km,
+                    n_splines_grid = c(4, 6, 8, 10, 12), path_splines = 10,
+                    path_k = c(3, 5, 10, 20, 40, 60, 80)) {
   stopifnot(length(cutoffs_km) > 0, all(is.finite(cutoffs_km)), all(cutoffs_km > 0))
-  source(prewhiten_path, local = TRUE)
-  pw <- spatial_prewhiten(d$y, cbind(d$x, d$z), d[c("X", "Y")])
-  aug <- cbind(d, pw$PCs)
-  fmla_aug <- reformulate(c("x", "z", colnames(pw$PCs)), response = "y")
-  baseline <- fixest::feols(y ~ x + z, data = d)
-  fit <- fixest::feols(fmla_aug, data = aug)
-  covariances <- lapply(cutoffs_km, function(cutoff) {
-    # fixest's Conley kernel is uniform, and vcov_fix = TRUE (default)
-    # eigen-repairs a non-PSD matrix: match the paper's kernel (e.g.
-    # conleyreg's bartlett) and report when the repair triggers.
-    fixest::vcov_conley(fit, lat = "lat", lon = "lon", cutoff = cutoff)
-  })
-  list(baseline = baseline, augmented = fit, selection = pw,
-       cutoffs_km = cutoffs_km, covariances = covariances)
+  source(file.path(assets_dir, "prewhiten.R"), local = TRUE)
+  source(file.path(assets_dir, "conley_bartlett.R"), local = TRUE)
+  fe_part <- if (length(fe_vars)) paste("|", paste(fe_vars, collapse = " + ")) else ""
+  fe_data <- if (length(fe_vars)) d[fe_vars] else NULL
+  # The model with the given PCs added; the focal SE by FWL with a Bartlett kernel.
+  estimate <- function(pcs) {
+    dd <- if (is.null(pcs)) d else cbind(d, pcs)
+    pc <- if (is.null(pcs)) character() else colnames(pcs)
+    rhs_x <- c(z_vars, pc)
+    if (!length(rhs_x)) rhs_x <- "1"
+    fit <- fixest::feols(as.formula(paste("y ~", paste(c("x", z_vars, pc), collapse = " + "), fe_part)), dd)
+    aux <- fixest::feols(as.formula(paste("x ~", paste(rhs_x, collapse = " + "), fe_part)), dd)
+    stopifnot(nobs(fit) == nrow(d), nobs(aux) == nrow(d))  # no silently dropped rows
+    xt <- resid(aux)
+    cbind(k = length(pc), coef = unname(coef(fit)["x"]), x_resid_ss = sum(xt^2),
+          conley_bartlett_focal(xt, resid(fit), d$lon, d$lat, cutoffs_km))
+  }
+  select <- function(ns) spatial_prewhiten(d$y, as.matrix(d[c("x", z_vars)]), d[c("X", "Y")],
+                                           n_splines = ns, fe = fe_data)
+  baseline <- estimate(NULL)
+  pws <- setNames(lapply(n_splines_grid, select), n_splines_grid)
+  selected <- do.call(rbind, lapply(names(pws), function(ns) {
+    pw <- pws[[ns]]
+    cbind(n_splines = as.integer(ns), last_candidate = pw$last_candidate,
+          at_boundary = pw$at_boundary, min_nn_corr = min(pw$nn_corrs, na.rm = TRUE),
+          estimate(pw$PCs))
+  }))
+  pw_path <- if (as.character(path_splines) %in% names(pws)) pws[[as.character(path_splines)]] else select(path_splines)
+  path <- do.call(rbind, lapply(path_k[path_k <= ncol(pw_path$candidates)], function(k)
+    estimate(pw_path$candidates[, seq_len(k), drop = FALSE])))
+  retained <- function(t) transform(t, x_variation_retained = x_resid_ss / baseline$x_resid_ss[1])
+  list(baseline = baseline, selected = retained(selected), fixed_k_path = retained(path),
+       selection = pws)
 }
 ```
-Save the selection curve, knot/support metadata, ranks and residual degrees of freedom, plus the original and augmented estimates and HAC intervals at each cutoff. The helper caps candidates by realized rank and residual degrees of freedom; this safeguard is an implementation choice to record, not a claim that every returned basis satisfies the paper's asymptotic conditions.
+Three rules the runner encodes, each learned from an audit whose CKK run broke it:
+
+- **The selection design is the estimated model.** Pass every regressor in `x` and the fixed effects through `fe`; the helper expands them to dummies. Partialling fixed effects out of `y` and `x` but not out of the PCs is not equivalent: in one audit, leaving the state effects out of the selection moved an outcome's selected k from 22 to 1 or 27, depending on the coordinates.
+- **Bartlett kernel, never repaired.** Conley SEs come from `../assets/conley_bartlett.R`, which computes the focal coefficient's variance exactly by Frisch–Waugh–Lovell. Do not report `fixest::vcov_conley` as the result: its kernel is uniform, which is not positive semi-definite, and its default `vcov_fix = TRUE` clips negative eigenvalues of the whole matrix, which rewrites the focal variance. In that audit the uniform-kernel variance of the focal coefficient was negative, so the reported SE existed only because of the repair, and a structural OLS t of 2.5 under the Bartlett kernel was reported as 1.7 from the repaired uniform kernel. If fixest's kernel is shown for comparison, set `vcov_fix = FALSE` and report the negative eigenvalues. A non-positive Bartlett variance (`nonpositive`) is reported as such, not repaired.
+- **A boundary k is not a selected k.** On smooth outcomes the nearest-neighbour rule often has no interior minimum: the curve keeps falling, and the selected k sits at the end of the search and rises with `n_splines`. The helper flags this (`at_boundary`, with a warning). Report the estimate at every basis size and the fixed-k path, each with the share of the focal regressor's residual variation it retains, and read the result from the path, not from one k.
+
+Save the selection curve, knot/support metadata, ranks, residual degrees of freedom, and the boundary flag for each basis size, plus the original and augmented estimates and HAC intervals at each cutoff. The helper caps candidates by realized rank and residual degrees of freedom; this safeguard is an implementation choice to record, not a claim that every returned basis satisfies the paper's asymptotic conditions.
 
 ### Spatial implementation gotchas (field notes)
 

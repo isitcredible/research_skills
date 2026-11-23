@@ -1,16 +1,8 @@
 ---
 name: audit-review
-description: >-
-  Mechanical audit-and-fix pass over a completed `review` run. Checks (a)
-  completeness — every stage ran, and every printed equation, table, figure,
-  headline claim and deposited script was covered — and (b) mechanical errors —
-  scripts re-run clean, paper numbers match print, reproduced numbers come from the
-  right row, anomalies reach the claims they bear on, every number traces to a log.
-  Rates no claim: a correction that a claim-ledger row or the bottom line rests on
-  goes back to the review's verdict stage. Declares the evidence handoff for the
-  digest. Use after a review, or to bring an old run up to the current spec.
+description: "Mechanical audit-and-fix pass over a completed `review` run: checks that every stage ran and every printed equation, table, figure, claim, and script was covered, and that numbers re-run, match print, and trace to logs. Rates no claim; a correction a verdict rests on goes back to the review. Use after a review, or to bring an old run up to the current spec."
 metadata:
-  version: "0.9.6"
+  version: "0.9.7"
 ---
 
 # Audit a review

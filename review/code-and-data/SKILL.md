@@ -61,6 +61,36 @@ Ground rules:
 
 ## B. Run the package and reproduce
 
+- **Make the package fast before running it.** Read the code for its inefficiencies
+  before the first full run, and rewrite them in a fast copy in `work/pkg_fast/`;
+  the fast copy, not the deposit as shipped, is what the review runs
+  (`../references/fast-execution.md`). Profile on a slice or one pass of each main
+  loop to find where the time and memory go. The usual causes: an estimator much
+  slower than its equivalents (`reghdfe` on a large panel), bootstraps that refit
+  whole model objects or retry from scratch when a draw fails, independent loops run
+  serially, data re-read inside loops.
+  - The fast copy may be rewritten in any way, in any language, but it computes the
+    same thing: same samples, specifications, estimators, variance estimators,
+    resampling level and replication counts. Save it with its diff, or a mapping from
+    each shipped script to its replacement, against `work/pkg/`.
+  - **It stands in for the deposit by reproducing the printed results or the
+    outputs the deposit ships** (saved estimates, logs, tables), under the
+    reproduction rules below (tolerance, the seeded-run range for an unseeded
+    stochastic number), recorded in `work/pkg_fast/EQUIVALENCE.md`: each exhibit,
+    the script that produced it, what it was compared with, seeds, and run time
+    before and after where the original's time is known. Unseeded code gets seeds in
+    the fast copy.
+  - **A miss is not yet a finding.** Where the fast copy matches neither print nor a
+    shipped output, run the authors' own code for that exhibit before recording
+    `NONREPRODUCED`: a mismatch the original code does not share is the review's bug,
+    to be fixed in the fast copy. Where it matches the shipped output but not print,
+    the deposit itself does not reproduce the print; that is the reproduction
+    finding, judged as below.
+  - Defects travel with the code. A bug in the authors' code stays in the fast copy so
+    its output matches theirs; the corrected version is a separate variant (rule 6)
+    and the bug is a finding. A rewrite that silently repairs a defect hides it.
+  - Slowness is not a finding against the paper. Report the timings in the
+    reproduction section so that a reader rerunning the package knows what to expect.
 - Inventory software and resources; map every result family (headline, mechanism,
   balance, placebo, robustness, appendix — not just the headline). Every printed
   figure is in that map, as every table is.

@@ -107,8 +107,8 @@ returns to the latest.
   printed-surface checks).
 - Whatever the replication package needs: Stata, R or Python, with the packages its
   code loads. Few-cluster inference uses `boottest` in Stata and `fwildclusterboot` or
-  `wildboottest` in R and Python; spatial pre-whitening uses R
-  (`review/assets/prewhiten.R`).
+  `wildboottest` in R and Python; spatial pre-whitening uses R with `fixest`
+  (`review/assets/prewhiten.R` and `review/assets/conley_bartlett.R`).
 - An agent harness that can start fresh subagents. The challenge stage and the verdict
   stage must run in contexts that never saw the work they test; without that the run
   is marked `INTERIM`. The digest's fact, coverage and final checks should also run in

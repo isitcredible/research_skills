@@ -7,7 +7,7 @@ description: >-
   context, and records what the evidence establishes claim by claim. Use when asked
   to review a paper, audit a draft, or start a replication.
 metadata:
-  version: "0.9.6"
+  version: "0.9.7"
 ---
 
 # Review
@@ -64,7 +64,10 @@ their go (unattended, pull), then re-read this file. A clone held at a tag stays
    A repair made only to get the authors' code to run is held to the same rule: run
    the unmodified code first and diff every output it produces; a repair that moves
    a number beyond the reproduction tolerance, or off the printed cell where the
-   unmodified code cannot run, is a variant, never the deposit's result.
+   unmodified code cannot run, is a variant, never the deposit's result. The fast copy
+   the code-and-data stage builds is exempt: it replaces the shipped code once it
+   reproduces the printed results or the deposit's shipped outputs, and the unmodified package is run only for an
+   exhibit the fast copy fails to reproduce.
 7. **Status words mean what they say.** `COMPLETE` = every applicable check ran and
    its output was inspected. `INTERIM` = required work the review can still do is
    unfinished (name it) — including a stage the harness cannot spawn and a source
@@ -212,12 +215,14 @@ lit/<Author>_<Year>_<ShortTitle>.pdf                            # other papers
 │   │                  battery-manifest.csv · results.csv · source-coverage.csv ·
 │   │                  data-findings.csv · module-walk.md · <module>-REPORT.md
 │   └── claims/        driver-matrix.csv · claim-ledger.csv
-├── work/              pkg/ (working copy of the deposit) · scripts/ · logs/ · results/ · challenge/
+├── work/              pkg/ (working copy of the deposit) · pkg_fast/ (the fast copy the review runs) · scripts/ ·
+│                      logs/ · results/ · challenge/
 └── SYNTHESIS.md       the verdict stage's deliverable (ISSUES.md + DIGEST.html land here later)
 ```
 
 `04_replication_*/` stays untouched; repairs and re-runs happen in `work/pkg/` with
-diffs saved. The inference gate (`scripts/check_inference.py`) reads `work/pkg/` as
+diffs saved, and the fast copy in `work/pkg_fast/` with its record of reproduction.
+The inference gate (`scripts/check_inference.py`) reads `work/pkg/` as
 the authors' code and skips it, so a bootstrap the review adds or re-specifies runs
 from `work/scripts/`. All computation lives under `work/` — never `/tmp`.
 

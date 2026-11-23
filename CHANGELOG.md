@@ -6,6 +6,40 @@ in `review/spec-changes.csv`, which records every requirement change in full.
 
 Below 1.0 any release may change what the skills require of a run.
 
+## 0.9.7 — 2026-11-23
+
+- **Spatial pre-whitening (Conley–Kelly–Kozbur) is fixed in three places.** An audit
+  found a pre-whitening run whose basis selection, standard errors, and choice of
+  basis size were all wrong, and the skill's own runner would have let two of those errors
+  through again.
+  - The basis is selected on the model actually estimated, fixed effects included:
+    `review/assets/prewhiten.R` takes them through a new `fe` argument. Leaving them
+    out had moved one outcome's selected number of components from 22 to 1 or 27.
+  - The focal coefficient's Conley standard error now comes from a new asset,
+    `review/assets/conley_bartlett.R`: a Bartlett kernel, computed exactly by
+    Frisch–Waugh–Lovell and never repaired. `fixest::vcov_conley` uses a uniform kernel
+    and by default repairs a matrix that is not positive semi-definite, which rewrites
+    the focal variance; in the audit that variance was negative before the repair.
+  - When the selected number of components sits at the end of the search, the helper
+    now flags it and warns: the rule found no interior minimum, so the basis size, not
+    the data, chose it. The runner reports estimates over several basis sizes and a
+    fixed-k path, each with the share of the focal regressor's variation it keeps.
+  - The helper also warns when the coordinates look like longitude and latitude, and
+    returns every candidate component for the fixed-k path.
+- **Fast copies of replication packages.** Before running a package, the review reads
+  its code for inefficiencies and rewrites them in a fast copy (`work/pkg_fast/`), which
+  it runs in place of the deposit as shipped, whatever the package's runtime. The copy
+  may be rewritten in any way or language but must compute the same thing and keep the
+  authors' defects. It stands in for the deposit only once it reproduces the printed
+  results or the deposit's shipped outputs, recorded with seeds and timings; where it
+  matches neither, the authors' own code for that exhibit is run before a result is
+  recorded as not reproduced. Slowness is not a finding against the paper. New
+  reference `review/references/fast-execution.md`.
+- **Shorter skill descriptions.** The `audit-review` and `ai-sweep` descriptions now say
+  only what each skill does and when to use it; the detail moved into the body of
+  `ai-sweep`. Neither skill's requirements changed.
+- Spec rows R561 (added) and R562 (changed).
+
 ## 0.9.6 — 2026-11-18
 
 - **Coordinators stay thin.** An audit's coordinator now holds only the skill, the
