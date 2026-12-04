@@ -39,7 +39,8 @@ spatial_prewhiten <- function(y, x, coords, n_splines = 10, max_pcs = NULL, fe =
     stop("coords must be a finite numeric n x 2 matrix, with n >= 4.")
   if (any(apply(coords, 2L, function(z) diff(range(z))) <= 0))
     stop("Both coordinate axes must vary; use an appropriate lower-dimensional method otherwise.")
-  looks_like_degrees <- all(abs(coords[, 1L]) <= 180) && all(abs(coords[, 2L]) <= 90)
+  looks_like_degrees <- all(abs(coords) <= 180) &&
+    (all(abs(coords[, 2L]) <= 90) || all(abs(coords[, 1L]) <= 90))
   if (looks_like_degrees)
     warning("coords lie within longitude/latitude ranges. The helper needs projected planar ",
             "coordinates; degrees distort the splines and the nearest neighbours. If these ",
@@ -103,7 +104,8 @@ spatial_prewhiten <- function(y, x, coords, n_splines = 10, max_pcs = NULL, fe =
   optimal_k <- which.min(score)
   last_candidate <- max(which(is.finite(nn_corrs)))
   boundary_tol <- max(2L, as.integer(ceiling(0.05 * last_candidate)))
-  at_boundary <- last_candidate > boundary_tol && optimal_k > last_candidate - boundary_tol
+  at_boundary <- (optimal_k == last_candidate) ||
+    (last_candidate > boundary_tol && optimal_k > last_candidate - boundary_tol)
   if (at_boundary)
     warning(sprintf(paste0(
       "Selected k = %d is at the end of the search (last candidate %d): the nearest-neighbour ",

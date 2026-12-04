@@ -39,7 +39,7 @@ direction, but still the wrong distribution).
   fixes inference; when treatment is assigned at a coarser level than the
   analysis rows, also collapse to one row per assigned unit (average the
   replicate subsamples) and confirm the coefficient itself, not only its
-  interval, is read at that resolution. See `../../references/design-matrix.md`,
+  interval, is read at that resolution. See `../../references/designs/few-clusters.md`,
   "Collapse-test record".
 - **Assignment integrity.** Balance on predetermined covariates, and the
   randomization procedure as actually implemented — batch, stratified,
@@ -129,6 +129,18 @@ direction, but still the wrong distribution).
   per-outcome result. Pair this with the leverage diagnostic (the battery's leave-one-out/influence check): a
   joint result carried by one or two high-leverage observations has a far
   smaller effective sample than its nominal *n*.
+- **Site, stratum, and arm source accounting and construct sensitivity.**
+  Decompose pooled ITT, IV/ToT, and mechanism estimates across sites, strata,
+  or arms (`../../scripts/source_accounting.py`, separating within-stratum from
+  between-stratum when stratum fixed effects are absent and flagging
+  opposite-sign cancellation) to check whether the same sites, strata, or
+  compliers carry both the claimed channel ($X \to M$) and the headline
+  endpoint ($X \to Y$). Follow up stark splits with a direct between-group
+  difference test (Rule 8 — subgroup cuts lose power). Where a channel proxy
+  or endpoint is a composite index, survey item, surrogate biomarker, or
+  administrative billing code, test sensitivity to component weights,
+  denominators, or coding/ascertainment rules, and log runs in
+  `battery-manifest.csv` and `results.csv`.
 
 ## Conditional checks
 

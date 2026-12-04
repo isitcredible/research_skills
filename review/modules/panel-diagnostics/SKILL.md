@@ -60,7 +60,7 @@ assignment, cluster at the assignment level.
   with high residual intraclass correlation the equal-weight fit is the more
   precise one); versus donor-substituted/imputed copies,
   where drop-to-source IS the correction. See
-  `../../references/design-matrix.md`, "Collapse-test record".
+  `../../references/designs/few-clusters.md`, "Collapse-test record".
 - **Serial-correlation-robust inference.** Measure the persistence first —
   residual and regressor AR within units — then report inference under at
   least one method whose validity does not ride on low persistence (block/
@@ -113,6 +113,17 @@ assignment, cluster at the assignment level.
   pattern stated.
 - **Unit and group leave-outs.** Leave out each unit and each natural group
   (region, industry, cohort); report the full coefficient range.
+- **Within-estimator source accounting and across-link alignment.** Decompose
+  the residual identifying variance ($\sum w_i \tilde{x}_i^2$) and covariance
+  numerator ($\sum w_i \tilde{x}_i \tilde{y}_i$) across natural unit groups,
+  periods, or regimes (`../../scripts/source_accounting.py`, separating
+  within-group from between-group when group fixed effects are absent and
+  flagging opposite-sign cancellation). Where the chain spans separate
+  mechanism ($X \to M$) and headline ($X \to Y$) regressions, compare their
+  source-accounting profiles side by side, follow up stark splits with a direct
+  between-group difference test (Rule 8), and test composition/coverage
+  sensitivity when load-bearing variables are sampled, linked, or composite
+  (log runs in `battery-manifest.csv` and `results.csv`).
 
 ## Report back
 

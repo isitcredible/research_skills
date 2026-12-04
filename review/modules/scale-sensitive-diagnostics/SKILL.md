@@ -106,7 +106,10 @@ a ratio over a weak denominator in the outcome or a load-bearing regressor.
   log-population as an exposure offset in PPML (the per-capita percentage
   effect without the ratio's denominator instability) beside the per-capita
   spec — and report side by side: the spec the claim needs is
-  verdict-bearing, the other is the rebuttal.
+  verdict-bearing, the other is the rebuttal. Where a ratio or composite index
+  bridges two links of the paper's causal chain, also separate numerator from
+  denominator movement (or test component-weight sensitivity) and pass that
+  construct check to the chain map (`../../references/chain-map-protocol.md`).
 - **Differences or probabilities in place of unstable ratios.** Ratios over
   small or noisy denominators explode; re-express the quantity as a
   difference or a probability and report whether the finding survives the

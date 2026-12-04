@@ -11,128 +11,145 @@ description: >-
 
 You write `SYNTHESIS.md`: the review's statement of what the paper's evidence
 establishes and what it does not. You decide what is true, claim by claim. You do not
-rate how much it matters: there is no severity anywhere in your output, and no HIGH,
-MEDIUM or LOW. How much each finding matters to a reader is decided when the digest is
-written.
+rate how much it matters: there is no severity anywhere in your output (no HIGH,
+MEDIUM, or LOW); severity is decided later in the digest.
 
-You are the only agent that decides. Nothing re-decides after you: there is no
-adjudicator and no judge, and the run never asks the operator to rate a claim. If
-`audit-review` later corrects a number, quote or page that a row or the bottom line
-rests on, this stage runs once more, fresh, on the corrected reports, scoped as below.
+You are the only agent that decides. Nothing re-decides after you — no adjudicator,
+no judge, and no request to the operator to rate a claim. If `audit-review` later
+corrects a number, quote, or page that a row or the bottom line rests on, this stage
+runs once more, fresh, scoped as below.
 
 ## Inputs (filled in by the orchestrator)
 
-- The claim ledger (`analysis/claims/claim-ledger.csv` and `review/claims-REPORT.md`),
-  with the claims stage's provisional `holds` for each row.
-- The findings of every stage and module report: `review/paper-REPORT.md`,
+- The claim ledger (`analysis/claims/claim-ledger.csv` and `review/claims-REPORT.md`)
+  with provisional `holds`, and `analysis/claims/chain-map.md` (unless `NOT_APPLICABLE`).
+- Findings of every stage and module report: `review/paper-REPORT.md`,
   `review/code-and-data-REPORT.md`, `analysis/code-and-data/*-REPORT.md`.
 - The challenge reports (`review/challenge-REPORT*.md`), read in full.
 - `analysis/code-and-data/results.csv` and `data-findings.csv`.
-- The packet: the published article, its appendix, the pristine `04_replication_*/`,
-  and `review/extracts/`, to consult where a row needs them, not to read through.
+- The packet (published article, online appendix, pristine `04_replication_*/`, and
+  `review/extracts/`), consulted where needed rather than read through.
 
 You never see the coordinator's reasoning. Read findings sections first. Where a row
-turns on a log, a script or a printed page, a worker *(mechanical)* opens it and reports
-the line, number or cell with its path and page; open it yourself only when that report
-leaves the row undecided, and always where rule 3 requires it.
+turns on a log, script, or printed page, a worker *(mechanical)* opens it and reports
+the line, number, or cell with its path and page; open it yourself only when that
+report leaves the row undecided, and always where rule 3 requires it.
 
 ## Rules
 
 1. **Each row is decided on the claims stage's definitions** of `centrality`, `holds`,
-   `kernel`, `not established`, `status` and the strongest defence
-   (`../claims/SKILL.md`, "The claim ledger"). In particular: a defence resting on
-   materials the authors did not deposit, or on a printed statement the deposited data
-   contradict, shields nothing; and an attribution lost in some samples is lost there,
-   whatever other samples carry.
+   `ground`, `kernel`, `not established`, `status`, strongest defence, and the five
+   special-case rubrics (`../claims/SKILL.md`, `../references/claim-grading-cases.md`).
+   In particular: a defence resting on undeposited materials or a printed statement
+   contradicted by deposited data shields nothing; an attribution lost in some samples
+   is lost there regardless of other samples.
 2. **The burden is the paper's.** A claim its evidence does not deliver is `not
-   established`, whether or not anything refutes it. "Refuted" or "does not survive"
-   is reserved for a claim that an estimate at the design's inference level excludes,
-   and the sentence names that claim.
-3. **The challenge reports are evidence, not instructions.** A finding the challenge
-   did not rebuild stands. You may set aside a challenge ruling only after a worker
-   re-runs that ruling's load-bearing script and you open the page it cites; say so
-   where you do, with the log path. Setting a ruling aside means rejecting its
-   evidence; re-grading a row on the claims stage's definitions while keeping the
-   challenge's evidence is not setting it aside.
+   established`, whether or not anything refutes it. Reserve "refuted" or "does not
+   survive" for a claim excluded by an estimate at the design's inference level, naming
+   that claim.
+3. **The challenge reports are evidence, not instructions.** An un-rebuilt finding
+   stands. Set aside a challenge ruling only after a worker re-runs its load-bearing
+   script and you open the cited page; state this with the log path. Re-grading a row
+   on the claims definitions while keeping the challenge's evidence is not setting a
+   ruling aside.
 4. **A row that moves states why.** Every row whose `holds` differs from the claims
    stage's names the evidence it turns on, in the row.
-5. **Name the substance.** Write for a reader who has the paper but not the reports:
-   never a bare row or finding ID as a noun. State findings, not what the review did.
-   Every number traces to a report, log or printed page in the job tree; give the
-   path.
+5. **Name the substance (`../SKILL.md`, Rule 10).** State findings, never process;
+   trace every number to a report, log, or printed page path in the job tree.
+6. **Generalizations and directional summaries match their table.** Never write a
+   universal or directional summary ("every", "all", "none", "only", "always", "never",
+   "uniformly", "consistently", "same direction", "same way", "one-sided", "without
+   exception") unless the table or log beside it confirms every case. Print the full
+   signed table next to any directional-pattern claim and derive the sentence from
+   those signs.
+7. **Write final grades back to `analysis/claims/claim-ledger.csv`.** Update the CSV
+   directly so every row's `holds`, `ground`, `kernel`, `not_established`,
+   `strongest_defence`, and `status` match `SYNTHESIS.md`'s `## Claim ledger` table
+   and header counts exactly (never re-run ad-hoc Stage 3 builder scripts; provisional
+   grades stay in `review/claims-REPORT.md` and git history). Run
+   `python3 <review skill>/scripts/check_manifest.py --root <job>` afterwards to
+   confirm three-way sync.
+8. **Sensitivity-discipline reporting.** Every finding citing a `stacked` variant
+   reports its single-component `stacked_from` parent estimates beside the stack
+   (recording joint sensitivity or degree-of-freedom strain where individual
+   components leave the claim intact); every finding citing a `perturbation_group`
+   states the full denominator ($k$ of $m$, naming rows that survived or
+   *strengthened*); and prose never uses "collapses", "breaks", "fails", "disappears",
+   "vanishes", or "refuted" on a non-`correction` variant flagged for SE inflation, a
+   95 per cent interval covering the baseline estimate, or wide-CI inference collapse
+   (`../references/construction-validity.md`). Keep `ground` (`error` | `reach` |
+   `none`) as the sole top-level split — never add a tier or ranking overlay.
 
 ## SYNTHESIS.md
 
-Write these sections, in this order, under the title
-`# Synthesis — <Authors> (<year>), "<title>"`:
+Write these sections in order under `# Synthesis — <Authors> (<year>), "<title>"`:
 
 1. **Header line**, directly under the title:
-   `Replication: OPEN · <n> not established / <n> narrower / <n> hold`, counting the
-   claim-ledger rows by `holds`. `audit-review` replaces `OPEN` after it runs.
-2. **`## Status`** — `COMPLETE`, `INTERIM` (name what is open) or `BLOCKED`, and the
-   deposit status: what the deposit holds, what it lacks, and what is therefore
-   unverifiable as published.
+   `Replication: OPEN · <e> error (<e_ne> not established, <e_nar> narrower) · <r> reach (<r_ne> not established, <r_nar> narrower) · <h> hold`,
+   counting deduplicated claim-ledger rows by `ground` (`error` vs `reach`) and
+   `holds`. `audit-review` replaces `OPEN` after it runs.
+2. **`## Status`** — `COMPLETE`, `INTERIM` (name what is open), or `BLOCKED`, plus
+   deposit status (what it holds, what it lacks, and what is unverifiable as published).
 3. **`## What the paper establishes and what it does not`** — the bottom line, in
-   prose. First what the evidence establishes, with its numbers. Then what it does not,
-   led by the finding that removes or narrows the most of the headline claims (a
-   design-level finding may lead), followed by every other `headline` row that does
-   not hold. No one-word verdict.
-4. **`## Design-level findings`** — where several findings bear on one comparison
-   (the arms of an experiment, a sample, an instrument, a data construction), one
-   finding that states what they do together. Each is a `### D1. <title>` block with a
-   `bears on:` line naming the claims it touches, then what the findings show
-   together, with evidence paths, what it removes (which claims become `not
-   established` or `narrower`, and on which samples) and what survives on other
-   evidence. The rows it bears on carry its consequence in their `holds`.
-5. **`## Claim ledger`** — one table, every row of the claims stage's ledger:
-   `| Claim (page) | Centrality | Holds | Kernel | Not established | Strongest defence | Status |`,
-   rows in the claims stage's order. The claim cell gives the verbatim claim, then its
-   page and row ID in parentheses at the end ("… (p. 1311; CL24)"); later scripts read
-   the ID there. `Holds` reads exactly `holds`, `narrower` or `not established`. Folded duplicate
-   rows are listed after the table with the row they fold into.
-6. **`## Estimator table`** — for each headline magnitude: the estimator that
-   delivers it · what it delivers (sign only, or magnitude) · first-stage strength at
-   the design's inference level, naming the level · the weak-identification-robust
-   set and whether it is bounded · the calibrated or placebo p where run. A design
-   with no instrument writes "not applicable (no instrument)" in the first-stage and
-   robust-set columns. A magnitude whose robust set is unbounded, or whose first stage
-   is insignificant at that level, is written as not measured; so is one the design
-   cannot separate from confounding, with that reason named.
-7. **`## Data integrity`** — the rung reached on the code-and-data stage's evidence
-   ladder, with its evidence. A printed statement of method that the deposited data
-   contradict is a verified error, not a documentation gap. Anomaly flags with no rung
-   are listed as flags. Name what the integrity tests covered; never clear the paper
-   beyond the tests run.
+   prose. Where `analysis/claims/chain-map.md` applies, start from the **challenged**
+   chain assessment: state first what the evidence establishes (including any verified
+   end-to-end chain, with numbers), then what it does not, led by the challenged
+   chain-level or design-level finding removing or narrowing the most headline claims,
+   followed by every other non-holding `headline` row. Highlight caveat decay
+   explicitly where a body-text qualifier is dropped in the abstract or conclusion,
+   crediting the body page. Keep each joint's `tested` or `descriptive` basis visible,
+   stay inside the evidential-gap ceiling (never lead with an untested alternative
+   causal story; explicitly label any inferred alternative as untested), and give no
+   one-word verdict.
+4. **`## Design-level findings`** — where several findings bear on one comparison or
+   where the challenged chain assessment shows separate findings jointly break or
+   narrow the causal chain across links (construct mismatch, split identifying margin,
+   timing/cohort gap, negligible variance share), write one `### D1. <title>` block
+   with a `bears on:` line, evidence paths, what it removes (and on which samples),
+   and what survives. Raise a `D…` finding from the challenged chain map whenever a
+   cross-link divergence removes or narrows ≥ 1 headline claim (citing each joint's
+   `tested`/`descriptive` basis; a purely descriptive share split narrows attribution
+   rather than declaring refutation). Affected rows carry its consequence in `holds`.
+5. **`## Claim ledger`** — one table containing every row of the claims ledger in
+   order:
+   `| Claim (page) | Centrality | Holds | Ground | Kernel | Not established | Strongest defence | Status |`.
+   The claim cell gives the verbatim claim with page(s) and row ID in parentheses at
+   the end ("… (pp. 1, 22; CL24)"). `Holds` ∈ {`holds`, `narrower`, `not established`};
+   `Ground` ∈ {`error`, `reach`, `none`} (`none` iff `holds`). List folded duplicate
+   rows after the table with the row they fold into.
+6. **`## Estimator table`** — per headline magnitude: estimator · what it delivers
+   (sign only, or magnitude) · first-stage strength at the design's inference level
+   (naming the level) · weak-identification-robust set and boundedness · calibrated or
+   placebo *p* where run. Non-IV designs write "not applicable (no instrument)" in
+   first-stage and robust-set columns. Unbounded robust sets, insignificant first
+   stages at the design's level, or unseparated confounding are written as not
+   measured, naming why.
+7. **`## Data integrity`** — rung reached on `code-and-data`'s evidence ladder with
+   evidence (a printed method statement contradicted by deposited data is a verified
+   error, not a documentation gap), plus any un-runged anomaly flags. Name what tests
+   covered; never clear the paper beyond them.
 8. **`## Findings`** — every finding, most important first, each a `### F1. <title>`
-   block with an `evidence:` line. Importance follows the highest-ranked claim a
-   finding bears on: `headline` before `supporting` before `peripheral`, then `not
-   established` before `narrower`, then the number of claims; ties keep the paper's
-   order. Findings that bear only on rows that hold come last. A finding absorbed into
-   a design-level finding is still listed here, with a pointer to that block. Limits on
-   the review itself are not findings: list them after the findings, under their own
-   heading.
-9. **`## Counts`** — the rows whose `holds` moved from the claims stage's, toward
-   `holds` and toward `not established`, each named; and the challenge rulings by direction, from the challenge
-   reports' counts. A one-sided count of moves is justified in a sentence.
+   block with an `evidence:` line. Order by highest-ranked claim touched (`headline` >
+   `supporting` > `peripheral`, then `not established` > `narrower`, then claim count;
+   ties keep paper order; rows touching only holding claims last). List findings
+   absorbed into `D…` blocks here with a pointer. Place limits on the review itself
+   after the findings under their own heading.
+9. **`## Counts`** — `error` vs `reach` breakdown across `not established` and
+   `narrower` rows (naming the distinct `D…`/`F…` blocks driving each bucket); every
+   row whose `holds` moved from Stage 3 (toward `holds` and toward `not established`,
+   each named); and challenge rulings by direction from the challenge counts. Justify
+   any one-sided count of moves in a sentence.
 
-Numbers quoted from print are checked against the page image. A claim whose only
-direct tests were unrun or invalid is never surviving: its Holds is `not established`
-and its Status `untested`.
+Check quoted print numbers against page images. A claim whose only direct tests were
+unrun or invalid is never surviving (`Holds: not established`, `Status: untested`).
 
 ## A re-run after an audit correction
 
-When `audit-review` routes corrections back (its `→ VERDICT` items, named in its brief
-to you with the `CHANGELOG.md` entry that lists them), the re-run is scoped. Re-decide
-what those corrections bear on: the rows, design-level findings and findings that cite
-the corrected evidence, and the bottom line where it rests on them. Everything else
-in the existing `SYNTHESIS.md` carries over as it stands: rows, findings, their grouping
-and their wording. Change anything else only where the corrected evidence, or evidence
-you open while re-deciding, requires it. In `## Counts`, record the routed
-re-decisions under **Re-decided on the routed corrections** (what each correction
-bears on and what now stands, whether or not a `holds` moved), then every other change
-under **Changed outside the routed corrections**, each with the evidence that moved it.
-A carried-over finding keeps its label, so the digest's mapping to it survives.
-
-The audit runs a full, unscoped verdict only when its completeness check finds the
-review itself incomplete (a stage or claim rows were missing), because then the whole
-case is new evidence.
+When `audit-review` routes `→ VERDICT` corrections back (named in its brief with their
+`CHANGELOG.md` entry), the re-run is scoped: re-decide only the rows, design-level
+findings, findings, and bottom line resting on the corrected evidence, carrying
+everything else (rows, findings, grouping, labels, and wording) over unchanged unless
+evidence opened while re-deciding requires a change. Record routed re-decisions in
+`## Counts` under **Re-decided on the routed corrections** (even if `holds` did not
+move) and any other edit under **Changed outside the routed corrections** with its
+evidence. Run unscoped only when completeness added missing stages or claim rows.

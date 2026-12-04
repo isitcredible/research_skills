@@ -221,5 +221,59 @@ class InferenceGateTest(unittest.TestCase):
         code, out = run(self.root); self.assertEqual(code, 0, out)
         self.assertIn("ur.df()", out); self.assertIn("CV3/jackknife loop", out)
 
+    def test_fixest_conley_untagged_fails(self):
+        f = self.root / "work/scripts/ckk.R"
+        for line in ("v <- fixest::vcov_conley(fit, cutoff = 500)\n",
+                     "fit <- feols(y ~ x, d, vcov = conley(cutoff = 500))\n",
+                     'fit <- feols(y ~ x, d, vcov = "conley")\n',
+                     "fit <- feols(y ~ x, d, vcov = ~conley)\n",
+                     "v <- vcov_conley(fit, cutoff = 500, vcov_fix = FALSE)\n",
+                     "s <- summary(fit, vcov = conley(500), vcov_fix = FALSE)\n"):
+            f.write_text(line)
+            code, out = run(self.root)
+            self.assertEqual(code, 1, line); self.assertIn("F14", out); self.assertIn("untagged", out)
+
+    def test_fixest_conley_tagged_diagnostic_passes(self):
+        f = self.root / "work/scripts/ckk.R"
+        # Unrepaired variance, tagged: passes cleanly.
+        f.write_text(
+            "v <- vcov_conley(fit, cutoff = 500, vcov_fix = FALSE)  # conley-uniform-robustness\n"
+            "s <- summary(fit, vcov = conley(500), vcov_fix = FALSE)  # conley-uniform-robustness\n"
+            "b <- se(fit, vcov = conley(500), vcov_fix = F)  # conley-uniform-robustness\n"
+        )
+        code, out = run(self.root); self.assertEqual(code, 0, out); self.assertNotIn("eigen repair", out)
+        # A deliberate with-repair comparison, tagged: passes with a WARN.
+        f.write_text(
+            "Vf <- vcov(m, vcov = conley(1200), vcov_fix = TRUE)  # conley-uniform-robustness: repaired, for comparison\n"
+            "Vu <- vcov(m, vcov = conley(1200), vcov_fix = FALSE)  # conley-uniform-robustness\n"
+        )
+        code, out = run(self.root); self.assertEqual(code, 0, out); self.assertIn("eigen repair", out)
+
+    def test_vcov_fix_inside_estimator_fails_even_when_tagged(self):
+        f = self.root / "work/scripts/ckk.R"
+        for line in ("fit <- feols(y ~ x, d, vcov = conley(cutoff = 500), vcov_fix = FALSE)  # conley-uniform-robustness\n",
+                     'fit <- fixest::fepois(y ~ x | s, d, vcov = "conley", vcov_fix = FALSE)  # conley-uniform-robustness\n'):
+            f.write_text(line)
+            code, out = run(self.root)
+            self.assertEqual(code, 1, line); self.assertIn("F14", out); self.assertIn("ignores it", out)
+
+    def test_bartlett_and_conleyreg_pass_cleanly(self):
+        f = self.root / "work/scripts/bartlett.R"
+        f.write_text(
+            "# Avoid fixest::vcov_conley(fit)\n"
+            "se <- conley_bartlett_focal(xt, e, d$lon, d$lat, 1200)\n"
+            "r <- conleyreg::conleyreg(y ~ x, data = d, dist_cutoff = 500)\n"
+        )
+        code, out = run(self.root); self.assertEqual(code, 0, out)
+
+    def test_spatial_prewhiten_without_fe_warns_when_fe_fitted(self):
+        f = self.root / "work/scripts/pw.R"
+        f.write_text("fit <- feols(y ~ x | state, d)\npw <- spatial_prewhiten(d$y, d$x, d[c('X', 'Y')])\n")
+        code, out = run(self.root); self.assertEqual(code, 0, out); self.assertIn("spatial_prewhiten()", out)
+        f.write_text("fit <- feols(y ~ x | state, d)\npw <- spatial_prewhiten(d$y, d$x, d[c('X', 'Y')], fe = NULL)\n")
+        code, out = run(self.root); self.assertEqual(code, 0, out); self.assertIn("spatial_prewhiten()", out)
+        f.write_text("fit <- feols(y ~ x | state, d)\npw <- spatial_prewhiten(d$y, d$x, d[c('X', 'Y')], fe = d['state'])\n")
+        code, out = run(self.root); self.assertEqual(code, 0, out); self.assertNotIn("spatial_prewhiten()", out)
+
 if __name__ == "__main__":
     unittest.main()

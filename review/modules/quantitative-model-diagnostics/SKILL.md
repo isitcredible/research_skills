@@ -174,6 +174,9 @@ fit, not a row per parameter. For each check record the saved script path, the
 parameter grid or alternative used, and the numbers pulled from its log.
 Account for coverage: the free-parameter inventory in full, what was
 `NOT_APPLICABLE` and why, what was blocked (exact file, command, error). Hand
-the sensitivity range and any over-fit or knife-edge finding to the module report
-and to `claims` as it appears — how wide the defensible range is bears
+the sensitivity range, anchor-to-parameter construct correspondence, and any
+moment-loading ($\Lambda$ or shut-off) or over-fit finding to the module report
+and to `claims` (and `analysis/claims/chain-map.md`, where the structural chain
+maps target moments → parameters → counterfactuals) as it appears — how wide
+the defensible range is and which moments carry the counterfactual bear
 directly on how strong a claim the number can carry.

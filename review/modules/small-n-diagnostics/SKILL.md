@@ -52,7 +52,8 @@ module, as below.
   specification shows what the data alone support.
 - **Effective number of clusters, not nominal.** For every clustered
   target compute the partial-leverage effective count G* (Carter et al.
-  2017; ρ = 0 iff the spec carries cluster FEs) —
+  2017; $\rho = 0$ when the spec carries cluster FEs; $\rho = 1$ as the
+  worst-case choice when cluster FEs are absent) —
   see `../../references/methods/mackinnon_nielsen_webb_2023_few_clusters.md`.
   The prior question — *whether and at what level* clustering is owed —
   is a design question, not a residual-correlation test: it is answered

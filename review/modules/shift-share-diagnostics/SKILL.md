@@ -44,6 +44,10 @@ below.
 - **Rotemberg-weight concentration**, computed on the exact estimation
   sample — not the full dataset, and not the sample of a different column.
   Which shocks carry the estimate, and how concentrated are the weights?
+  (Rotemberg weights supply this design's within-estimator source accounting on
+  the shock margin; where the causal chain spans separate first-stage,
+  mechanism, and headline regressions, compare their shock-weight profiles side
+  by side for the chain map and test stark divergences directly under Rule 8.)
 - **Effective number of shocks.** The inverse Herfindahl of the shocks'
   average exposure weights, 1/Σ_k s̄_k² (BHJ 2022 Table 1; BHJ 2025) —
   not of the Rotemberg weights: an estimate with thousands of nominal

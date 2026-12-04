@@ -35,7 +35,7 @@ not run IV diagnostics on an OLS paper to fill a checklist.
   constant within a coarser unit, drop-to-source (or average genuine
   replicates) and re-read the first-stage F and the 2SLS coefficient: an F
   that collapses is lost identification, and the estimate bends toward OLS
-  under the weak instrument. See `../../references/design-matrix.md`,
+  under the weak instrument. See `../../references/designs/few-clusters.md`,
   "Collapse-test record".
 - **The IV-precision sanity check.** The analogous-OLS comparison is a
   free diagnostic: with homoskedastic SEs on the same sample, 2SLS cannot
@@ -177,6 +177,21 @@ not run IV diagnostics on an OLS paper to fill a checklist.
   natural groups (regions, cohorts, industries), re-estimate leaving each
   out; an instrument whose strength lives in one group is a different design
   from the one described.
+- **Within-estimator source accounting (FS vs RF) and composition sensitivity.**
+  Decompose both the first-stage numerator ($\sum w_i \tilde{z}_i \tilde{d}_i$)
+  and the reduced-form numerator ($\sum w_i \tilde{z}_i \tilde{y}_i$) across
+  natural groups (regions, cohorts, sites, or strata) after partialling out the
+  paper's controls and fixed effects (`../../scripts/source_accounting.py
+  --mode iv`; `../../references/design-matrix.md`, "Source-accounting record").
+  When group fixed effects are absent, separate within-group contributions from
+  between-group contrasts and flag opposite-sign cancellation (shares below 0 or
+  above 100 per cent). Check whether both halves of the 2SLS ratio come from the
+  same groups; where they diverge sharply, follow up with a direct between-group
+  difference test or weak-IV-robust common-ratio test (Rule 8 — shares alone are
+  descriptive). When the instrument or endogenous treatment comes from a sampled,
+  unevenly covered, linked, or composite source, also test sensitivity to its
+  sampling strata, component weights, or coverage margin, and log every run in
+  `battery-manifest.csv` and `results.csv`.
 
 ## Conditional checks — run when the trigger is present
 
@@ -213,9 +228,9 @@ not run IV diagnostics on an OLS paper to fill a checklist.
   NOT a verdict; it quantifies how much confounding the claim can absorb,
   not whether such confounding exists.
 
-See the OVB-sensitivity record in the battery's `../../references/design-matrix.md`
-for the required fields, and `../../references/software-examples.md` for tested
-command patterns.
+See `../../references/designs/ovb-controls.md` for the OVB-sensitivity record and
+`iv.sensemakr` recipes, and `../../references/designs/iv-shift-share.md` for IV
+checklists and tested weak-IV command patterns.
 
 ## Report back
 

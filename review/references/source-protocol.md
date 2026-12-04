@@ -6,7 +6,13 @@
    review folders (a parallel review of the same authors or their earlier paper
    may already hold the package — an upstream construction package is itself a
    source), the operator's inbox and download folders, any local reference library,
-   and archived storage. A source
+   and archived storage. Search any local reference or methods library (including
+   topic subfolders) by **both author surnames and common acronyms or title
+   keywords** (e.g., `GPSS` as well as `Goldsmith-Pinkham`, `Bartik`, `tF`, and
+   `VtF`), since canonical methods PDFs are often filed under acronyms or
+   subdirectories. Verify every acquired or local PDF by magic bytes (`%PDF`) or
+   `pdfinfo` before filing or logging it obtained, to catch HTML paywall or
+   login pages saved with a `.pdf` suffix. A source
    logged `BLOCKED` while a copy sits elsewhere in the tree is a self-inflicted
    gap. *(Worked case: an upstream package logged BLOCKED on
    the repository's 403 while it sat unzipped in a sibling review folder,

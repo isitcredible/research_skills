@@ -6,6 +6,89 @@ in `review/spec-changes.csv`, which records every requirement change in full.
 
 Below 1.0 any release may change what the skills require of a run.
 
+## 0.9.8 — 2026-12-04
+
+- **Conley spatial-SE gate (`check_inference.py` F14).** Every R call to `fixest`'s
+  uniform-kernel Conley estimator (`vcov_conley()`, `conley()`, `vcov = "conley"` /
+  `~conley`) must carry the `conley-uniform-robustness` tag marking it as a
+  diagnostic or reproduction rather than a reported result; a tagged call omitting
+  `vcov_fix = FALSE` warns, and `vcov_fix` passed to estimation functions (`feols`
+  and kin, which ignore it) fails even when tagged. `check_inference.py` also warns
+  when `spatial_prewhiten()` omits `fe` in a file fitting fixed effects; `prewhiten.R`
+  catches swapped degree coordinates and always flags a boundary basis size; and
+  `run_ckk()` guards collinear regressors.
+- **Self-audit calibration, `ground` split, and mechanical prose and sync gates.**
+  - Conditional magnitudes on disclosed illustrative assumptions with stated values
+    are judged across the assumption's empirically warranted range, and
+    `whimsical-assumptions-diagnostics` check 4 applies only to formal or worst-case
+    bounds.
+  - One claim-ledger row per distinct claim across title, abstract, introduction,
+    and conclusion (deduplicating restatements with all page locators); uncontradicted
+    qualitative interpretations consistent with cited evidence are graded `narrower`
+    (`reach`) rather than `holds` or `not established`; single design limits are
+    recorded once as design-level findings.
+  - **Caveat decay:** a qualifier stated only in the body does not rescue an
+    unqualified abstract or conclusion; `claims` and `verdict` credit the body page
+    while capping the headline at `narrower` and highlighting caveat decay explicitly.
+  - **Verified errors separated from reach limits (`ground`):** `claim-ledger.csv`,
+    `SYNTHESIS.md`'s header line and `## Counts`, and `review-digest` carry `ground`
+    (`error` | `reach` | `none`) so verified errors of fact, data, code, arithmetic,
+    or citation are never mixed into one count with scope, assumption, or design
+    limits.
+  - **Generalization gate:** `audit-review/scripts/check_generalizations.py` (step 2f)
+    checks universal and directional summaries in `SYNTHESIS.md` against signed tables
+    beside them and gates verified dispositions in `work/audit/generalizations.csv`.
+  - **Primary-source protection:** sources outside `04_replication_*/` stay untouched
+    (small standalone sources copied into `lit/` with origins in `lit/ACQUISITION.md`;
+    large archives read in place; derived files written under `work/`, never in place).
+  - **Verdict write-back and three-way sync:** `verdict` writes final grades back to
+    `analysis/claims/claim-ledger.csv`, and `check_manifest.py` Check 11 fails on any
+    three-way disagreement among `claim-ledger.csv`, `SYNTHESIS.md`'s `## Claim ledger`,
+    and its header counts.
+- **Join-the-dots causal-chain synthesis and source accounting.**
+  - `code-and-data` records construct composition, coverage/weighting design, and
+    identifying margins in `source-coverage.csv` and runs composition sensitivity.
+  - New script `review/scripts/source_accounting.py` decomposes pooled OLS, DiD,
+    panel, RCT, time-series, IV, and fuzzy-RDD estimates along their natural
+    identifying margins with mandatory within-group vs between-group splits and
+    opposite-sign cancellation flags (descriptive under Rule 8).
+  - Before building the provisional claim ledger, a bounded chain-map subagent
+    (`review/references/chain-map-protocol.md`) writes `analysis/claims/chain-map.md`,
+    gated by `check_manifest.py` Check 12 and carried into `challenge`, `verdict`,
+    and `audit-review`.
+- **Sensitivity discipline (reverse *p*-hacking check).**
+  - Four optional, backward-compatible manifest columns (`variant_class`,
+    `stacked_from`, `causal_timing`, `perturbation_group`) in `battery-manifest.csv`
+    leave `variant_of` exclusively for Rule 6 repairs. `check_manifest.py` Check 13
+    gates marginal parent decomposition for `stacked` variants, Cinelli–Forney–Pearl
+    causal-model notes on reviewer-added post-treatment or contemporaneous controls,
+    a ban on verdict-bearing nested `subsample`-in-`subsample` outside paper-stated
+    partitions, paired interaction tests on multi-unit exclusions, and attenuation
+    vs SE-inflation / CI-cover diagnostics (legacy manifests pass with one warning).
+  - `build_challenge_packet.py` Section 3b surfaces sensitivity rows, `stacked_from`
+    parent estimates, perturbation-group survival tables, and Check 13 flags;
+    `challenge` audits reviewer degrees of freedom symmetrically; `verdict` Rule 8
+    requires parent estimates, full perturbation-group denominators, and bars
+    overclaiming verbs on flagged non-correction rows while keeping `ground` as the
+    sole top-level split.
+  - New mechanical post-verdict gate `audit-review/scripts/check_overclaims.py`
+    (step 2g) flags overclaiming verbs in `SYNTHESIS.md` whenever `results.csv` holds
+    sensitivity hazards and requires verified dispositions in
+    `work/audit/overclaims.csv` (exiting 0 immediately when no hazards exist).
+- **Lean refactoring and layering (process).** Split coordinator plumbing into
+  `review/references/coordinator-protocol.md` (with model-neutral tier examples),
+  extracted special-case grading rubrics into `review/references/claim-grading-cases.md`
+  and pre-v0.8 rules into `audit-review/references/legacy-migration.md`, split
+  `design-matrix.md` and `software-examples.md` into slim cross-design cores plus
+  eight co-located family files under `review/references/designs/`, trimmed the
+  heaviest modules, and exposed full check lists via `--help` on gate scripts.
+- **Reference updates.** Verified published *AER* citations and Table 3A/3B lookup
+  rules for Lee, McCrary, Moreira, and Porter (2022) in
+  `review/references/methods/mackinnon_nielsen_webb_2023_few_clusters.md`; added
+  acronym library searches and `%PDF` magic-byte verification to
+  `review/references/source-protocol.md`.
+- Spec rows: R563–R577.
+
 ## 0.9.7 — 2026-11-23
 
 - **Spatial pre-whitening (Conley–Kelly–Kozbur) is fixed in three places.** An audit

@@ -82,21 +82,27 @@ the report even when clean; a later blocked stage does not excuse skipping it.
 ## 3. Research design
 
 - **Identification.** Name the design (DiD, RDD, IV, experiment, cross-section,
-  structural model) and its core assumptions, and whether the paper defends or merely
-  assumes each. A placebo or balance test counts only if it would detect the violation
-  it is meant to test; "no significant imbalance" is a failure to reject, not
-  confirmation (equivalence testing —
-  `../references/methods/eggers_tunon_dafoe_2024_placebo_tests.md`).
+  structural model) and its core assumptions (`../references/design-matrix.md`), and
+  whether the paper defends or merely assumes each. A placebo or balance test counts
+  only if it would detect the violation it is meant to test; "no significant
+  imbalance" is a failure to reject, not confirmation (equivalence testing —
+  `../references/methods/eggers_tunon_dafoe_2024_placebo_tests.md`,
+  `../references/methods/fitzgerald_2026_equivalence_testing.md`, and
+  `../references/claim-grading-cases.md` §5).
 - **Logic gaps.** Does the design test the theoretical claim, or a weaker neighbour
-  of it? Name the most damaging omitted variables and alternative stories. A regressor
+  of it? Name the most damaging omitted variables and alternative stories (specialist
+  literature protocol: `../references/literature-protocol.md`). A regressor
   built from the outcome's own correlates or consequences has a built-in association.
   Inclusion rules that bind differently across compared units confound the estimate
   with selection.
 - **Controls.** An added control can bias as badly as an omitted one
-  (Cinelli–Forney–Pearl). Classify suspects: mediator or descendant of treatment
+  (Cinelli–Forney–Pearl, `../references/methods/cinelli_forney_pearl_2024_bad_controls.md`).
+  Classify suspects: mediator or descendant of treatment
   (over-control), pre-treatment collider (M-bias — "pre-treatment" is no safe harbour),
   near-instrument (bias amplification), descendant of the outcome (selection). Where
-  the causal diagram cannot settle it, Cinelli–Hazlett sensitivity is the honest tool.
+  the causal diagram cannot settle it, Cinelli–Hazlett sensitivity
+  (`../references/methods/cinelli_hazlett_2020_sensitivity.md`,
+  `../references/designs/ovb-controls.md`) is the honest tool.
   Pass each suspect to `code-and-data` (is it in the code? re-estimate without it).
 - **Theory and hybrid papers.** Do the assumptions hold up; does the informal story
   match what the formal result establishes; does the theorem support the abstract's

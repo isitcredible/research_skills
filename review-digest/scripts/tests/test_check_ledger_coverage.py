@@ -416,3 +416,32 @@ def test_unbound_legacy_ruling_to_short_issue_fails_with_overlap(tmp_path):
         "ISSUES.coverage.md": f"- `{PHRASE}` → issue 1\n"})
     assert rc == 1, out
     assert "word overlap issue 1 0.00" in out and "below the .15 best" in out
+
+
+def test_truth_table_and_csv_with_ground_column_parse_cleanly(tmp_path):
+    syn = (
+        "# Synthesis — Test\n"
+        "Replication: OPEN · 1 error (1 not established, 0 narrower) · "
+        "0 reach (0 not established, 0 narrower) · 1 hold\n\n"
+        "## Claim ledger\n"
+        "| Claim (page) | Centrality | Holds | Ground | Kernel | Not established | Strongest defence | Status |\n"
+        "|---|---|---|---|---|---|---|---|\n"
+        f"| {FINDING} (p. 4; CL01) | headline | not established | error | none | fails | none | settled |\n"
+        "| Baseline sample matches print (p. 2; CL02) | supporting | holds | none | stands | none | none | settled |\n"
+    )
+    csv_txt = (
+        "claim_id,claim,page,centrality,holds,ground,kernel,not_established,"
+        "strongest_defence,defence_tested,status,evidence\n"
+        f"CL01,{FINDING},p. 4,headline,not established,error,none,fails,none,no,settled,work/out.txt\n"
+        "CL02,Baseline sample matches print,p. 2,supporting,holds,none,stands,none,none,no,settled,work/out.txt\n"
+    )
+    rows = cc.findings_from_table(syn.splitlines(), "SYNTHESIS.md", "S")
+    assert [(r["holds"], r["cent"], r["default"]) for r in rows] == [
+        ("not established", "headline", "high")]
+    assert "error" not in rows[0]["text"].split()
+    p = tmp_path / "claim-ledger.csv"
+    p.write_text(csv_txt)
+    crows, err = cc.findings_from_csv("analysis/claims/claim-ledger.csv", str(p))
+    assert err is None
+    assert [(r["holds"], r["cent"], r["default"]) for r in crows] == [
+        ("not established", "headline", "high")]

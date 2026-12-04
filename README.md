@@ -29,25 +29,28 @@ version, recorded in each `SKILL.md`'s frontmatter; `audit-review` reads
 
 | Skill | What it does |
 | --- | --- |
-| `review` | The review itself, in five stages. `paper`: version history, printed-exhibit consistency (tables and figures), research design. `code-and-data`: code against text, reproduction, data audit, fragility battery. `claims`: the claim ledger. `challenge`: a fresh agent rebuilds the evidence from the untouched deposit and tests it in both directions. `verdict`: one fresh agent decides, claim by claim, what the evidence establishes, and writes `SYNTHESIS.md`. Fifteen diagnostic modules (IV, DiD and event studies, RDD, shift-share, few clusters, spatial and time-series dependence, and others) fire where the design calls for them. |
-| `audit-review` | A mechanical audit of a finished review: completeness, re-runs, the print, the right log rows, propagation, traceability. It corrects the reports in place, sends any correction a claim rests on back to the verdict stage, and writes `HANDOFF.md`, the evidence the digest may cite. It rates no claim. |
-| `review-digest` | Compiles the audited review into `ISSUES.md` and a self-contained `DIGEST.html`, behind gates for coverage, facts, fairness and prose register. Its prose gate runs the engine of `ai-sweep`, a skill nested inside it (`review-digest/ai-sweep/`) that also works on its own, sweeping any prose for machine-register filler and exposed working. |
+| `review` | The review itself, in five stages. `paper`: version history, printed-exhibit consistency (tables and figures), research design. `code-and-data`: code against text, reproduction (via a validated fast copy where useful), data and construct-composition audit, within-estimator source accounting, and a sensitivity-disciplined fragility battery. `claims`: a bounded causal chain map (`chain-map.md`) followed by the deduplicated claim ledger. `challenge`: a fresh agent rebuilds the evidence from the untouched deposit and tests it in both directions. `verdict`: one fresh agent decides, claim by claim, what the evidence establishes, writes `SYNTHESIS.md`, and writes final grades back to `claim-ledger.csv`. Fifteen diagnostic modules (IV, DiD and event studies, RDD, shift-share, few clusters, spatial and time-series dependence, and others) fire where the design calls for them. |
+| `audit-review` | A mechanical audit of a finished review: completeness, re-runs, the print, the right log rows, propagation, traceability, three-way ledger–synthesis sync, universal/directional generalizations (`check_generalizations.py`), and overclaim verbs on flagged sensitivity variants (`check_overclaims.py`). It corrects the reports in place, sends any correction a claim rests on back to the verdict stage, and writes `HANDOFF.md`, the evidence the digest may cite. It rates no claim. |
+| `review-digest` | Compiles the audited review into `ISSUES.md` and a self-contained `DIGEST.html` (keeping verified `error` findings distinct from `reach` limits), behind gates for coverage, facts, fairness, and prose register. Its prose gate runs the engine of `ai-sweep`, a skill nested inside it (`review-digest/ai-sweep/`) that also works on its own, sweeping any prose for machine-register filler and exposed working. |
 
 ### What the review records
 
-The review records what the evidence supports and rates nothing. Each load-bearing claim of the
-paper is recorded with:
+The review records what the evidence supports and rates nothing. Each distinct load-bearing claim of the paper is recorded with:
 
-- **centrality**: `headline`, `supporting` or `peripheral`, read from where the claim
+- **centrality**: `headline`, `supporting`, or `peripheral`, read from where the claim
   sits in the paper;
 - **holds**: `holds` (as printed), `narrower` (the claim's point stands only in a
   narrower form, stated as the kernel), or `not established` (its evidence does not
   deliver it). "Not established" is the finding: the burden is the paper's, and the
   review never writes "refuted" unless an estimate excludes the claim;
+- **ground**: `error` (verified error of fact, data, transcription, construction,
+  code, arithmetic, or citation), `reach` (the claim reaches beyond what the design,
+  assumptions, precision, deposit, or interpretive evidence can establish), or `none`
+  (when `holds` is `holds`);
 - **kernel** and **not established**: what the evidence supports, and what the claim
   asserts beyond it;
 - **status**: `settled`, `INTERIM`, `untested`, `unverifiable` (the authors never
-  deposited the materials) or `unverified-here` (a source the review could not
+  deposited the materials), or `unverified-here` (a source the review could not
   obtain).
 
 Severity is assigned only in the digest, as a reading aid: a default from each issue's
@@ -98,11 +101,15 @@ returns to the latest.
 
 ### Requirements
 
-- Python 3.10 or later. Python packages: `mistune` (the digest renderer) and `pytest`
-  (the gate test suites). Everything else uses the standard library. Where the skills
-  write `python3`, they mean a Python 3.10+ interpreter with these packages installed,
-  which may not be the interpreter the operating system provides: a virtual
-  environment's interpreter is fine, used in place of `python3` throughout.
+- Python 3.10 or later. Python packages: `numpy` (`review/scripts/sk_distance.py`,
+  `review/scripts/source_accounting.py`, and the gate test suites), `mistune` (the
+  digest renderer), and `pytest` (the gate test suites), with optional `pandas` (for
+  reading `.dta` or `.parquet` inputs in `source_accounting.py`) and optional
+  `matplotlib` (`--plot` in `sk_distance.py`). Everything else uses the standard
+  library. Where the skills write `python3`, they mean a Python 3.10+ interpreter
+  with these packages installed, which may not be the interpreter the operating
+  system provides: a virtual environment's interpreter is fine, used in place of
+  `python3` throughout.
 - Poppler's `pdftotext` and `pdfinfo` on `PATH` (the paper extracts and the
   printed-surface checks).
 - Whatever the replication package needs: Stata, R or Python, with the packages its

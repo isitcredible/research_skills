@@ -44,6 +44,21 @@ OLS columns the claim leans on stay in scope.
   "leverage" unit whose deletion *strengthens* the authors is a fragility
   story that self-destructs. Check the sign of `b_full − b_drop` before
   pitching the finding.
+- **Within-estimator source accounting and across-link alignment.** Decompose
+  the residual identifying variance ($\sum w_i \tilde{x}_i^2$) and covariance
+  numerator ($\sum w_i \tilde{x}_i \tilde{y}_i$) across natural groups
+  (`../../scripts/source_accounting.py --mode ols`;
+  `../../references/design-matrix.md`, "Source-accounting record"). Whenever
+  group fixed effects are absent, separate **within-group** contributions from
+  **between-group** contrasts and flag opposite-sign cancellation (shares below
+  0 or above 100 per cent) — without that split, a regressor collinear with
+  group reads as balanced despite zero within-group variation. Where the paper
+  estimates separate mechanism ($X \to M$) and outcome ($X \to Y$) regressions,
+  compare their source-accounting profiles side by side (`--y m,y` or
+  `--compare`), and test composition/coverage sensitivity whenever a
+  load-bearing variable is sampled, linked, or composite. Follow up stark splits
+  with a direct between-group difference test (Rule 8) and log every run in
+  `battery-manifest.csv` and `results.csv`.
 - **Dependence structure, including geography.** Neighbors resemble
   neighbors; unit-level robust errors on spatially smooth data fake
   precision. The gate has two tiers: for **every** spatially exposed result
@@ -52,11 +67,19 @@ OLS columns the claim leans on stay in scope.
   precision either way. When the regressor is *smooth or interpolated* over
   space, add the coefficient-side and noise rows: a spatial-lag/SLX refit,
   the Kelly matched-noise placebo, **and** Conley–Kelly–Kozbur
-  pre-whitening — the "full spatial record" is all five rows. Conley only repairs the standard errors; SLX/SAR test
+  pre-whitening — the "full spatial record" is all five rows (`../../references/designs/spatial.md`). Conley only repairs the standard errors; SLX/SAR test
   whether the *point estimate* is spillover-inflated (in gap audits it has
   halved the own-unit coefficient while inference held). An SE-only pass
   that reports "spatial dependence doesn't overturn it" can hide a
-  magnitude twice the honest value. In Stata, `scpc` aborts with
+  magnitude twice the honest value. For CKK pre-whitening, select the basis
+  on the estimated model's full design with fixed effects included
+  (`../../assets/prewhiten.R`, argument `fe`) in projected planar
+  coordinates, compute focal Conley SEs with the Bartlett kernel and no
+  eigen-repair (`../../assets/conley_bartlett.R` — never report
+  `fixest::vcov_conley` as the result, enforced by `check_inference.py` F14),
+  and report estimates over several `n_splines` plus a fixed-$k$ path
+  whenever `at_boundary` fires rather than treating a basis-bound $k$ as
+  data-selected. In Stata, `scpc` aborts with
   `e(V_modelbased) missing` whenever the preceding regression omitted `robust`
   or `cluster()` (`e(V_modelbased)` is only stored under a sandwich VCE): never
   log `e(V_modelbased) missing` as "package failed / unavailable" — refit the
@@ -73,7 +96,7 @@ OLS columns the claim leans on stay in scope.
   interpolated value). Clustering the standard error does not touch the
   coefficient; collapse to the genuine independent units — average, or
   drop-to-source for donor/imputed values — and report whether the estimate
-  moves. See `../../references/design-matrix.md`, "Collapse-test record".
+  moves. See `../../references/designs/few-clusters.md`, "Collapse-test record".
 - **Transparent covariate sensitivity.** Report how the estimate moves
   across the defensible control sets — not the paper's preferred ladder
   only, and with shrinkage distinguished from standard-error inflation when
@@ -88,8 +111,8 @@ OLS columns the claim leans on stay in scope.
   on the control set. Compute the robustness value and the treatment's
   partial R², and benchmark against named observed covariates: the multiple
   of a named covariate's strength an unobserved confounder would need to
-  overturn the claim (`sensemakr` implements this; the OVB-sensitivity
-  record in the battery's `../../references/design-matrix.md` lists the fields).
+  overturn the claim (`sensemakr` implements this; `../../references/designs/ovb-controls.md`
+  lists the OVB-sensitivity fields and tested code).
   A robustness value near what a single named covariate already explains is
   a different finding from one no plausible confounder could reach — report
   which. The robustness value is NOT a verdict; it quantifies what the

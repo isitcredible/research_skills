@@ -66,6 +66,14 @@ rank.
   (drop each positive-weight donor, report the gap range), and screen the
   *placebo pool* for donors that received similar interventions — a
   contaminated placebo pool shrinks the apparent rank.
+- **Source accounting across donors, pre-periods, and specification dimensions.**
+  Beside the donor and SDID time weights, record how the gap decomposes across
+  treated-unit change, donor counterfactual change, pre-processing/detrending
+  terms, and (for specification grids) each grid dimension (see
+  `../../references/design-matrix.md`, "Source-accounting record"). Where the
+  paper pairs SC/SDID with a companion DiD or TWFE regression, run
+  `../../scripts/source_accounting.py` on that regression along its natural
+  period/unit margin so `claims` can check alignment across estimators.
 - **Terminal-period sensitivity.** Recompute the effect dropping the final
   periods; divergence that lives at the end of the sample is fragile to it.
 - **Alternative-estimator refit.** Re-fit the headline gap under augmented

@@ -40,12 +40,21 @@ Checks (FAIL exits 1):
       CV3) or a line `Shock-level jackknife: not applicable — <reason>`;
   F13 a run with an IV-diagnostics report carries the Montiel Olea–Pflueger effective F (a line naming `effective F`,
       `F_eff`, `Montiel Olea`, `MOP`, or `weakivtest`), or a line `Effective-F: not applicable — <reason>`.
+  F14 every R call to `fixest`'s uniform-kernel Conley estimator (`vcov_conley(...)`, `conley(...)`, or
+      `vcov = "conley"` / `~conley` / `vcov_conley`) carries the comment tag `conley-uniform-robustness`,
+      marking it as a diagnostic or a reproduction whose SE is not reported as a result. Reported Conley
+      SEs come from `assets/conley_bartlett.R`: the uniform kernel is not PSD, and fixest's default
+      `vcov_fix = TRUE` eigen-repairs the matrix, which rewrites the focal variance. A call that passes
+      `vcov_fix` to an estimation function (`feols`, `feglm`, `fepois`, `femlm`, `fenegbin`, `feNmlm`,
+      `feols.fit`, `feglm.fit`) fails even when tagged: fixest ignores it there and still repairs; it belongs
+      in `vcov()`, `summary()`, `se()`, `coeftable()` or `vcov_conley()`. A tagged call without
+      `vcov_fix = FALSE` is a WARN (its SE is the repaired one).
   A module report that is a not-applicable stub (a line `Status: NOT_APPLICABLE — <reason>`, the marker
   code-and-data/SKILL.md gives stubs) owes none of F4, F7, F12, F13; check_manifest.py fails a stub on a
   module the walk marks fired.
   F5  `inference-superseded.csv` (path,reason,replaced_by), if present, is well formed: every row names an
       existing path, a reason, and an existing replacement. Listed scripts are skipped by the script checks
-      (F1, F2, F6, F8–F11, WARN): they are historical runs whose numbers no report cites as primary inference
+      (F1, F2, F6, F8–F11, F14, WARN): they are historical runs whose numbers no report cites as primary inference
       (a replacement battery recomputes them). Report text (F3) is never exempt.
 Skipped as the authors' deposited code or third-party code: pkg/ and pkg_*/ (the deposit,
 copies of it run under a variant, patch folders), ado/ and ado_*/ (installed Stata packages),
@@ -56,7 +65,9 @@ WARN:
   - hand-written cluster-jackknife / CV3 loops that demean or partial out fixed effects once outside the loop
     instead of re-estimating them in each leave-out fit;
   - R `ur.df()` calls in cointegration / residual checks that do not call `urca:::.urcval` for MacKinnon
-    response-surface critical values.
+    response-surface critical values;
+  - R `spatial_prewhiten()` calls without a non-NULL `fe` argument in a file that fits fixed effects;
+  - tagged `fixest` uniform-kernel Conley calls (F14) that keep the eigen repair (no `vcov_fix = FALSE`).
 
 Usage: python3 check_inference.py --root <job> [--list]
 """
@@ -66,6 +77,12 @@ from pathlib import Path
 SKIP_DIRS = {"pkg", "ado", "lit", "downloads", "__pycache__", ".git", "dl"}
 SKIP_PREFIXES = ("pkg_", "ado_", "04_replication")
 VTF_TAG = re.compile(r"VtF-CR1-robustness", re.I)
+CONLEY_TAG = re.compile(r"conley-uniform-robustness", re.I)
+VCOV_FIX_ARG = re.compile(r"^\s*vcov_fix\s*=")
+VCOV_FIX_FALSE_ARG = re.compile(r"^\s*vcov_fix\s*=\s*(?:FALSE|F)\s*$")
+# fixest estimation functions: they take `...` and ignore `vcov_fix` (with only a warning), so the
+# eigen repair still runs; checked against fixest 0.14.2 on 2026-11-23.
+FIXEST_ESTIMATORS = {"feols", "feglm", "fepois", "femlm", "fenegbin", "feNmlm", "feols.fit", "feglm.fit"}
 ROBUST_TAG = re.compile(r"(WCU(-[BCSV])?|WCR-[BCV]|WRE)-robustness", re.I)
 NA_STUB = re.compile(r"^[ \t>#*_`]*Status[*_`]*[ \t]*:[ \t*_`]*NOT_APPLICABLE[*_`]*[ \t]*[—–:-]+[ \t]*\w", re.M)
 REPORT_GLOBS = ["SYNTHESIS.md", "ISSUES.md", "review/*.md", "review/**/*.md", "analysis/**/*.md", "analysis/**/*.csv"]
@@ -163,18 +180,144 @@ def options(call):
     return s
 
 
+def strip_r_comments(text):
+    """Strip R `#` comments outside single/double quotes while preserving line numbers."""
+    out, i, n, quote = [], 0, len(text), None
+    while i < n:
+        ch = text[i]
+        if quote:
+            out.append(ch)
+            if ch == "\\" and i + 1 < n:
+                i += 1
+                out.append(text[i])
+            elif ch == quote:
+                quote = None
+            i += 1
+        elif ch in ("'", '"'):
+            quote = ch
+            out.append(ch)
+            i += 1
+        elif ch == "#":
+            while i < n and text[i] != "\n":
+                i += 1
+        else:
+            out.append(ch)
+            i += 1
+    return "".join(out)
+
+
+def r_call_span(code, start):
+    """(start, end) indices of the R call starting at `start`, through its closing paren."""
+    k = code.find("(", start)
+    if k == -1:
+        return start, len(code)
+    depth, quote, i, n = 0, None, k, len(code)
+    while i < n:
+        ch = code[i]
+        if quote:
+            if ch == "\\" and i + 1 < n:
+                i += 1
+            elif ch == quote:
+                quote = None
+        elif ch in ("'", '"'):
+            quote = ch
+        elif ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+            if depth == 0:
+                return start, i + 1
+        i += 1
+    return start, n
+
+
 def r_call_args(code, start):
     """Text of the R call whose name starts at `start`, through its balanced closing paren."""
-    k = code.find("(", start); depth = 0
-    for j in range(k, len(code)):
-        depth += code[j] == "("; depth -= code[j] == ")"
-        if depth == 0:
-            return code[start: j + 1]
-    return code[start:]
+    s, e = r_call_span(code, start)
+    return code[s:e]
+
+
+def enclosing_r_call_span(code, pos):
+    """(name, start, end) of the innermost enclosing named R call containing `pos`, or None."""
+    stack, quote, i = [], None, 0
+    while i < pos:
+        ch = code[i]
+        if quote:
+            if ch == "\\" and i + 1 < pos:
+                i += 1
+            elif ch == quote:
+                quote = None
+        elif ch in ("'", '"'):
+            quote = ch
+        elif ch == "(":
+            j = i - 1
+            while j >= 0 and code[j].isspace():
+                j -= 1
+            name_end = j + 1
+            while j >= 0 and (code[j].isalnum() or code[j] in "_.:"):
+                j -= 1
+            name_start = j + 1
+            stack.append((code[name_start:name_end], name_start))
+        elif ch == ")" and stack:
+            stack.pop()
+        i += 1
+    for name, name_start in reversed(stack):
+        if name:
+            s, e = r_call_span(code, name_start)
+            return name, s, e
+    return None
+
+
+def split_top_args(call_text):
+    """Top-level comma-separated argument strings inside an R function call."""
+    k = call_text.find("(")
+    if k == -1:
+        return []
+    inner = call_text[k + 1:-1] if call_text.endswith(")") else call_text[k + 1:]
+    args, cur, depth, quote, i, n = [], [], 0, None, 0, len(inner)
+    while i < n:
+        ch = inner[i]
+        cur.append(ch)
+        if quote:
+            if ch == "\\" and i + 1 < n:
+                i += 1
+                cur.append(inner[i])
+            elif ch == quote:
+                quote = None
+        elif ch in ("'", '"'):
+            quote = ch
+        elif ch in "([{":
+            depth += 1
+        elif ch in ")]}":
+            depth = max(0, depth - 1)
+        elif ch == "," and depth == 0:
+            cur.pop()
+            args.append("".join(cur))
+            cur = []
+        i += 1
+    tail = "".join(cur)
+    if tail.strip() or args:
+        args.append(tail)
+    return args
+
+
+def has_nonnull_fe_arg(call_text):
+    """True when spatial_prewhiten() receives a non-NULL `fe` argument (named or 6th positional)."""
+    args = split_top_args(call_text)
+    for idx, arg in enumerate(args):
+        if re.match(r"^\s*fe\s*=", arg):
+            rhs = arg.split("=", 1)[1].strip()
+            return bool(rhs and rhs != "NULL")
+        if idx == 5 and "=" not in arg:
+            rhs = arg.strip()
+            return bool(rhs and rhs != "NULL")
+    return False
 
 
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument("--root", default="."); ap.add_argument("--list", action="store_true")
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--root", default=".")
+    ap.add_argument("--list", action="store_true")
     a = ap.parse_args(); root = Path(a.root).resolve()
     fails, warns = [], []
     superseded = []
@@ -260,6 +403,64 @@ def main():
                         and not re.search(r"feols|plm|lfe::felm|Absorb|C\(|factor\(", code[lp.start():]):
                     warns.append(f"WARN {rel}: hand-written CV3/jackknife loop partials or demeans before `for` without re-estimating fixed effects inside the loop")
                     break
+        if p.suffix.lower() == ".r":
+            r_code = strip_r_comments(t)
+            raw_lines = t.splitlines()
+            checked_conley_spans = []
+            def check_conley_call(span_start, span_end, call_pos, owner):
+                for s0, e0 in checked_conley_spans:
+                    if s0 <= call_pos < e0:
+                        return
+                checked_conley_spans.append((span_start, span_end))
+                call_text = r_code[span_start:span_end]
+                s_ln = r_code[:span_start].count("\n") + 1
+                e_ln = r_code[:span_end].count("\n") + 1
+                tag_window = "\n".join(raw_lines[s_ln - 1:e_ln])
+                ln = r_code[:call_pos].count("\n") + 1
+                own = (owner or "").split("::")[-1]
+                top = split_top_args(call_text)
+                if own in FIXEST_ESTIMATORS and any(VCOV_FIX_ARG.match(a) for a in top):
+                    fails.append(f"F14 {rel}:{ln}: `vcov_fix` passed to {own}(), which ignores it, so fixest still "
+                                 "eigen-repairs; pass `vcov_fix = FALSE` to vcov(), summary(), se(), coeftable() or vcov_conley()")
+                elif not CONLEY_TAG.search(tag_window):
+                    fails.append(f"F14 {rel}:{ln}: untagged fixest uniform-kernel Conley; report Conley SEs from "
+                                 "assets/conley_bartlett.R, or tag `conley-uniform-robustness` if this call is a diagnostic "
+                                 "or a reproduction whose SE is not reported as a result")
+                elif not any(VCOV_FIX_FALSE_ARG.match(a) for a in top):
+                    warns.append(f"WARN {rel}:{ln}: tagged fixest uniform-kernel Conley keeps the eigen repair "
+                                 "(no `vcov_fix = FALSE`): its SE is the repaired one and is never a reported result")
+            for m in re.finditer(r"(?:fixest::)?\bvcov_conley\s*\(", r_code):
+                s, e = r_call_span(r_code, m.start())
+                check_conley_call(s, e, m.start(), "vcov_conley")
+            for m in re.finditer(r"(?:fixest::)?\bconley\s*\(", r_code):
+                s, e = r_call_span(r_code, m.start())
+                owner = "conley"
+                enc = enclosing_r_call_span(r_code, m.start())
+                if enc and enc[0].split("::")[-1] not in ("list", "c"):
+                    s, e = enc[1], enc[2]
+                    owner = enc[0]
+                check_conley_call(s, e, m.start(), owner)
+            for m in re.finditer(r"\bvcov\s*=\s*(?:['\"]conley['\"]|~\s*conley\b|(?:fixest::)?vcov_conley\b(?!\s*\())", r_code):
+                enc = enclosing_r_call_span(r_code, m.start())
+                owner = ""
+                if enc:
+                    s, e = enc[1], enc[2]
+                    owner = enc[0]
+                else:
+                    s = r_code.rfind("\n", 0, m.start()) + 1
+                    nxt = r_code.find("\n", m.end())
+                    e = len(r_code) if nxt == -1 else nxt
+                check_conley_call(s, e, m.start(), owner)
+            has_fe = bool(re.search(r"\bfixef\s*(?:\(|=)", r_code)) or any(
+                re.search(r"(?<!\|)\|(?!\|)", r_call_args(r_code, m.start()))
+                for m in re.finditer(r"(?:fixest::)?\bfeols\s*\(", r_code)
+            )
+            if has_fe:
+                for m in re.finditer(r"\bspatial_prewhiten\s*\(", r_code):
+                    args = r_call_args(r_code, m.start())
+                    if not has_nonnull_fe_arg(args):
+                        ln = r_code[:m.start()].count("\n") + 1
+                        warns.append(f"WARN {rel}:{ln}: spatial_prewhiten() called without `fe` in a file that fits fixed effects")
 
     excluded = set()                              # HANDOFF.md `## excluded` entries are not evidence: not scanned
     hp = root / "HANDOFF.md"

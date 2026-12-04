@@ -10,8 +10,8 @@ program and of the Lee–McCrary–Moreira–Porter(-Yap) tF/VtF procedures.
   inference," *Journal of Applied Econometrics* 38 (2023), 671–694 —
   published, verified. (Guide cites it as "MacKinnon et al. 2022a/2022b".)
 - Lee, McCrary, Moreira & Porter, "Valid t-ratio Inference for IV," *AER*
-  112(10) (2022), 3260–3290 — **NBER WP 29124 audited; published version
-  pending**. Cite by section, not printed page, until the AER lands.
+  112(10) (2022), 3260–3290 — published, verified (DOI
+  10.1257/aer.20211063; PDF p. 1 = printed p. 3260, p. 31 = p. 3290).
 - Lee, McCrary, Moreira, Porter & Yap, "What to do when you can't use '1.96'
   Confidence Intervals for IV," NBER WP 31893 (2023) — no published version
   exists; WP is the version of record.
@@ -23,9 +23,10 @@ program and of the Lee–McCrary–Moreira–Porter(-Yap) tF/VtF procedures.
   cribbed separately at `hansen_2026_jackknife_se.md`.
 
 Verification status: **source-audited 2026-09-22**; Hansen and the Stata
-Journal companion added 2026-09-28. Printed-page cites below are to the
-published JoE/JAE articles; the two Lee et al. sources are WPs and are cited
-by section only.
+Journal companion added 2026-09-28; LMMP (2022) *AER* verified
+2026-11-28. Printed-page cites below are to the published *JoE*, *JAE*,
+and *AER* articles; LMMPY (2023, NBER WP 31893, no published version)
+is cited by section and WP page.
 
 Use in this battery:
 
@@ -160,14 +161,24 @@ report, not a p-value — the orchestrator quarantine rule applies.
 Corrected after source audit — these procedures condition on **first-stage
 F**, not on effective-cluster diagnostics:
 
-- **tF** (LMMP 2022): the critical value is a smooth function c(F̂) of the
-  first-stage F — equivalently an SE inflation factor — so the set stays
-  valid as the instrument weakens, going unbounded rather than spuriously
-  tight. Finite 95% sets exist for any F̂ > 1.96² = 3.84; c(F̂) → ∞ as
-  F̂ → 3.84⁺. Plain ±1.96 without adjustment requires F̂ > 104.67 for true
-  95% coverage (pre-testing at F̂ > 16.38 yields only an 85% interval, WP
-  p. 2 and fn. 17 — the Stock–Yogo "10" folklore is far short). tF is robust to heteroskedastic/clustered errors provided the
-  same robust variance type is used for first stage and IV. (WP §I–II.)
+- **tF** (LMMP 2022, *AER* 112(10): 3260–3290): the critical value is a
+  smooth function √c_α(F̂) of the first-stage F — equivalently an SE
+  adjustment factor √c_0.05(F̂)/1.96 — so the set stays valid as the
+  instrument weakens, going unbounded rather than spuriously tight. Finite
+  95% sets exist for any F̂ > 1.96² = 3.84; √c_0.05(F̂) → ∞ as F̂ → 3.84⁺
+  (pp. 3262, 3270). Plain ±1.96 without adjustment requires F̂ > 104.67 for
+  true 95% coverage (Table 3A, p. 3271; text p. 3270 notes "around 104.7";
+  pre-testing at F̂ > 16.38 yields only an 85% interval, p. 3261 and fn. 7,
+  and p. 3268 fn. 17 — the Stock–Yogo "10" folklore is far short). tF is
+  robust to heteroskedastic, clustered, and time-series errors provided the
+  same robust variance estimator is used for the first stage and IV
+  (p. 3260 fn. 1; p. 3262).
+- **Published Table 3A/3B lookup rule** (LMMP 2022, pp. 3270–3271):
+  published Table 3A (5%) and Table 3B (1%, vertical asymptote at
+  F = 2.576², minimum adjustment 1.059 at F = 252.34) index rows directly
+  by F (not √F as in the 2020 arXiv draft). Because c_0.05(F) is convex,
+  linear interpolation between adjacent Table 3A rows is conservative
+  (p. 3270, illustrated for F = 10).
 - **VtF** (LMMPY 2023, version of record = NBER WP 31893): extends tF by
   conditioning on a second statistic — r̂(b₀), the null-imposed correlation
   between structural-equation and first-stage residuals (computed from the

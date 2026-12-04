@@ -179,9 +179,22 @@ assumption to defend, not a free robustness argument.
   coarser unit than the analysis rows, also collapse to the genuine units
   (average; drop-to-source for imputed values) and report whether the
   coefficient moves, not just whether the interval widens. See
-  `../../references/design-matrix.md`, "Collapse-test record".
+  `../../references/designs/few-clusters.md`, "Collapse-test record".
 - **Terminal-period sensitivity.** Drop the last period or two; results
   that live in the terminal periods deserve to say so.
+- **Source accounting across cohorts, periods, and chain links.** Alongside the
+  event-time path and staggered-weight decompositions, decompose residual
+  identifying variance ($\sum w_i \tilde{x}_i^2$) and covariance contributions
+  ($\sum w_i \tilde{x}_i \tilde{y}_i$) across cohorts, periods, or natural unit
+  groups (`../../scripts/source_accounting.py`, separating within-group from
+  between-group when group fixed effects are absent and flagging opposite-sign
+  cancellation). Whenever the paper estimates separate mechanism ($X \to M$)
+  and headline ($X \to Y$) regressions, compare their cohort, period, and group
+  share profiles side by side to check whether the same cohorts and periods
+  carry both links; follow up stark divergences with a direct difference test
+  (Rule 8), and test composition/coverage sensitivity where a load-bearing
+  variable is sampled, linked, or composite (log runs in `battery-manifest.csv`
+  and `results.csv`).
 
 ## Conditional checks
 

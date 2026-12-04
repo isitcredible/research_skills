@@ -74,6 +74,86 @@ class PacketTest(unittest.TestCase):
         code, out = run(self.root)
         self.assertEqual(code, 1); self.assertIn("claim-ledger.csv missing", out)
 
+    def test_chain_map_included_with_findings_and_assessment(self):
+        cm = (
+            "# Chain Map — Test\n\n"
+            "## Status\nCOMPLETE\n\n"
+            "## Causal chain\n1. Z -> D -> Y.\n\n"
+            "## Joint-by-joint alignment\n| J1 | Link 1 -> 2 | split | tested | diverges | log |\n\n"
+            "## Findings\n\n"
+            "### CH1. Split identifying margin\n"
+            "bears on: CL01\n"
+            "evidence: work/logs/sa.log\n\n"
+            "Details.\n\n"
+            "## Joined-up chain assessment\n"
+            "The first stage and reduced form come from different groups (tested).\n"
+        )
+        (self.root / "analysis/claims/chain-map.md").write_text(cm)
+        (self.root / "analysis/code-and-data/battery-manifest.csv").write_text(
+            MANIFEST + "CH1,chain-alignment,h,diff test,d.csv,NA,done,clean,verdict-bearing,,,\n"
+        )
+        code, out = run(self.root)
+        self.assertEqual(code, 0, out)
+        self.assertIn("2 ledger rows, 2 findings, 3 review-built", out)
+        p = self.packet()
+        self.assertIn("## 4. Chain map (analysis/claims/chain-map.md)", p)
+        self.assertIn("analysis/claims/chain-map.md:14 — CH1. Split identifying margin", p)
+        self.assertIn("The first stage and reduced form come from different groups (tested).", p)
+        self.assertIn("| CH1 | chain-alignment |", p)
+
+    def test_chain_map_na_stub_skipped(self):
+        (self.root / "analysis/claims/chain-map.md").write_text(
+            "# Chain Map\nStatus: NOT_APPLICABLE — pure theory paper\n\n"
+            "## Findings\n\n### CH1. ignored\n"
+        )
+        code, out = run(self.root)
+        self.assertEqual(code, 0, out)
+        p = self.packet()
+        self.assertIn("not applicable: Status: NOT_APPLICABLE", p)
+        self.assertNotIn("CH1. ignored", p)
+
+    def test_section_3b_sensitivity_and_perturbation_group_summary(self):
+        # Legacy manifest in setUp should NOT render Section 3b
+        code0, out0 = run(self.root)
+        self.assertEqual(code0, 0, out0)
+        self.assertNotIn("### 3b.", self.packet())
+
+        man = (
+            "id,family,hypothesis,spec,artifact,seed,state,validity,row_role,"
+            "variant_of,patch,moments,variant_class,stacked_from,causal_timing,perturbation_group\n"
+            "B1,F1,base,baseline,b.log,NA,done,clean,verdict-bearing,,,,baseline,,na,\n"
+            "P1,F1,fe,+ orig FE,p1.log,NA,done,clean,verdict-bearing,,,,single_change,,pre_treatment,\n"
+            "P2,F1,leg,+ legor_so,p2.log,NA,done,clean,verdict-bearing,,,,single_change,,post_treatment,\n"
+            "ST1,F1,stack,FE + legor_so col2,st1.log,NA,done,clean,verdict-bearing,,,,stacked,P1;P2,post_treatment,ess_stack\n"
+            "ST2,F1,stack_bs,FE + legor_so col7,st2.log,NA,done,clean,verdict-bearing,,,,stacked,P1;P2,post_treatment,ess_stack\n"
+            "ST3,F1,stack_surv,FE + legor_so col3,st3.log,NA,done,clean,verdict-bearing,,,,stacked,P1;P2,post_treatment,ess_stack\n"
+            "INF1,F1,im,3-cluster IM,im.log,NA,done,clean,verdict-bearing,,,,inference,,na,\n"
+        )
+        res = (
+            "spec_id,artifact,estimate,std_error,p_value,ci_low,ci_high,published_estimate,published_se\n"
+            "B1,b.log,2.66,1.10,0.016,0.50,4.82,2.66,1.10\n"
+            "P1,p1.log,2.25,1.23,0.067,-0.16,4.66,2.66,1.10\n"
+            "P2,p2.log,1.82,1.09,0.096,-0.32,3.96,2.66,1.10\n"
+            "ST1,st1.log,1.08,1.39,0.438,-1.64,3.80,2.66,1.10\n"
+            "ST2,st2.log,6.65,2.78,0.017,1.20,12.10,5.12,2.49\n"
+            "ST3,st3.log,2.40,1.15,0.037,0.15,4.65,2.90,1.10\n"
+            "INF1,im.log,-294.5,594.6,0.620,-1460.0,871.0,9.46,3.41\n"
+        )
+        (self.root / "analysis/code-and-data/battery-manifest.csv").write_text(man)
+        (self.root / "analysis/code-and-data/results.csv").write_text(res)
+        code, out = run(self.root)
+        self.assertEqual(code, 0, out)
+        p = self.packet()
+        self.assertIn("### 3b. Sensitivity discipline and perturbation groups", p)
+        self.assertIn("P1 (b=2.25, SE=1.23, p=0.067)", p)
+        self.assertIn("P2 (b=1.82, SE=1.09, p=0.096)", p)
+        self.assertIn("CI [-1.64,3.8] covers b0=2.66", p)
+        self.assertIn("stacked-only null", p)
+        self.assertIn("wide CI (2331 =", p)
+        self.assertIn("#### Perturbation-group survival summary", p)
+        # ess_stack has 3 rows: ST1 weakened, ST3 surviving, ST2 strengthened (6.65 > 5.12)
+        self.assertIn("| ess_stack | 3 | 1 | 1 | 1 |", p)
+
 
 if __name__ == "__main__":
     unittest.main()

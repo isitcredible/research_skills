@@ -59,6 +59,41 @@ Checks (FAIL = exit 1):
    CONTRADICTED, UNANCHORED, CONVENIENCE); a FRAGILE row has effect
    THRESHOLD and an unwarranted grade; a DISCARDED or CONSUMED row says
    "routed to: …" in its note.
+11. Claim ledger and synthesis sync (`analysis/claims/claim-ledger.csv` and
+   `SYNTHESIS.md`). When `claim-ledger.csv` carries a `holds` column, validates
+   unique `claim_id`s, `centrality`, `holds`, and `ground` (`error`/`reach` for
+   non-holding rows; `none` for `holds`; warns on legacy ledgers lacking `ground`).
+   When `SYNTHESIS.md` exists, asserts three-way equality among `claim-ledger.csv`,
+   `SYNTHESIS.md`'s `## Claim ledger` table, and `SYNTHESIS.md`'s `Replication:`
+   header counts (supporting both the error/reach format and the legacy
+   `not established / narrower / hold` format).
+12. Chain map (`analysis/claims/chain-map.md`).
+   Required once the claims stage has run (any of `analysis/claims/claim-ledger.csv`,
+   `analysis/claims/driver-matrix.csv`, `review/claims-REPORT.md`, or `SYNTHESIS.md`
+   exists, or `--require-chain-map` is passed) and validated whenever it exists.
+   Passes on a valid `Status: NOT_APPLICABLE — <reason>` stub; otherwise requires
+   non-empty `## Causal chain`, `## Joint-by-joint alignment` (with explicit
+   `tested` or `descriptive` evidential-basis tags on every alignment-table row),
+   and `## Joined-up chain assessment` sections.
+13. Sensitivity discipline and anti-reverse-p-hacking (`battery-manifest.csv`
+   and `results.csv`). Validates optional columns `variant_class`
+   ∈ {baseline, correction, inference, single_change, stacked, subsample,
+   external_data}, `stacked_from`, `causal_timing` ∈ {pre_treatment,
+   contemporaneous, post_treatment, na}, and `perturbation_group` (legacy
+   manifests omitting all four pass with one WARN). FAILs: `stacked` rows
+   missing ≥ 2 parent IDs in `stacked_from` or naming parents absent from the
+   manifest or `results.csv`; dangling `stacked_from` IDs; `verdict-bearing`
+   nested `subsample` chained onto a `subsample` parent without a paper-stated
+   design-partition note; and `verdict-bearing` `post_treatment` or
+   `contemporaneous` reviewer-added controls lacking a causal-model /
+   Cinelli–Forney–Pearl note (WARN if rebuttal). WARNs (exempting `baseline`,
+   `correction`, and `inference` except extreme-width CIs): non-significant
+   sensitivity rows whose 95% CI covers `published_estimate` or whose
+   significance loss is driven by SE inflation (|b1/b0| >= 0.75 and
+   SE1/SE0 > 1.25); non-significant `inference` rows with extreme CI width
+   (> 12·SE0 and > 2.5·|b0|); and multi-unit `verdict-bearing` `subsample`
+   rows (excluding single-unit LOO and measured-only subsets) lacking a paired
+   interaction or Gelman–Stern difference test in their group or family.
 
 Checks (WARN = printed, no exit change — judgment, not mechanism):
 
@@ -381,6 +416,586 @@ def assumption_check(root, fired_mods, fails, warns):
             fails.append(f"{rid}: {rul} without 'routed to: …' in note — name where it went")
 
 
+CLAIM_LEDGER = "analysis/claims/claim-ledger.csv"
+SYNTHESIS = "SYNTHESIS.md"
+CL_CENTRALITY = ("headline", "supporting", "peripheral")
+CL_HOLDS = ("holds", "narrower", "not established")
+CL_GROUNDS = ("error", "reach", "none")
+
+_NEW_HEADER_RE = re.compile(
+    r"Replication\s*:\s*(?:TRUSTWORTHY|OPEN|UNSOUND)\s*[·|—–-]\s*"
+    r"(\d+)\s+errors?\s*\(\s*(\d+)\s+not\s+established\s*,\s*(\d+)\s+narrower\s*\)\s*[·|—–-]\s*"
+    r"(\d+)\s+reach\s*\(\s*(\d+)\s+not\s+established\s*,\s*(\d+)\s+narrower\s*\)\s*[·|—–-]\s*"
+    r"(\d+)\s+holds?\b",
+    re.I,
+)
+_LEGACY_HEADER_RE = re.compile(
+    r"Replication\s*:\s*(?:TRUSTWORTHY|OPEN|UNSOUND)\s*[·|—–-]\s*"
+    r"(\d+)\s+not\s+established\s*/\s*(\d+)\s+narrower\s*/\s*(\d+)\s+holds?\b",
+    re.I,
+)
+CHAIN_MAP = "analysis/claims/chain-map.md"
+POST_CD_MARKERS = (
+    "analysis/claims/claim-ledger.csv",
+    "analysis/claims/driver-matrix.csv",
+    "review/claims-REPORT.md",
+    "SYNTHESIS.md",
+)
+NA_BARE = re.compile(r"^[ \t>#*_`]*Status[*_`]*[ \t]*:[ \t*_`]*NOT_APPLICABLE\b", re.M)
+
+
+def _md_section(text, heading_re):
+    buf, inside = [], False
+    for line in text.splitlines():
+        if line.startswith("## "):
+            if inside:
+                break
+            if re.match(heading_re, line, re.I):
+                inside = True
+                continue
+        elif inside:
+            buf.append(line)
+    return "\n".join(buf).strip()
+
+
+def _norm_holds(val):
+    v = re.sub(r"[*_`]", "", (val or "")).strip().lower()
+    v = re.sub(r"[\s_-]+", " ", v)
+    if v == "hold":
+        return "holds"
+    return v
+
+
+def _norm_ground(val):
+    v = re.sub(r"[*_`]", "", (val or "")).strip().lower()
+    if v in ("", "-", "—", "–", "n/a", "na"):
+        return ""
+    return v
+
+
+def _split_md_row(line):
+    """Split a markdown table row into trimmed cells, preserving escaped pipes."""
+    s = line.strip()
+    if s.startswith("|"):
+        s = s[1:]
+    if s.endswith("|") and not s.endswith(r"\|"):
+        s = s[:-1]
+    return [c.replace(r"\|", "|").strip() for c in re.split(r"(?<!\\)\|", s)]
+
+
+def _extract_claim_id(claim_cell, known_ids):
+    """Extract a claim ID like CL01 or CL04b from the trailing parenthetical."""
+    m = re.search(r"\(([^()]*)\)\s*$", claim_cell.strip())
+    if m:
+        inside = m.group(1)
+        for cid in sorted(known_ids, key=len, reverse=True):
+            if re.search(rf"(?<![A-Za-z0-9_]){re.escape(cid)}(?![A-Za-z0-9_])", inside):
+                return cid
+        tok = re.search(r"(?:[;,]\s*|^)([A-Za-z]{1,4}\d+[A-Za-z0-9_-]*)\s*$", inside.strip())
+        if tok:
+            return tok.group(1)
+    return ""
+
+
+def _parse_synthesis_ledger(text, known_ids):
+    """Return (rows_dict, has_ground_col, parse_errors) from SYNTHESIS.md ## Claim ledger."""
+    sec = _md_section(text, r"##\s+claim\s+ledger\b")
+    if not sec:
+        return None, False, ["SYNTHESIS.md: missing non-empty '## Claim ledger' section"]
+    table_lines = []
+    started = False
+    for ln in sec.splitlines():
+        if ln.lstrip().startswith("|"):
+            started = True
+            table_lines.append(ln)
+        elif started:
+            break
+    if len(table_lines) < 2:
+        return None, False, ["SYNTHESIS.md: '## Claim ledger' has no markdown table"]
+    header = [re.sub(r"[*_`]", "", c).strip().lower() for c in _split_md_row(table_lines[0])]
+    id_col = next((j for j, h in enumerate(header) if h in ("claim_id", "id")), None)
+    claim_col = next((j for j, h in enumerate(header) if "claim" in h and j != id_col), 0)
+    holds_col = next((j for j, h in enumerate(header) if h in ("holds", "hold")), None)
+    ground_col = next((j for j, h in enumerate(header) if h == "ground"), None)
+    if holds_col is None:
+        return None, False, ["SYNTHESIS.md: '## Claim ledger' table has no 'Holds' column"]
+    out = {}
+    errs = []
+    for ln in table_lines[1:]:
+        cells = _split_md_row(ln)
+        if not cells or all(set(c) <= {"-", ":", " "} for c in cells):
+            continue
+        if len(cells) <= holds_col:
+            continue
+        cid = cells[id_col].strip() if (id_col is not None and len(cells) > id_col) else ""
+        if not cid and len(cells) > claim_col:
+            cid = _extract_claim_id(cells[claim_col], known_ids)
+        if not cid:
+            errs.append(f"SYNTHESIS.md: claim-ledger table row missing claim ID ({cells[claim_col][:40]!r})")
+            continue
+        if cid in out:
+            errs.append(f"SYNTHESIS.md: duplicate claim ID '{cid}' in '## Claim ledger' table")
+            continue
+        h = _norm_holds(cells[holds_col])
+        g = _norm_ground(cells[ground_col]) if (ground_col is not None and len(cells) > ground_col) else None
+        out[cid] = (h, g)
+    return out, (ground_col is not None), errs
+
+
+def claim_ledger_sync_check(root, fails, warns):
+    """Check 11: claim-ledger.csv schema and three-way sync with SYNTHESIS.md."""
+    cl_path = root / CLAIM_LEDGER
+    syn_path = root / SYNTHESIS
+    has_cl = cl_path.is_file()
+    has_syn = syn_path.is_file()
+    if not has_cl and not has_syn:
+        return
+    if has_syn and not has_cl:
+        fails.append(f"{SYNTHESIS} exists but {CLAIM_LEDGER} is missing")
+        return
+
+    rows, cols, err = load_csv(cl_path)
+    if err:
+        fails.append(err)
+        return
+    col_map = {c.lower(): c for c in cols}
+    if "holds" not in col_map:
+        if has_syn:
+            fails.append(f"{CLAIM_LEDGER} lacks required 'holds' column while {SYNTHESIS} exists")
+        return
+    if not rows:
+        fails.append(f"{CLAIM_LEDGER}: header but no claim rows")
+        return
+
+    id_key = col_map.get("claim_id") or col_map.get("id")
+    holds_key = col_map["holds"]
+    cent_key = col_map.get("centrality")
+    ground_key = col_map.get("ground")
+    has_ground = ground_key is not None
+    if not has_ground:
+        warns.append(f"{CLAIM_LEDGER}: legacy schema without 'ground' column — "
+                     "add ground in {error, reach, none}")
+
+    csv_rows = {}
+    for i, r in enumerate(rows, 2):
+        cid = (r.get(id_key) or "").strip() if id_key else ""
+        if not cid:
+            fails.append(f"{CLAIM_LEDGER} line {i}: empty claim_id")
+            continue
+        if cid in csv_rows:
+            fails.append(f"{CLAIM_LEDGER}: duplicate claim_id '{cid}'")
+            continue
+        if cent_key:
+            cval = (r.get(cent_key) or "").strip()
+            if cval:
+                enum_check(f"{CLAIM_LEDGER} {cid}", "centrality", cval, CL_CENTRALITY, {}, fails, warns)
+            else:
+                fails.append(f"{CLAIM_LEDGER} {cid}: empty centrality")
+        hraw = (r.get(holds_key) or "").strip()
+        h = _norm_holds(hraw)
+        if not hraw:
+            fails.append(f"{CLAIM_LEDGER} {cid}: empty holds")
+        elif h not in CL_HOLDS:
+            fails.append(f"{CLAIM_LEDGER} {cid}: holds='{hraw}' not in {{{', '.join(CL_HOLDS)}}}")
+        elif hraw != h:
+            warns.append(f"{CLAIM_LEDGER} {cid}: holds='{hraw}' — canonical spelling is '{h}'")
+
+        g = None
+        if has_ground:
+            graw = (r.get(ground_key) or "").strip()
+            g = _norm_ground(graw)
+            if h == "holds":
+                if g == "":
+                    warns.append(f"{CLAIM_LEDGER} {cid}: blank ground on holds row — write 'none'")
+                    g = "none"
+                elif g != "none":
+                    fails.append(f"{CLAIM_LEDGER} {cid}: holds='holds' must have ground='none', got '{graw}'")
+            elif h in ("narrower", "not established"):
+                if g not in ("error", "reach"):
+                    fails.append(f"{CLAIM_LEDGER} {cid}: holds='{h}' requires ground in {{error, reach}}, got '{graw}'")
+            elif g and g not in CL_GROUNDS:
+                fails.append(f"{CLAIM_LEDGER} {cid}: ground='{graw}' not in {{{', '.join(CL_GROUNDS)}}}")
+        csv_rows[cid] = (h, g)
+
+    if not has_syn:
+        return
+
+    syn_text = syn_path.read_text(encoding="utf-8", errors="replace")
+    syn_rows, syn_has_ground, parse_errs = _parse_synthesis_ledger(syn_text, set(csv_rows))
+    fails.extend(parse_errs)
+
+    if syn_rows is not None:
+        if has_ground and not syn_has_ground:
+            fails.append(f"{SYNTHESIS}: '## Claim ledger' table omits 'Ground' column present in {CLAIM_LEDGER}")
+        for cid, (ch, cg) in csv_rows.items():
+            if cid not in syn_rows:
+                fails.append(f"{SYNTHESIS} vs {CLAIM_LEDGER}: row '{cid}' in CSV missing from SYNTHESIS table")
+                continue
+            sh, sg = syn_rows[cid]
+            if sh != ch:
+                fails.append(f"{SYNTHESIS} vs {CLAIM_LEDGER}: row '{cid}' holds disagree "
+                             f"(CSV='{ch}', SYNTHESIS='{sh}')")
+            if has_ground and syn_has_ground:
+                sg_norm = "none" if (sh == "holds" and sg == "") else sg
+                if sg_norm != cg:
+                    fails.append(f"{SYNTHESIS} vs {CLAIM_LEDGER}: row '{cid}' ground disagrees "
+                                 f"(CSV='{cg}', SYNTHESIS='{sg}')")
+        for cid in syn_rows:
+            if cid not in csv_rows:
+                fails.append(f"{SYNTHESIS} vs {CLAIM_LEDGER}: row '{cid}' in SYNTHESIS table missing from CSV")
+
+    header_line = ""
+    for ln in syn_text.splitlines()[:15]:
+        if re.search(r"Replication\s*:", ln, re.I):
+            header_line = re.sub(r"[*_`]", "", ln).strip()
+            break
+    if not header_line:
+        fails.append(f"{SYNTHESIS}: missing 'Replication: ...' header line")
+        return
+
+    exp_ne = sum(1 for h, _ in csv_rows.values() if h == "not established")
+    exp_nar = sum(1 for h, _ in csv_rows.values() if h == "narrower")
+    exp_h = sum(1 for h, _ in csv_rows.values() if h == "holds")
+    exp_err_ne = sum(1 for h, g in csv_rows.values() if h == "not established" and g == "error")
+    exp_err_nar = sum(1 for h, g in csv_rows.values() if h == "narrower" and g == "error")
+    exp_rch_ne = sum(1 for h, g in csv_rows.values() if h == "not established" and g == "reach")
+    exp_rch_nar = sum(1 for h, g in csv_rows.values() if h == "narrower" and g == "reach")
+
+    m_new = _NEW_HEADER_RE.search(header_line)
+    m_old = _LEGACY_HEADER_RE.search(header_line)
+    if m_new:
+        e_tot, e_ne, e_nar, r_tot, r_ne, r_nar, h_tot = (int(x) for x in m_new.groups())
+        if e_tot != e_ne + e_nar:
+            fails.append(f"{SYNTHESIS} header: error total {e_tot} != {e_ne} + {e_nar}")
+        if r_tot != r_ne + r_nar:
+            fails.append(f"{SYNTHESIS} header: reach total {r_tot} != {r_ne} + {r_nar}")
+        if has_ground:
+            got = (e_ne, e_nar, r_ne, r_nar, h_tot)
+            exp = (exp_err_ne, exp_err_nar, exp_rch_ne, exp_rch_nar, exp_h)
+            if got != exp:
+                fails.append(
+                    f"{SYNTHESIS} header counts disagree with {CLAIM_LEDGER}: "
+                    f"header has {e_tot} error ({e_ne} ne, {e_nar} nar) · {r_tot} reach ({r_ne} ne, {r_nar} nar) · {h_tot} hold; "
+                    f"CSV has {exp_err_ne + exp_err_nar} error ({exp_err_ne} ne, {exp_err_nar} nar) · "
+                    f"{exp_rch_ne + exp_rch_nar} reach ({exp_rch_ne} ne, {exp_rch_nar} nar) · {exp_h} hold"
+                )
+        else:
+            if (e_ne + r_ne, e_nar + r_nar, h_tot) != (exp_ne, exp_nar, exp_h):
+                fails.append(
+                    f"{SYNTHESIS} header totals ({e_ne + r_ne}/{e_nar + r_nar}/{h_tot}) "
+                    f"disagree with {CLAIM_LEDGER} ({exp_ne}/{exp_nar}/{exp_h})"
+                )
+    elif m_old:
+        ne, nar, h_tot = (int(x) for x in m_old.groups())
+        if has_ground:
+            warns.append(f"{SYNTHESIS} header uses legacy format without error/reach split")
+        if (ne, nar, h_tot) != (exp_ne, exp_nar, exp_h):
+            fails.append(
+                f"{SYNTHESIS} header counts ({ne} not established / {nar} narrower / {h_tot} hold) "
+                f"disagree with {CLAIM_LEDGER} ({exp_ne} / {exp_nar} / {exp_h})"
+            )
+    else:
+        fails.append(f"{SYNTHESIS}: could not parse counts from header line '{header_line}'")
+
+
+def chain_map_check(root, require_chain_map, fails):
+    """Check 12: chain-map.md exists once claims runs, or is a valid NA stub."""
+    path = root / CHAIN_MAP
+    triggered = require_chain_map or any((root / p).is_file() for p in POST_CD_MARKERS)
+    if not path.is_file():
+        if triggered:
+            fails.append(f"{CHAIN_MAP} missing — the chain map (or a NOT_APPLICABLE stub) "
+                         "is required once the claims stage runs")
+        return
+    if path.stat().st_size == 0:
+        fails.append(f"{CHAIN_MAP} is empty")
+        return
+    text = path.read_text(encoding="utf-8", errors="replace")
+    if NA_STUB.search(text):
+        return
+    if NA_BARE.search(text):
+        fails.append(f"{CHAIN_MAP}: NOT_APPLICABLE stub needs a reason after '—' or ':'")
+        return
+    chain_sec = _md_section(text, r"##\s+(?:causal\s+)?chain\b")
+    joints_sec = _md_section(text, r"##\s+(?:joint-by-joint\s+alignment|alignment|joints)\b")
+    assess_sec = _md_section(text, r"##\s+joined-up(?:\s+chain)?\s+assessment\b")
+    if not chain_sec:
+        fails.append(f"{CHAIN_MAP}: missing non-empty '## Causal chain' section")
+    if not joints_sec:
+        fails.append(f"{CHAIN_MAP}: missing non-empty '## Joint-by-joint alignment' section")
+    else:
+        table_rows = []
+        for ln in joints_sec.splitlines():
+            s = ln.strip()
+            if not s.startswith("|"):
+                continue
+            cells = [c.strip() for c in s.strip("|").split("|")]
+            if not cells or all(set(c) <= {"-", ":"} for c in cells):
+                continue
+            table_rows.append(cells)
+        # Skip header row if present
+        data_rows = table_rows[1:] if len(table_rows) >= 2 else []
+        if data_rows:
+            missing_basis = [
+                r[0] or f"row {i}"
+                for i, r in enumerate(data_rows, 1)
+                if not re.search(r"\b(tested|descriptive)\b", " ".join(r), re.I)
+            ]
+            if missing_basis:
+                fails.append(
+                    f"{CHAIN_MAP}: '## Joint-by-joint alignment' row(s) missing evidential basis "
+                    f"('tested' or 'descriptive'): {', '.join(missing_basis[:10])}"
+                )
+        elif not re.search(r"\b(tested|descriptive)\b", joints_sec, re.I):
+            fails.append(f"{CHAIN_MAP}: '## Joint-by-joint alignment' must record each joint's "
+                         "evidential basis ('tested' or 'descriptive')")
+    if not assess_sec:
+        fails.append(f"{CHAIN_MAP}: missing non-empty '## Joined-up chain assessment' section")
+
+
+SENS_COLS = ("variant_class", "stacked_from", "causal_timing", "perturbation_group")
+VARIANT_CLASSES = ("baseline", "correction", "inference", "single_change",
+                   "stacked", "subsample", "external_data")
+CAUSAL_TIMINGS = ("pre_treatment", "contemporaneous", "post_treatment", "na")
+_CFP_NOTE_RE = re.compile(
+    r"\bcfp\b|cinelli|model\s*\d+|mediator|collider|confounder|neutral\s+control|"
+    r"orthogonal|back-?door|exogenous\s+shock|geopolitical\s+shock|"
+    r"causal\s*(?:graph|model|role|path|diagram)",
+    re.I,
+)
+_DESIGN_PARTITION_RE = re.compile(
+    r"design[- ]partition|stated[- ]partition|paper(?:'s)?[- ]partition|"
+    r"explicit[- ]partition|design[- ]split",
+    re.I,
+)
+_LOO_OR_DATA_EXEMPT_RE = re.compile(
+    r"single[- ]unit|leave[- ]one[- ]out|\bloo\b|drop[- ]one|single[- ]country|"
+    r"single[- ]observation|measured[- ]only|data[- ]quality|non[- ]imputed|"
+    r"source[- ]only|complete[- ]case",
+    re.I,
+)
+_INTERACTION_TEST_RE = re.compile(
+    r"interact|gelman[- ]stern|difference[- ]test|between[- ]group|"
+    r"slope[- ]diff|subgroup[- ]diff|common[- ]ratio",
+    re.I,
+)
+
+
+def _to_float(val):
+    s = (val or "").strip()
+    if not s or s.lower() in ("na", "n/a", "nan", ".", "-", "—", "–"):
+        return None
+    try:
+        return float(s)
+    except ValueError:
+        return None
+
+
+def _split_ids(val):
+    return [x.strip() for x in (val or "").split(";")
+            if x.strip() and x.strip().lower() != NA]
+
+
+def _match_result_row(row, by_spec, by_art):
+    rid = field(row, "id", "check_id")
+    if rid and rid in by_spec:
+        return by_spec[rid]
+    for ap in paths(row, "artifact"):
+        if ap in by_art:
+            return by_art[ap]
+    return None
+
+
+def _row_numeric_flags(row, rrow, vc, base_by_fam):
+    """Return list of Check 13 numeric warning strings for a single matched row."""
+    flags = []
+    if not rrow:
+        return flags
+    b1 = _to_float(rrow.get("estimate"))
+    se1 = _to_float(rrow.get("std_error"))
+    p1 = _to_float(rrow.get("p_value"))
+    lo = _to_float(rrow.get("ci_low"))
+    hi = _to_float(rrow.get("ci_high"))
+    b0 = _to_float(rrow.get("published_estimate"))
+    se0 = _to_float(rrow.get("published_se"))
+    fam = field(row, "family")
+    if (b0 is None or se0 is None) and fam in base_by_fam:
+        fb0, fse0 = base_by_fam[fam]
+        if b0 is None:
+            b0 = fb0
+        if se0 is None:
+            se0 = fse0
+    if (lo is None or hi is None) and b1 is not None and se1 is not None and se1 > 0:
+        lo = b1 - 1.96 * se1
+        hi = b1 + 1.96 * se1
+    nonsig = ((p1 is not None and p1 > 0.05)
+              or (p1 is None and lo is not None and hi is not None and lo <= 0.0 <= hi))
+    if not nonsig:
+        return flags
+    if vc in ("single_change", "stacked", "subsample", "external_data"):
+        if b0 is not None and lo is not None and hi is not None and lo <= b0 <= hi:
+            flags.append(
+                f"95% CI [{lo:g}, {hi:g}] covers baseline {b0:g} — "
+                "uninformative/inconclusive, never 'collapses' or 'refuted'"
+            )
+        if (b0 is not None and abs(b0) > 0 and se0 is not None and se0 > 0
+                and b1 is not None and se1 is not None
+                and abs(b1 / b0) >= 0.75 and (se1 / se0) > 1.25):
+            flags.append(
+                f"significance loss driven mainly by SE inflation "
+                f"(SE ratio {se1 / se0:.2f}×, coef ratio {b1 / b0:.2f}×) — "
+                "report as precision loss, not collapse"
+            )
+    elif vc == "inference":
+        if lo is not None and hi is not None and se0 is not None and se0 > 0:
+            w = hi - lo
+            if w > 12 * se0 and (b0 is None or abs(b0) == 0 or w > 2.5 * abs(b0)):
+                flags.append(
+                    f"extreme CI width {w:g} ({w / se0:.1f}× baseline SE) — "
+                    "check df/power collapse; never cite as zero effect"
+                )
+    return flags
+
+
+def sensitivity_discipline_check(mcols, mrows, rrows, fails, warns):
+    """Check 13: sensitivity-discipline metadata, parent decomposition, CFP notes, and precision flags."""
+    have = set(mcols)
+    if not (have & set(SENS_COLS)):
+        warns.append(
+            "manifest uses legacy schema without sensitivity-discipline columns "
+            "(variant_class, stacked_from, causal_timing, perturbation_group)"
+        )
+        return
+
+    by_id = {}
+    for i, r in enumerate(mrows, 2):
+        rid = field(r, "id", "check_id") or f"row {i}"
+        by_id[rid] = r
+
+    by_spec = {}
+    by_art = {}
+    for r in rrows:
+        sid = field(r, "spec_id")
+        if sid and sid not in by_spec:
+            by_spec[sid] = r
+        art = field(r, "artifact")
+        if art and art not in by_art:
+            by_art[art] = r
+
+    # Family-level baseline fallback for published_estimate / published_se
+    base_by_fam = {}
+    for r in mrows:
+        if field(r, "variant_class").lower() == "baseline":
+            fam = field(r, "family")
+            rr = _match_result_row(r, by_spec, by_art)
+            if fam and rr and fam not in base_by_fam:
+                b0 = _to_float(rr.get("published_estimate"))
+                if b0 is None:
+                    b0 = _to_float(rr.get("estimate"))
+                se0 = _to_float(rr.get("published_se"))
+                if se0 is None:
+                    se0 = _to_float(rr.get("std_error"))
+                if b0 is not None or se0 is not None:
+                    base_by_fam[fam] = (b0, se0)
+
+    # Pre-index rows carrying an interaction / Gelman-Stern test by perturbation_group and family
+    inter_groups = set()
+    inter_fams = set()
+    for r in mrows:
+        st = field(r, "state", "status").lower()
+        if st not in DONE:
+            continue
+        blob = " ".join(field(r, c) for c in ("spec", "hypothesis", "notes"))
+        if _INTERACTION_TEST_RE.search(blob):
+            pg = field(r, "perturbation_group")
+            if pg and pg.lower() != NA:
+                inter_groups.add(pg)
+            fam = field(r, "family")
+            if fam:
+                inter_fams.add(fam)
+
+    for i, row in enumerate(mrows, 2):
+        rid = field(row, "id", "check_id") or f"row {i}"
+        st = field(row, "state", "status").lower()
+        role = field(row, "row_role").lower()
+        vc_raw = field(row, "variant_class")
+        vc = vc_raw.lower()
+        ct_raw = field(row, "causal_timing")
+        ct = ct_raw.lower()
+        sf_ids = _split_ids(row.get("stacked_from"))
+        pg = field(row, "perturbation_group")
+        if pg.lower() == NA:
+            pg = ""
+        blob = " ".join(field(row, c) for c in ("spec", "hypothesis", "notes"))
+
+        if vc_raw:
+            enum_check(rid, "variant_class", vc_raw, VARIANT_CLASSES, {}, fails, warns)
+        if ct_raw:
+            enum_check(rid, "causal_timing", ct_raw, CAUSAL_TIMINGS, {}, fails, warns)
+
+        # Dangling stacked_from parent IDs
+        for pid in sf_ids:
+            if pid not in by_id:
+                fails.append(f"{rid}: stacked_from parent '{pid}' not found in battery-manifest.csv")
+
+        # Stacked variants require >= 2 parents in manifest and results.csv
+        if vc == "stacked" and (st in DONE or role == "verdict-bearing"):
+            if len(sf_ids) < 2:
+                fails.append(
+                    f"{rid}: variant_class='stacked' requires >= 2 single-component parent IDs "
+                    f"in stacked_from (got {len(sf_ids)})"
+                )
+            for pid in sf_ids:
+                if pid in by_id:
+                    pr = _match_result_row(by_id[pid], by_spec, by_art)
+                    if pr is None:
+                        fails.append(
+                            f"{rid}: stacked_from parent '{pid}' has no matching row in results.csv"
+                        )
+
+        # Nested subsample inside subsample barred as verdict-bearing unless paper-stated partition
+        if vc == "subsample" and role == "verdict-bearing":
+            sub_parents = [pid for pid in sf_ids
+                           if pid in by_id and field(by_id[pid], "variant_class").lower() == "subsample"]
+            if sub_parents and not _DESIGN_PARTITION_RE.search(blob):
+                fails.append(
+                    f"{rid}: verdict-bearing subsample nested inside subsample parent(s) "
+                    f"{', '.join(sub_parents)} without a paper-stated design partition"
+                )
+
+        # Causal timing and Cinelli-Forney-Pearl annotation
+        if st in DONE and vc in ("single_change", "stacked") and "causal_timing" in have and not ct_raw:
+            warns.append(
+                f"{rid}: blank causal_timing on {vc} row — record pre_treatment, "
+                "contemporaneous, post_treatment, or na"
+            )
+        if st in DONE and ct in ("post_treatment", "contemporaneous") and vc not in ("baseline", "correction", "inference"):
+            if not _CFP_NOTE_RE.search(blob):
+                msg = (f"{rid}: causal_timing='{ct}' reviewer-added control lacks a "
+                       "causal-model / Cinelli–Forney–Pearl note")
+                if role == "verdict-bearing":
+                    fails.append(msg)
+                else:
+                    warns.append(msg)
+
+        # Numeric precision-loss and CI-cover diagnostics on results.csv
+        if st in DONE and vc:
+            rrow = _match_result_row(row, by_spec, by_art)
+            for fl in _row_numeric_flags(row, rrow, vc, base_by_fam):
+                warns.append(f"Check 13 ({rid}): {fl}")
+
+        # Multi-unit subsample without paired interaction / Gelman-Stern test
+        if st in DONE and vc == "subsample" and role == "verdict-bearing":
+            if not _LOO_OR_DATA_EXEMPT_RE.search(blob):
+                fam = field(row, "family")
+                has_pair = (pg in inter_groups if pg else False) or (fam in inter_fams if fam else False)
+                if not has_pair:
+                    warns.append(
+                        f"Check 13 ({rid}): multi-unit subsample row has no paired interaction "
+                        "or Gelman–Stern difference test in its perturbation_group or family"
+                    )
+
+
 def resolve_layout(root, rel, default):
     """Three-stage path (v0.5 on); fall back to the legacy analysis/fragility/ twin when only
     that exists (and the caller did not pass an explicit path)."""
@@ -393,11 +1008,13 @@ def resolve_layout(root, rel, default):
 
 
 def main():
-    ap = argparse.ArgumentParser()
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--root", default=".")
     ap.add_argument("--manifest", default=DEFAULTS["manifest"])
     ap.add_argument("--results", default=DEFAULTS["results"])
     ap.add_argument("--ledger", default=DEFAULTS["ledger"])
+    ap.add_argument("--require-chain-map", action="store_true",
+                    help="fail if analysis/claims/chain-map.md is absent even before claims artifacts exist")
     a = ap.parse_args()
     root = Path(a.root).resolve()
     fails, warns = [], []
@@ -501,10 +1118,13 @@ def main():
                     warns.append(f"estimand {eid}: {id1}={e1:g} vs {id2}={e2:g} "
                                  f"differ by {abs(e1-e2):.3g} (>3·max SE) — one may be a defective variant")
 
-    # 8, 9 — module reports and robustness assessments are completeness, not open items
+    # 8, 9, 10, 11, 12, 13 — completeness, ledger/synthesis sync, chain map, sensitivity discipline
     fired_mods = module_walk_check(root, fails)
     robustness_check(root, fails, warns)
-    assumption_check(root, fired_mods, fails, warns)  # 10
+    assumption_check(root, fired_mods, fails, warns)          # 10
+    claim_ledger_sync_check(root, fails, warns)               # 11
+    chain_map_check(root, a.require_chain_map, fails)         # 12
+    sensitivity_discipline_check(mcols, mrows, rrows, fails, warns)  # 13
 
     for w in warns:
         print(f"WARN {w}")

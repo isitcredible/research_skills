@@ -6,7 +6,8 @@
 # eigenvalues of the whole matrix, which rewrites the focal variance. An audit found
 # a focal coefficient whose uniform-kernel variance was negative and whose reported
 # SE existed only because of the repair. If fixest's uniform kernel is reported for
-# comparison, set vcov_fix = FALSE and report the negative eigenvalues.
+# comparison, tag the call `conley-uniform-robustness`, pass vcov_fix = FALSE to vcov(),
+# summary() or vcov_conley() (feols() ignores it), and report the negative eigenvalues.
 #
 # The Bartlett (triangular) weight 1 - d/cutoff is not guaranteed positive
 # semi-definite in two dimensions either, so this function reports a non-positive

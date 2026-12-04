@@ -307,11 +307,11 @@ def findings_from_table(lines, rel, tag):
     """Rows of a truth-ledger table (a 'Holds' column) that do not hold,
     and every row of a legacy table with a 'Severity' column."""
     out, in_table = [], False
-    hold_col = cent_col = sev_col = None
+    hold_col = cent_col = sev_col = ground_col = None
     for i, line in enumerate(lines):
         if not re.match(r"^\s*\|", line):
             in_table = False
-            hold_col = cent_col = sev_col = None
+            hold_col = cent_col = sev_col = ground_col = None
             continue
         cells = split_cells(line)
         if is_separator(cells):
@@ -323,6 +323,8 @@ def findings_from_table(lines, rel, tag):
                     hold_col = j
                 elif re.search(r"centrality", c, re.I):
                     cent_col = j
+                elif re.fullmatch(r"\W*ground\W*", c, re.I):
+                    ground_col = j
                 elif re.search(r"severity", c, re.I):
                     sev_col = j
             continue
@@ -334,7 +336,7 @@ def findings_from_table(lines, rel, tag):
                 continue
             c = (cent_key(cells[cent_col]) if cent_col is not None
                  and len(cells) > cent_col else "")
-            skip = {hold_col, cent_col}
+            skip = {hold_col, cent_col, ground_col}
             text_cells = [x for j, x in enumerate(cells)
                           if j not in skip and len(norm(x)) >= 15]
             if text_cells:
@@ -430,6 +432,7 @@ def findings_from_csv(rel, abspath):
         return out, "no outcome column — skipped"
     hcol = next((j for j, h in enumerate(hdr) if h in ("holds", "hold")), None)
     ccol = next((j for j, h in enumerate(hdr) if "centrality" in h), None)
+    gcol = next((j for j, h in enumerate(hdr) if h == "ground"), None)
     scol = next((j for j, h in enumerate(hdr) if "severity" in h), None)
     for i, row in enumerate(rows[1:], 2):
         h = holds_key(row[hcol]) if hcol is not None and len(row) > hcol else ""
@@ -443,7 +446,7 @@ def findings_from_csv(rel, abspath):
                 or SEV_ORDER.get(sev, 0) >= SEV_ORDER["medium"]):
             continue
         text = " ".join(x for j, x in enumerate(row)
-                        if j not in (hcol, ccol) and len(norm(x)) >= 10)
+                        if j not in (hcol, ccol, gcol) and len(norm(x)) >= 10)
         out.append(finding(f"csv:{i}", rel, i, text,
                            sev=(row[scol].strip() if sev else
                                 ("" if not_holding else row[ocol].strip())),

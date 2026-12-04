@@ -112,7 +112,7 @@ treated as adjacent (a common economic-history failure).
    itv = 2, nc = 2)` for the MacKinnon $p$-value or `nc = 1` with
    `arg = c(0.01, 0.05, 0.10)` for critical values, where `m` = outcome +
    stochastic regressors and `itv` = 1/2/3 for none/const/trend, as in
-   `../../references/software-examples.md`; `check_inference.py` warns on
+   `../../references/designs/time-series.md`; `check_inference.py` warns on
    `ur.df()` in cointegration scripts without `.urcval`). Johansen trace for
    system rank (report VAR order, deterministic case, rank). Shin (H0:
    cointegration) on Stock–Watson DOLS residuals with Shin's own critical
@@ -189,19 +189,29 @@ treated as adjacent (a common economic-history failure).
      panel tests (IPS/MW/Hadri) are invalid — all p≈0 while mutually
      contradicting is the CSD signature; use Pesaran CIPS.
 
+8. **Episode and regime source accounting.** Decompose the residual identifying
+   variance ($\sum w_t \tilde{x}_t^2$) and covariance numerator
+   ($\sum w_t \tilde{x}_t \tilde{y}_t$) across natural sub-periods, historical
+   episodes, or policy regimes (`../../scripts/source_accounting.py`,
+   separating within-episode from between-episode contributions and flagging
+   opposite-sign cancellation). Where the argument links separate regressions
+   across a causal chain, compare their episode/regime share profiles side by
+   side, test stark regime splits directly (Rule 8), and test construction
+   sensitivity where aggregate series are spliced or composite (log runs in
+   `battery-manifest.csv` and `results.csv`).
+
 Software (R `urca`/`tseries`/`dynlm`/`ARDL`/`urca::ca.jo`; Stata
 `dfuller`/`pperron`/`kpss`/`dfgls`/`zandrews`/`vecrank`/`vec`/`ardl`/`egranger`):
-see `../../references/software-examples.md`, "Time-series unit-root and cointegration
-battery". Definitions and the reporting record: `../../references/design-matrix.md`,
-"Time-series and trending-levels designs".
+see `../../references/designs/time-series.md` (definitions, time-series synthesis
+record, and tested R/Stata unit-root and cointegration code).
 
 ## Report back
 
 Lead with what the battery found and what it costs the claim — is the levels
 relationship a cointegrated equilibrium or a shared-persistence artefact? — not a
 row per test. Organise the evidence by identifying information, never as
-independent votes when tests reuse the same residuals (the synthesis table in the
-design-matrix record). Account for coverage: what ran, what was `NOT_APPLICABLE`
+independent votes when tests reuse the same residuals (the synthesis table in
+`../../references/designs/time-series.md`). Account for coverage: what ran, what was `NOT_APPLICABLE`
 and why, what was `BLOCKED` (exact file, command, error). Every reported statistic
 traces to a saved script + log in the job tree. Hand `claims` the verdict on
 whether the paper is entitled to its long-run / levels language, and the OOS and

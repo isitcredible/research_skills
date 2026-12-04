@@ -312,7 +312,7 @@ def load_na(root, rel):
 
 
 def main():
-    ap = argparse.ArgumentParser()
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--root", default=".")
     ap.add_argument("--paper", default="")
     ap.add_argument("--appendix", default="")

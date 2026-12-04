@@ -433,5 +433,409 @@ class AssumptionLedgerTest(ManifestSchemaTest):
         self.assertEqual(proc.returncode, 1)
 
 
+CHAIN_OK = (
+    "# Chain Map — Test\n\n"
+    "## Status\nCOMPLETE\n\n"
+    "## Causal chain\n1. X -> M -> Y (pp. 1–3).\n\n"
+    "## Joint-by-joint alignment\n"
+    "| J1 | X -> M -> Y | same cohorts | tested | connects | work/out.txt |\n\n"
+    "## Joined-up chain assessment\n"
+    "The links connect on the same cohorts (tested).\n"
+)
+
+LEDGER_NEW = (
+    "claim_id,claim,page,centrality,holds,ground,kernel,not_established,"
+    "strongest_defence,defence_tested,status,evidence\n"
+    "CL01,Real estate was hardly affected,p. 12,supporting,not established,error,"
+    "none,Table A2 shows -7.5%,none,no,settled,work/out.txt\n"
+    "CL02,Terms of trade rose by at least 2000%,pp. 1 18,headline,narrower,reach,"
+    "2417-2904% on sourced premia,fails in edge cases,disclosed assumption,yes,settled,work/out.txt\n"
+    "CL03,Bank profits led recovery,p. 20,supporting,holds,none,"
+    "stands,none,none,no,settled,work/out.txt\n"
+)
+
+SYN_NEW = (
+    "# Synthesis — Test (2021)\n"
+    "Replication: OPEN · 1 error (1 not established, 0 narrower) · "
+    "1 reach (0 not established, 1 narrower) · 1 hold\n\n"
+    "## Claim ledger\n"
+    "| Claim (page) | Centrality | Holds | Ground | Kernel | Not established | Strongest defence | Status |\n"
+    "|---|---|---|---|---|---|---|---|\n"
+    "| Real estate was hardly affected (p. 12; CL01) | supporting | not established | error | none | Table A2 | none | settled |\n"
+    "| Terms of trade rose by at least 2000% (pp. 1, 18; CL02) | headline | narrower | reach | 2417-2904% | edge cases | disclosed | settled |\n"
+    "| Bank profits led recovery (p. 20; CL03) | supporting | holds | none | stands | none | none | settled |\n"
+)
+
+
+class ClaimLedgerSyncTest(ManifestSchemaTest):
+    """Check 11 — claim-ledger.csv schema and three-way sync with SYNTHESIS.md."""
+    CLEAN = (
+        HEADER.rstrip("\n") + ",variant_class,stacked_from,causal_timing,perturbation_group\n"
+        "c1,F1,h1,s1,work/out.txt,NA,done,clean,verdict-bearing,,,baseline,,na,\n"
+    )
+
+    def write_claims(self, csv_text=LEDGER_NEW, syn_text=SYN_NEW):
+        cl = self.root / "analysis/claims"
+        cl.mkdir(parents=True, exist_ok=True)
+        (cl / "chain-map.md").write_text(CHAIN_OK)
+        if csv_text is not None:
+            (cl / "claim-ledger.csv").write_text(csv_text)
+        if syn_text is not None:
+            (self.root / "SYNTHESIS.md").write_text(syn_text)
+
+    def test_valid_three_way_sync_passes(self):
+        self.write_claims()
+        proc = self.run_manifest(self.CLEAN)
+        self.assertEqual(proc.returncode, 0, proc.stdout)
+        self.assertIn("PASS — 0 fail(s), 0 warn(s)", proc.stdout)
+
+    def test_csv_vs_synthesis_grade_mismatch_fails(self):
+        bad_syn = SYN_NEW.replace(
+            "| Bank profits led recovery (p. 20; CL03) | supporting | holds | none |",
+            "| Bank profits led recovery (p. 20; CL03) | supporting | narrower | reach |",
+        )
+        self.write_claims(LEDGER_NEW, bad_syn)
+        proc = self.run_manifest(self.CLEAN)
+        self.assertEqual(proc.returncode, 1, proc.stdout)
+        self.assertIn("row 'CL03' holds disagree", proc.stdout)
+        self.assertIn("row 'CL03' ground disagrees", proc.stdout)
+
+    def test_header_counts_mismatch_fails(self):
+        bad_syn = SYN_NEW.replace("1 hold", "2 hold")
+        self.write_claims(LEDGER_NEW, bad_syn)
+        proc = self.run_manifest(self.CLEAN)
+        self.assertEqual(proc.returncode, 1, proc.stdout)
+        self.assertIn("header counts disagree", proc.stdout)
+
+    def test_invalid_ground_values_fail(self):
+        bad_csv = LEDGER_NEW.replace("not established,error", "not established,none").replace(
+            "holds,none", "holds,error"
+        )
+        self.write_claims(bad_csv, None)
+        proc = self.run_manifest(self.CLEAN)
+        self.assertEqual(proc.returncode, 1, proc.stdout)
+        self.assertIn("CL01: holds='not established' requires ground in {error, reach}", proc.stdout)
+        self.assertIn("CL03: holds='holds' must have ground='none'", proc.stdout)
+
+    def test_legacy_ledger_and_header_pass_with_warn(self):
+        leg_csv = (
+            "claim_id,claim,page,centrality,holds,kernel,not_established,"
+            "strongest_defence,defence_tested,status,evidence\n"
+            "CL01,Claim one,p. 1,headline,not established,none,x,none,no,settled,work/out.txt\n"
+            "CL02,Claim two,p. 2,supporting,holds,stands,none,none,no,settled,work/out.txt\n"
+        )
+        leg_syn = (
+            "# Synthesis — Legacy\n"
+            "Replication: TRUSTWORTHY · 1 not established / 0 narrower / 1 hold\n\n"
+            "## Claim ledger\n"
+            "| Claim (page) | Centrality | Holds | Kernel | Not established | Strongest defence | Status |\n"
+            "|---|---|---|---|---|---|---|\n"
+            "| Claim one (p. 1; CL01) | headline | not established | none | x | none | settled |\n"
+            "| Claim two (p. 2; CL02) | supporting | holds | stands | none | none | settled |\n"
+        )
+        self.write_claims(leg_csv, leg_syn)
+        proc = self.run_manifest(self.CLEAN)
+        self.assertEqual(proc.returncode, 0, proc.stdout)
+        self.assertIn("WARN", proc.stdout)
+        self.assertIn("legacy schema without 'ground'", proc.stdout)
+
+    def test_missing_row_in_synthesis_and_synthesis_without_csv_fail(self):
+        self.write_claims(None, SYN_NEW)
+        proc = self.run_manifest(self.CLEAN)
+        self.assertEqual(proc.returncode, 1, proc.stdout)
+        self.assertIn("SYNTHESIS.md exists but analysis/claims/claim-ledger.csv is missing", proc.stdout)
+
+        short_syn = "\n".join(ln for ln in SYN_NEW.splitlines() if "CL03" not in ln) + "\n"
+        self.write_claims(LEDGER_NEW, short_syn)
+        proc2 = self.run_manifest(self.CLEAN)
+        self.assertEqual(proc2.returncode, 1, proc2.stdout)
+        self.assertIn("row 'CL03' in CSV missing from SYNTHESIS table", proc2.stdout)
+
+
+class ChainMapTest(ManifestSchemaTest):
+    """Check 12 — analysis/claims/chain-map.md gate and NOT_APPLICABLE stub."""
+    CLEAN = HEADER + "c1,F1,h1,s1,work/out.txt,NA,done,clean,verdict-bearing,,\n"
+
+    def write_claims_marker(self):
+        cl = self.root / "analysis/claims"
+        cl.mkdir(parents=True, exist_ok=True)
+        (cl / "claim-ledger.csv").write_text("claim_id,claim\nCL01,x\n")
+
+    def run_manifest_args(self, manifest, *extra):
+        (self.d / "battery-manifest.csv").write_text(manifest)
+        return subprocess.run(
+            [sys.executable, str(SCRIPT), "--root", str(self.root), *extra],
+            capture_output=True, text=True)
+
+    def test_not_required_before_claims_runs(self):
+        proc = self.run_manifest(self.CLEAN)
+        self.assertEqual(proc.returncode, 0, proc.stdout)
+
+    def test_required_with_flag_or_claims_marker(self):
+        proc = self.run_manifest_args(self.CLEAN, "--require-chain-map")
+        self.assertEqual(proc.returncode, 1)
+        self.assertIn("chain-map.md missing", proc.stdout)
+        self.write_claims_marker()
+        proc2 = self.run_manifest(self.CLEAN)
+        self.assertEqual(proc2.returncode, 1)
+        self.assertIn("chain-map.md missing", proc2.stdout)
+
+    def test_valid_chain_map_passes(self):
+        self.write_claims_marker()
+        (self.root / "analysis/claims/chain-map.md").write_text(CHAIN_OK)
+        proc = self.run_manifest(self.CLEAN)
+        self.assertEqual(proc.returncode, 0, proc.stdout)
+
+    def test_valid_na_stub_passes_and_bare_na_fails(self):
+        self.write_claims_marker()
+        cm = self.root / "analysis/claims/chain-map.md"
+        cm.write_text("# Chain Map\nStatus: NOT_APPLICABLE — single-link descriptive study.\n")
+        self.assertEqual(self.run_manifest(self.CLEAN).returncode, 0)
+        cm.write_text("# Chain Map\nStatus: NOT_APPLICABLE\n")
+        proc = self.run_manifest(self.CLEAN)
+        self.assertEqual(proc.returncode, 1)
+        self.assertIn("NOT_APPLICABLE stub needs a reason", proc.stdout)
+
+    def test_missing_sections_or_basis_fail(self):
+        self.write_claims_marker()
+        cm = self.root / "analysis/claims/chain-map.md"
+        cm.write_text("# Chain Map\n## Causal chain\nX -> Y\n## Joint-by-joint alignment\nLooks fine.\n")
+        proc = self.run_manifest(self.CLEAN)
+        self.assertEqual(proc.returncode, 1)
+        self.assertIn("evidential basis ('tested' or 'descriptive')", proc.stdout)
+        self.assertIn("missing non-empty '## Joined-up chain assessment'", proc.stdout)
+
+    def test_alignment_table_row_missing_basis_fails(self):
+        self.write_claims_marker()
+        cm = self.root / "analysis/claims/chain-map.md"
+        cm.write_text(
+            "# Chain Map\n## Causal chain\nX -> M -> Y\n"
+            "## Joint-by-joint alignment\n"
+            "| Joint | Links | Check | Basis | Verdict | Evidence |\n"
+            "|---|---|---|---|---|---|\n"
+            "| J1 | 1->2 | ok | tested | connects | log |\n"
+            "| J2 | 2->3 | split | unclear | diverges | log |\n"
+            "## Joined-up chain assessment\nSummary.\n"
+        )
+        proc = self.run_manifest(self.CLEAN)
+        self.assertEqual(proc.returncode, 1)
+        self.assertIn("row(s) missing evidential basis", proc.stdout)
+        self.assertIn("J2", proc.stdout)
+
+
+SENS_HEADER = (
+    "id,family,hypothesis,spec,artifact,seed,state,validity,row_role,"
+    "variant_of,patch,moments,ledger_item,consumer,notes,"
+    "variant_class,stacked_from,causal_timing,perturbation_group\n"
+)
+RES_SENS_HEADER = (
+    "spec_id,artifact,estimate,std_error,p_value,ci_low,ci_high,"
+    "published_estimate,published_se\n"
+)
+
+
+class SensitivityDisciplineTest(ManifestSchemaTest):
+    """Check 13 — sensitivity-discipline schema, parent decomposition, CFP notes, and flags."""
+
+    def write_results(self, csv_text):
+        (self.d / "results.csv").write_text(csv_text)
+
+    def test_legacy_manifest_passes_with_warn(self):
+        proc = self.run_manifest(
+            HEADER + "c1,F1,h1,s1,work/out.txt,NA,done,clean,verdict-bearing,,\n"
+        )
+        self.assertEqual(proc.returncode, 0, proc.stdout)
+        self.assertIn("legacy schema without sensitivity-discipline columns", proc.stdout)
+        self.assertIn("PASS — 0 fail(s), 1 warn(s)", proc.stdout)
+
+    def test_invalid_variant_class_and_causal_timing_fail(self):
+        man = (
+            SENS_HEADER
+            + "c1,F1,h1,s1,work/out.txt,NA,done,clean,verdict-bearing,,,,,,,bogus,,weird,\n"
+        )
+        proc = self.run_manifest(man)
+        self.assertEqual(proc.returncode, 1, proc.stdout)
+        self.assertIn("variant_class='bogus'", proc.stdout)
+        self.assertIn("causal_timing='weird'", proc.stdout)
+
+    def test_stacked_requires_two_parents_in_manifest_and_results_and_no_check4_collision(self):
+        # 1. Missing parents and dangling parent fail
+        man_bad = (
+            SENS_HEADER
+            + "p1,F1,h,parent1,work/out.txt,NA,done,clean,verdict-bearing,,,,,,,"
+              "single_change,,pre_treatment,\n"
+            + "st1,F1,h,stack,work/out.txt,NA,done,clean,verdict-bearing,,,,,,,"
+              "stacked,p1,pre_treatment,\n"
+            + "st2,F1,h,stack2,work/out.txt,NA,done,clean,verdict-bearing,,,,,,,"
+              "stacked,p1;ghost,pre_treatment,\n"
+        )
+        self.write_results(
+            RES_SENS_HEADER
+            + "p1,work/out.txt,8.0,2.0,0.001,4.08,11.92,10.0,2.0\n"
+            + "st1,work/out.txt,1.0,2.0,0.62,-2.92,4.92,10.0,2.0\n"
+            + "st2,work/out.txt,1.0,2.0,0.62,-2.92,4.92,10.0,2.0\n"
+        )
+        proc = self.run_manifest(man_bad)
+        self.assertEqual(proc.returncode, 1, proc.stdout)
+        self.assertIn("st1: variant_class='stacked' requires >= 2", proc.stdout)
+        self.assertIn("st2: stacked_from parent 'ghost' not found", proc.stdout)
+
+        # 2. Parent in manifest without results.csv row fails
+        (self.root / "work/p2.txt").write_text("ok\n")
+        man_no_res = (
+            SENS_HEADER
+            + "p1,F1,h,parent1,work/out.txt,NA,done,clean,verdict-bearing,,,,,,,"
+              "single_change,,pre_treatment,\n"
+            + "p2,F1,h,parent2,NA,NA,NOT_RUN,clean,verdict-bearing,,,,,,,"
+              "single_change,,pre_treatment,\n"
+            + "st1,F1,h,stack,work/out.txt,NA,done,clean,verdict-bearing,,,,,,,"
+              "stacked,p1;p2,pre_treatment,\n"
+        )
+        proc2 = self.run_manifest(man_no_res)
+        self.assertEqual(proc2.returncode, 1, proc2.stdout)
+        self.assertIn("st1: stacked_from parent 'p2' has no matching row in results.csv", proc2.stdout)
+
+        # 3. Valid stacked row with blank variant_of/patch/moments passes Check 4 & Check 13
+        man_ok = (
+            SENS_HEADER
+            + "p1,F1,h,parent1,work/out.txt,NA,done,clean,verdict-bearing,,,,,,,"
+              "single_change,,pre_treatment,\n"
+            + "p2,F1,h,parent2,work/p2.txt,NA,done,clean,verdict-bearing,,,,,,,"
+              "single_change,,pre_treatment,\n"
+            + "st1,F1,h,stack,work/out.txt,NA,done,clean,verdict-bearing,,,,,,,"
+              "stacked,p1;p2,pre_treatment,\n"
+        )
+        self.write_results(
+            RES_SENS_HEADER
+            + "p1,work/out.txt,8.0,2.0,0.001,4.08,11.92,10.0,2.0\n"
+            + "p2,work/p2.txt,8.5,2.0,0.001,4.58,12.42,10.0,2.0\n"
+            + "st1,work/out.txt,1.0,2.0,0.62,-2.92,4.92,10.0,2.0\n"
+        )
+        proc3 = self.run_manifest(man_ok)
+        self.assertEqual(proc3.returncode, 0, proc3.stdout)
+        self.assertIn("PASS — 0 fail(s), 0 warn(s)", proc3.stdout)
+
+    def test_post_treatment_and_contemporaneous_cfp_note_rules(self):
+        # Verdict-bearing without CFP note fails; rebuttal without note warns
+        man = (
+            SENS_HEADER
+            + "c1,F1,h,add legor_so,work/out.txt,NA,done,clean,verdict-bearing,,,,,,,"
+              "single_change,,post_treatment,\n"
+            + "c2,F1,h,add gdp,work/out.txt,NA,done,clean,rebuttal,,,,,,,"
+              "single_change,,contemporaneous,\n"
+        )
+        self.write_results(
+            RES_SENS_HEADER
+            + "c1,work/out.txt,1.0,2.0,0.62,-2.92,4.92,10.0,2.0\n"
+            + "c2,work/out.txt,1.0,2.0,0.62,-2.92,4.92,10.0,2.0\n"
+        )
+        proc = self.run_manifest(man)
+        self.assertEqual(proc.returncode, 1, proc.stdout)
+        self.assertIn("FAIL c1: causal_timing='post_treatment' reviewer-added control lacks", proc.stdout)
+        self.assertIn("WARN c2: causal_timing='contemporaneous' reviewer-added control lacks", proc.stdout)
+
+        # Adding CFP / causal-model note passes cleanly
+        man_ok = (
+            SENS_HEADER
+            + "c1,F1,h,add legor_so,work/out.txt,NA,done,clean,verdict-bearing,,,,,,,"
+              "CFP neutral control: orthogonal geopolitical shock not caused by treatment,"
+              "single_change,,post_treatment,\n"
+        )
+        # Note: above line has an extra comma if unquoted — build cleanly:
+        man_ok = (
+            SENS_HEADER
+            + 'c1,F1,h,add legor_so,work/out.txt,NA,done,clean,verdict-bearing,,,,,,'
+              '"CFP neutral control: orthogonal geopolitical shock, not a mediator",'
+              "single_change,,post_treatment,\n"
+        )
+        proc_ok = self.run_manifest(man_ok)
+        self.assertEqual(proc_ok.returncode, 0, proc_ok.stdout)
+        self.assertIn("PASS — 0 fail(s), 0 warn(s)", proc_ok.stdout)
+
+    def test_numeric_flags_and_correction_baseline_inference_exemptions(self):
+        man = (
+            SENS_HEADER
+            + "b1,F1,h,base,work/out.txt,NA,done,clean,verdict-bearing,,,,,,,"
+              "baseline,,na,\n"
+            + "cor1,F1,h,fix weights,work/out.txt,NA,done,clean,verdict-bearing,,,,,,,"
+              "correction,,na,\n"
+            + "inf_ok,F1,h,cluster country,work/out.txt,NA,done,clean,verdict-bearing,,,,,,,"
+              "inference,,na,\n"
+            + "inf_im,F1,h,3-cluster IM,work/out.txt,NA,done,clean,verdict-bearing,,,,,,,"
+              "inference,,na,\n"
+            + "s_clean,F1,h,clean pre-treat kill,work/out.txt,NA,done,clean,verdict-bearing,,,,,,,"
+              "single_change,,pre_treatment,\n"
+            + "s_flag,F1,h,noisy ctrl,work/out.txt,NA,done,clean,verdict-bearing,,,,,,,"
+              "single_change,,pre_treatment,\n"
+        )
+        self.write_results(
+            RES_SENS_HEADER
+            + "b1,work/out.txt,10.0,3.0,0.001,4.12,15.88,10.0,3.0\n"
+            + "cor1,work/out.txt,8.5,5.5,0.12,-2.28,19.28,10.0,3.0\n"
+            + "inf_ok,work/out.txt,9.46,5.20,0.07,-0.73,19.65,9.46,3.41\n"
+            + "inf_im,work/out.txt,-294.5,594.6,0.62,-1460.0,871.0,9.46,3.41\n"
+            + "s_clean,work/out.txt,0.5,3.1,0.87,-5.58,6.58,10.0,3.0\n"
+            + "s_flag,work/out.txt,8.2,5.5,0.14,-2.58,18.98,10.0,3.0\n"
+        )
+        proc = self.run_manifest(man)
+        self.assertEqual(proc.returncode, 0, proc.stdout)
+        # Exempted rows must NOT warn
+        self.assertNotIn("Check 13 (b1)", proc.stdout)
+        self.assertNotIn("Check 13 (cor1)", proc.stdout)
+        self.assertNotIn("Check 13 (inf_ok)", proc.stdout)
+        self.assertNotIn("Check 13 (s_clean)", proc.stdout)
+        # Flagged rows MUST warn
+        self.assertIn("Check 13 (s_flag): 95% CI", proc.stdout)
+        self.assertIn("Check 13 (s_flag): significance loss driven mainly by SE inflation", proc.stdout)
+        self.assertIn("Check 13 (inf_im): extreme CI width", proc.stdout)
+
+    def test_nested_subsample_and_multi_unit_interaction_rules(self):
+        # 1. Nested subsample inside subsample without design partition fails
+        man_nest = (
+            SENS_HEADER
+            + "sub1,F1,h,non-Europe,work/out.txt,NA,done,clean,verdict-bearing,,,,,,,"
+              "subsample,,na,drop_eur\n"
+            + "sub2,F1,h,drop Turkey inside non-Europe,work/out.txt,NA,done,clean,verdict-bearing,,,,,,"
+              "leave-one-out drop Turkey,subsample,sub1,na,drop_eur\n"
+        )
+        self.write_results(
+            RES_SENS_HEADER
+            + "sub1,work/out.txt,1.0,2.0,0.62,-2.92,4.92,10.0,2.0\n"
+            + "sub2,work/out.txt,0.8,2.0,0.69,-3.12,4.72,10.0,2.0\n"
+        )
+        proc = self.run_manifest(man_nest)
+        self.assertEqual(proc.returncode, 1, proc.stdout)
+        self.assertIn("sub2: verdict-bearing subsample nested inside subsample parent(s) sub1", proc.stdout)
+        # sub1 also warns for lacking a paired interaction test
+        self.assertIn("Check 13 (sub1): multi-unit subsample row has no paired interaction", proc.stdout)
+
+        # 2. Design partition note clears nested FAIL; paired interaction clears sub1 WARN;
+        #    single-unit LOO and measured-only are exempt from interaction WARN
+        man_ok = (
+            SENS_HEADER
+            + "sub1,F1,h,non-Europe,work/out.txt,NA,done,clean,verdict-bearing,,,,,,,"
+              "subsample,,na,drop_eur\n"
+            + "int1,F1,h,Europe interaction Gelman-Stern test,work/out.txt,NA,done,clean,verdict-bearing,,,,,,,"
+              "single_change,,na,drop_eur\n"
+            + "sub2,F1,h,explicit partition,work/out.txt,NA,done,clean,verdict-bearing,,,,,,"
+              "paper's design partition; leave-one-out,subsample,sub1,na,drop_eur\n"
+            + "loo1,F2,h,drop Russia,work/out.txt,NA,done,clean,verdict-bearing,,,,,,"
+              "single-unit leave-one-out,subsample,,na,\n"
+            + "meas1,F3,h,measured-only rows,work/out.txt,NA,done,clean,verdict-bearing,,,,,,"
+              "measured-only subset per data audit,subsample,,na,\n"
+        )
+        self.write_results(
+            RES_SENS_HEADER
+            + "sub1,work/out.txt,1.0,2.0,0.62,-2.92,4.92,10.0,2.0\n"
+            + "int1,work/out.txt,7.36,3.31,0.029,0.87,13.85,9.46,3.41\n"
+            + "sub2,work/out.txt,0.8,2.0,0.69,-3.12,4.72,10.0,2.0\n"
+            + "loo1,work/out.txt,1.0,2.0,0.62,-2.92,4.92,10.0,2.0\n"
+            + "meas1,work/out.txt,1.0,2.0,0.62,-2.92,4.92,10.0,2.0\n"
+        )
+        proc_ok = self.run_manifest(man_ok)
+        self.assertEqual(proc_ok.returncode, 0, proc_ok.stdout)
+        self.assertIn("PASS — 0 fail(s), 0 warn(s)", proc_ok.stdout)
+
+
 if __name__ == "__main__":
     unittest.main()

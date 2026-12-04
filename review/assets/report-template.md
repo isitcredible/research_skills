@@ -15,7 +15,8 @@ limits.
 ## Findings
 
 Most important first (within each group, where the stage groups them), one block each.
-Stages number findings `P1` (paper), `C1` (code-and-data), `L1` (claims). A module
+Stages number findings `P1` (paper), `C1` (code-and-data), `L1` (claims); the
+chain map (`analysis/claims/chain-map.md`) uses `CH1`. A module
 report uses its own prefix: CTL controls-samples, XS cross-sectional, DID
 did-event-study, EXP experiment, IV iv, PAN panel, QM quantitative-model, RDD rdd,
 SCL scale-sensitive, SSH shift-share, SN small-n, SC synthetic-control, TH theory,

@@ -18,16 +18,21 @@ in `review/claims-REPORT.md`.
 
 ## Mechanism chains
 
-Split `X → A → B → Y` into at least:
+Integrate with `analysis/claims/chain-map.md` (`chain-map-protocol.md`) rather
+than building a redundant parallel chain table. Split `X → A → B → Y` into at
+least:
 
 1. `X → A`
 2. `A → B`
 3. `B → Y`
-4. timing alignment across the chain
-5. capacity sufficient for the reported magnitude
+4. construct correspondence and identifying-margin alignment across the joints
+   (citing each joint's `tested` or `descriptive` basis from `chain-map.md`)
+5. timing alignment across the chain
+6. capacity sufficient for the reported magnitude (including total-variance share)
 
 A reduced-form association between `X` and `Y` does not fill the intermediate
-rows.
+rows, and a link that holds only on a different construct, cohort, period,
+subpopulation, or region than the adjacent link does not bridge the joint.
 
 ## Driver statements
 

@@ -244,6 +244,6 @@ ECI and the three TST results. Syntax and traps:
   significant but tiny estimate.
 - **`cohen_1988_effect_sizes.md`** — conventions as the last-resort stand-in
   for M, never δ; the MDE machinery kept for design power only.
-- **`small-n-diagnostics`, `design-matrix.md` (minimum detectable effect)**
+- **`small-n-diagnostics`, `../design-matrix.md` (minimum detectable effect)**
   — compute the ECI and ECIOB beside the MDE for every load-bearing null.
 - **Placebos and balance** — `eggers_tunon_dafoe_2024_placebo_tests.md`.

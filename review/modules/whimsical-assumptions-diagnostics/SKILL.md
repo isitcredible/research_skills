@@ -14,275 +14,166 @@ description: >-
 
 # Whimsical-assumptions diagnostics
 
-`theory-diagnostics` asks whether the conclusion follows from the premises.
-`quantitative-model-diagnostics` asks whether the number survives other
-parameter values. Neither asks whether the premises deserve belief. Every
-model is unrealistic, so "the model is unrealistic" says nothing. The useful
-question is narrower: **which unrealism does the conclusion rest on, and is
-there any evidence for it?**
+`theory-diagnostics` tests whether conclusions follow from premises;
+`quantitative-model-diagnostics` tests parameter-value sensitivity. Neither tests
+whether the premises deserve belief. Every model is unrealistic, so "the model is
+unrealistic" says nothing. The question is narrower: **which unrealism does the
+conclusion rest on, and what evidence supports it?** (Leamer's *whimsy*, Rodrik's
+*critical assumption*, Pfleiderer's *chameleon*.)
 
-Three ideas set the standard. Leamer's *whimsy*: an inference is only as
-credible as the assumptions it needs, and an assumption chosen for convenience
-carries no evidential weight. Rodrik's *critical assumption*: an assumption is
-critical when relaxing it in a realistic direction changes the conclusion
-substantively. Pfleiderer's *chameleon*: a model whose conclusions are carried
-into real-world claims or policy without its assumptions first passing a
-realism filter.
+- **`WHIMSICAL` = `CRITICAL` and `UNWARRANTED`, each shown separately:**
+  - *Critical:* a construction shows the conclusion flips sign or moves outside the
+    paper's stated range under a realistic relaxation, or is true by construction
+    (`BUILT_IN`).
+  - *Unwarranted:* warrant grade is `CONTRADICTED`, `UNANCHORED`, or `CONVENIENCE`,
+    or `CONTESTED` with evidence spanning the flip region.
+- **`FRAGILE` = unwarranted, and critical only beyond a threshold no source reaches:**
+  warrant fails, no source sizes the margin, so the construction reports where the
+  conclusion breaks (`CONTESTED` qualifies only if no source places the margin safely
+  inside). A zero threshold (headline sits at its stated edge) belongs to check 4, not
+  `FRAGILE`. Reported beside `WHIMSICAL` rows.
+- **`SURVIVAL`:** an unrealistic assumption that is `INERT`, or a `CRITICAL_WARRANTED`
+  assumption backed by good evidence — report both plainly as robustness.
 
-**WHIMSICAL = CRITICAL and UNWARRANTED, each shown separately.**
-- CRITICAL: a construction shows the conclusion flips sign, or moves beyond
-  the range the paper states, under a realistic relaxation; or the conclusion
-  is true by construction once the assumption is granted (BUILT_IN).
-- UNWARRANTED: the warrant grade is CONTRADICTED, UNANCHORED or CONVENIENCE,
-  or CONTESTED with the evidence spanning the region where the conclusion
-  flips.
+Trigger: any load-bearing conclusion derived from a model (proved theorem, calibrated/
+simulated number, model-interpreted estimate such as a "share explained by X", or
+policy prescription). `NOT_APPLICABLE` when every conclusion is a reduced-form contrast
+with no model reading (write a one-line stub naming the estimates).
 
-**FRAGILE = unwarranted, and critical only beyond a threshold no source
-reaches.** The warrant leg is shown, but nothing sizes the margin that would
-break the conclusion, so the construction can only report where it breaks.
-A CONTESTED grade qualifies only when no source places the margin on the
-conclusion's safe side of the threshold. A threshold of zero (the headline
-already sits at the edge of its stated range, so any force in one direction
-crosses it) is a bound-check matter for check 4, not a FRAGILE row.
-FRAGILE is a finding, reported beside the WHIMSICAL ones: the conclusion
-holds only if an unmeasured quantity stays on one side of a stated line.
+**Boundaries — value or premise?** Proof validity belongs to `theory-diagnostics`;
+parameter-value sweeps (elasticities, weights, cost savings) belong to
+`quantitative-model-diagnostics`; identifying assumptions of estimates belong to
+empirical modules. This module owns structural premises: functional forms, closures,
+exogeneity, exclusions, and model-to-world bridges. A value fixed by assumption that
+sets a conclusion's *sign* enters here only as its flip threshold (`effect = THRESHOLD`,
+citing the sweep: `FRAGILE` if unwarranted, else `INERT`/`CRITICAL_WARRANTED`, never
+`WHIMSICAL` alone). Always check the paper's robustness tables and appendix first: read
+already-run relaxations from print rather than rebuilding (save the page text under
+`work/whimsy/` as the artefact).
 
-An unrealistic assumption that is inert is a SURVIVAL, reported as such: the
-conclusion is robust to it. A critical assumption with good evidence behind it
-is a SURVIVAL too.
+## The four failures this module prevents
 
-Trigger: any load-bearing conclusion derived from a model — a proved result,
-a calibrated or simulated number, an estimate whose meaning comes from a model
-(a regressor named for a model object, a "share explained by X" read through a
-model), or a policy prescription. `NOT_APPLICABLE` when every conclusion is a
-reduced-form contrast with no model reading; write a one-line stub naming the
-estimates.
+1. **The unrealism catalogue (BANNED).** Listing simplifications ("representative agent,
+   CES, no frictions") without both a relaxation construction and a sourced warrant
+   grade is not a finding — delete it or do the work. Merge multiple rows backed by the
+   same construction into one finding and cross-reference.
+2. **The strawman premise.** Ground every row: stated premises by quote and page;
+   structural/closure premises by embodying equation; exclusions by showing absence
+   from the equations (not mere silence in prose).
+3. **The prior as warrant.** Every warrant grade requires a source measuring the **same
+   quantity, level, and definition** (a usage share ≠ displacement share; firm count ≠
+   adoption rate). Without a source, grade `UNANCHORED`, never `CONTRADICTED`. The
+   paper's own text and tables are the strongest source when measuring the same object.
+4. **The rigged relaxation (DISCARDED).** Every relaxation must be realistic, minimal,
+   in an evidence-supported direction acceptable to a field referee, and satisfy all
+   five criteria:
+   - **One change, all diffs listed:** list every deviation from the paper's model (no
+     smuggled unit/definition changes or second premise).
+   - **Sized from a source:** sizes pass the same-quantity test; if unsized, report the
+     flip threshold instead of an invented "central case" (another paper's theory
+     section is not empirical sizing).
+   - **Same units as the conclusion:** report effects in the conclusion's own units.
+   - **Model-consistent:** hold the paper's other stated premises on that result, use the
+     model's own term for the relaxed channel where one exists (never zero out a term
+     whose sign the paper states), and list any newly opened margin with its threshold.
+   - **Intermediate before polar:** test the evidence-based middle (partial adjustment,
+     rising supply) before jumping to the opposite pole (report the pole only beside
+     it).
 
-Boundaries. Proof validity belongs to `theory-diagnostics`; consume its
-rulings and do not re-attack proofs. Parameter-value sweeps belong to
-`quantitative-model-diagnostics`; cite its ranges, do not re-run them. The
-identifying assumptions of estimates (exclusion restrictions, parallel
-trends, shock exogeneity) belong to the empirical modules. This module owns
-the structural premises: functional forms, closures, what is exogenous, what
-is left out, and the premises that carry a model's result to the world.
+## Five premise kinds
 
-**Value or premise?** Decide this before building anything. A relaxation that
-only changes a number (an elasticity, a cost saving, a weight, a share) is a
-value dispute: cite the `quantitative-model-diagnostics` sweep, and if the
-sweep is missing, hand it there. A row is in scope when the relaxation changes
-a functional form, a closure, what the model includes, or how a measure maps
-onto a model object. A value the paper fixes by assumption that decides a
-conclusion's *sign* is recorded here only as the threshold at which the sign
-flips (effect `THRESHOLD`, the sweep cited): FRAGILE if its warrant fails,
-otherwise INERT or CRITICAL_WARRANTED; never WHIMSICAL on its own. Before
-building anything, check the paper's robustness tables and appendix: a
-relaxation the paper already ran is read from its table, not rebuilt; save
-that page's text under `work/whimsy/` and cite it as the artifact.
+- **`stated`** — named assumptions ("Assumption 1", "we assume", "for tractability").
+- **`structural`** — functional forms and primitives (common elasticity, perfect
+  substitution, fixed ordering, representative agent, constant returns, static tech).
+- **`closure`** — what is fixed vs adjusting (capital/return, labour supply, prices,
+  open/closed, PE/GE, exogenous/endogenous tech; two closures = two models, map each
+  to its conclusions).
+- **`exclusion`** — mechanisms omitted from equations, each with a sourced or
+  constructed **sign** on the headline (never intuition).
+- **`bridge`** — extra-model premises carrying results to real-world or policy claims
+  (empirical measure = model object; planner observability; instrument moves parameter
+  by required size; model economy maps to described economy).
 
-## The four failures this module exists to prevent
+## Six checks (each a construction)
 
-1. **The unrealism catalogue.** Listing every simplification (representative
-   agent, CES, closed economy, no frictions) and calling the list a critique.
-   This is the cheapest completion, and it is BANNED. A row reading "the
-   model assumes X, which is unrealistic" with no relaxation construction and
-   no sourced warrant grade is not a finding. Delete it or do the work.
-   One construction behind several rows is one finding: merge the rows,
-   cross-reference them, and count it once.
-2. **The strawman premise.** Charging the paper with an assumption it does not
-   make. Every row is grounded: a stated assumption by quotation and page; a
-   structural or closure assumption by the equation that embodies it; an
-   exclusion by showing the mechanism is absent from the equations, not just
-   unmentioned.
-3. **The prior as warrant.** Grading an assumption "contradicted" because
-   everyone knows it is false. A grade needs a source that measures the same
-   quantity, at the same level, under the same definition. If no source is
-   found, the grade is UNANCHORED, never CONTRADICTED. The same-quantity test
-   applies to the paper's own text and tables too: its own words are the
-   strongest source only when they measure the premise's object. A usage
-   share is not a displacement share; a firm count is not an adoption rate.
-4. **The rigged relaxation.** Replacing an assumption with whatever breaks
-   the result. A relaxation must be realistic and minimal: one change, in a
-   direction the evidence supports, that a referee in the paper's own field
-   would accept as a fair alternative. A relaxation outside the defensible
-   range is DISCARDED, however dramatic its effect. A valid relaxation meets
-   all of these:
-   - **One change, all changes listed.** Write down every way the relaxed
-     model differs from the paper's. A switch of units, of definition, or of
-     a second premise (full displacement smuggled in beside a rent wedge) is a
-     second change.
-   - **Sized from a source.** Any number that sets the size of the
-     relaxation passes the same-quantity test in failure 3. If no source
-     sizes it, report the threshold at which the conclusion flips, never an
-     unsized "central case". A sentence from a source's model or theory
-     section is not evidence for a size or a direction.
-   - **Same units as the conclusion.** Report the effect in the unit the
-     conclusion is stated in (per installed robot, not per unit of
-     technology shock). A change of units is a second change.
-   - **Model-consistent.** The relaxed model keeps the paper's other stated
-     premises on the same result. It also uses the model's own term for the
-     relaxed channel where the paper, or a paper it borrows from, has one.
-     Turning a suppressed term to zero is not a relaxation when the paper
-     states a premise about that term's sign. A relaxation that opens a new
-     margin (where the new capital's income goes) lists the margin and
-     reports the threshold over it.
-   - **Intermediate before polar.** For a closure or behavioural margin, use
-     the evidence-based middle (partial adjustment, a rising supply curve)
-     rather than jumping to the opposite pole. Report the pole only beside it.
+1. **Critical-assumption test.** Rebuild the derivation, simulation, or calibration
+   with that one change (patched deposit code or SymPy for analytic results) and report
+   in the paper's units. Quote the conclusion sentence moved (moving an unstated
+   comparison is `IMMATERIAL`; effects are directional per conclusion — moving in a
+   strengthening or already-conceded hedge direction is `IMMATERIAL`). Tolerance for
+   "about X": the paper's own range/cited sensitivity table, else last-digit rounding
+   (0.2 → 0.15–0.25) or half-step for word fractions ("about two-thirds" → 0.50–0.83);
+   no private materiality band. Moves whose sole consequence is crossing a paper's
+   "bound" go to check 4 once. Where shipped code diverges from the printed model,
+   judge against the printed model, note the shipped-code number, and route the code
+   defect to `code-and-data`.
+2. **Warrant grading.** Grade `SUPPORTED`, `CONTESTED`, `CONTRADICTED`, `UNANCHORED`,
+   or `CONVENIENCE` (paper calls it a simplification or gives no justification), citing
+   file and page. Contradiction by the paper's own tables on the same quantity =
+   `CONTRADICTED`. Save every web source relied on to `work/whimsy/sources/` with URL
+   and fetch date (sources the judge cannot re-open do not count); the judge reads
+   every quoted sentence in context.
+3. **Consistency.** Incompatible premises across two conclusions in the paper — or
+   between the paper and an authors' companion paper carried forward together — are
+   findings (cite page). For a companion paper's *estimate* used as warrant: consume
+   its review verdict if reviewed here, else label "companion estimate, unverified
+   here" (can make a premise `CONTESTED`, never `CONTRADICTED`, and cannot size a
+   relaxation alone).
+4. **Signed exclusions.** Tabulate every exclusion with its sign on the headline.
+   Applies **only to formal or worst-case bounds**, not hedged directional or
+   order-of-magnitude estimates ("probably at least X") resting on disclosed
+   illustrative assumptions (graded via `../../references/claim-grading-cases.md` §2).
+   A net bound counting only one-sided forces is *not demonstrated* (not shown false):
+   list forces pushing each way and report the supported range over which the figure
+   stays on the claimed side so `claims` can test `narrower` vs `not established`
+   (crossing one force at a time does not test a net bound). Only write a universal
+   directional summary if every row in the signed table agrees.
+5. **Built-in check.** Show the identity when a claimed "finding", "evidence", or
+   model–data "match" merely restates an input (measure defined through the model,
+   category defined by outcome, indexing convention, assumed ratio × assumed base).
+   Valid theorems following from stated premises are not `BUILT_IN`; a built-in result
+   cannot serve as evidence for its own premise.
+6. **Bridge audit.** For every real-world or policy claim, list required bridge
+   premises and mark each contained in the model, supported by cited evidence, or
+   absent (absent bridge premise = chameleon claim).
 
-## The inventory — five kinds of premise
+**Judge the strongest statement:** a body caveat never rescues an unqualified abstract,
+conclusion, or policy section — record where the caveat decays.
 
-- **Stated.** What the paper names: numbered assumptions, "we assume",
-  "suppose", "for tractability".
-- **Structural.** What the functional forms and primitives impose: a single
-  elasticity across all pairs, perfect substitution within a unit, a fixed
-  ordering of objects, a representative agent, constant returns, a static
-  technology.
-- **Closure.** What is held fixed and what adjusts: capital or its return,
-  labour supply, prices, open or closed, partial or general equilibrium,
-  exogenous or endogenous technology. Two closures in one paper are two
-  models; record which conclusion uses which.
-- **Exclusion.** Mechanisms the model leaves out. Each gets a **sign**: would
-  including it raise or lower the headline? Ground the sign in a source or a
-  construction, not intuition.
-- **Bridge.** Premises the paper needs to carry the model's result to its
-  real-world or policy claims that the model itself does not contain: that
-  the empirical measure is the model's object; that a planner can observe the
-  model's categories before acting; that a policy instrument moves the
-  model's parameter, and by how much; that a result about the model's
-  economy holds in the one being described.
+## Four separated roles
 
-## The checks — each one a construction
+Run as separate subagents where the harness supports it (else separate clean-read
+passes; report which). Never let one role judge its own output.
 
-1. **Critical-assumption test.** For each premise with a realistic
-   relaxation, rebuild the paper's derivation, simulation or calibration
-   with that one change and report the conclusion in the paper's own units.
-   Use the deposited code where it exists (the change as a logged patch);
-   use a symbolic check (SymPy) for an analytic result. Effect is one of
-   `SIGN_FLIP`, `MATERIAL` (outside the paper's stated range or wording),
-   `IMMATERIAL`, `BUILT_IN`, `NO_COUNTERPART` (the relaxed or exact model has
-   no value at the conclusion's own counterfactual), `THRESHOLD` (the
-   conclusion fails beyond a stated value of an unsized margin; the value
-   goes in the note), `UNTESTED` (with the reason). Every effect quotes the sentence of the conclusion it moves;
-   moving a comparison the paper never states is IMMATERIAL. Effects are
-   directional, conclusion by conclusion: a move that strengthens the
-   conclusion as stated, or moves a hedged number in the direction its hedge
-   already concedes, is IMMATERIAL for that conclusion (a larger job loss
-   cuts against "limited" but not against "robots reduce employment").
-   "About X" tolerates the range the paper itself attaches to X, including a
-   sensitivity table it cites in support of X; else the rounding of its last
-   printed digit (0.2 covers 0.15 to 0.25); a fraction in words covers half
-   the step to its neighbours ("about two-thirds" covers 0.50 to 0.83). No
-   private materiality band. A move whose only
-   consequence is crossing the paper's own "bound" belongs to check 4, as one
-   finding, not to a row each.
-   Where the deposited code differs from the printed model, judge the premise
-   against the printed model (the code defect corrected), report the
-   shipped-code number in the note, and route the defect to `code-and-data`.
-2. **Warrant grading.** Grade each premise `SUPPORTED`, `CONTESTED`,
-   `CONTRADICTED`, `UNANCHORED` or `CONVENIENCE` (the paper itself calls it a
-   simplification or offers no justification). Cite the source by file and
-   page. An assumption contradicted by the paper's own tables, on the same
-   quantity (a common coefficient where its own table shows heterogeneity),
-   is CONTRADICTED on its own record. Every role saves every web source it
-   relies on into `work/whimsy/sources/` with its URL and fetch date, and
-   cites the saved copy: a source the judge cannot re-open is not a source. A quotation check
-   proves a sentence exists, not what it means; the judge reads each one in
-   context.
-3. **Consistency.** Two conclusions in the paper resting on incompatible
-   premises (an efficiency theorem used for the magnitude, a distortion for
-   the welfare loss) is a finding. So is a companion paper by the same
-   authors that maintains the opposite premise, when both conclusions are
-   carried forward together. Cite the companion's page. A companion's
-   *estimate* used as warrant is only as good as that estimate: if the suite
-   has reviewed the companion, consume its verdict on that number; if not,
-   label it "companion estimate, unverified here". An unverified companion
-   estimate can make a premise CONTESTED, never CONTRADICTED, and it cannot
-   size a relaxation on its own.
-4. **Signed exclusions.** Tabulate every exclusion with its sign on the
-   headline. A bound is a net claim. If the paper calls a number a bound and
-   its case for it counts only forces on one side, the bound is *not
-   demonstrated* (not shown false); say which excluded forces push past it
-   and which push the other way. Crossing it one force at a time does not
-   test a net bound. If every exclusion pushes the same way, the headline is
-   one-sided by construction: say so with the table.
-5. **Built-in check.** Is a conclusion that the paper presents as a finding,
-   evidence or confirmation actually its own input restated: a measure
-   defined through the model, a category defined by its outcome, a result
-   imposed by an indexing convention, a number that is an assumed ratio times
-   an assumed base? Show the identity. A valid theorem following from its
-   stated premises is not BUILT_IN; that is what theorems do. A "match"
-   between model and data is BUILT_IN when the model side is an identity of
-   an input, even if the data side is measured: the match then tests the
-   input, not the model. A built-in conclusion cannot count as evidence for
-   its premise.
-6. **Bridge audit.** For each real-world or policy claim, list the premises
-   needed to reach it from the model. Mark each one as contained in the
-   model, supported by cited evidence, or absent. A prescription whose bridge
-   has an absent premise is a chameleon claim: the model does not deliver it.
-
-**Judge the conclusion where the paper states it most strongly.** A caveat in
-the body does not rescue an abstract, conclusion or policy section that drops
-it. Judge the strongest version against its premises, and record the caveat
-and where it decays.
-
-## Run it as four separated roles
-
-Separate subagents where the harness allows; otherwise separate passes, each
-starting from a clean read, and the module report says which way the roles ran. Never
-let one role rule on its own output.
-
-1. **Inventory.** Reads the paper and appendix and fills the ledger's
-   grounding, kind and conclusion columns. Covers every conclusion in the
-   claim set: each one names the premises it uses. No relaxations, no
-   grades, and no pre-assigned legs from sister reports (cite them as
-   leads); this role's job is completeness and accurate grounding.
-2. **Attacker.** For each row: builds the relaxation and runs it, proposes a
-   warrant grade with sources, and does checks 3–6. Writes scripts and logs
-   where the stage keeps them (`work/scripts/`, `work/logs/`, names prefixed
-   `whim_`); role records and saved sources stay in `work/whimsy/`. Effort goes first to the premises behind the
-   abstract's and policy section's claims.
-3. **Defender.** Makes the paper's case. For each row it checks the grounding
-   is real (the quote exists, the equation says it); finds the best evidence
-   *for* the premise; tests the relaxation against every rule in failure 4;
-   and checks whether the paper already confines its conclusion to the
-   premise. It may re-run a construction, and may build the model-consistent
-   or intermediate version the attacker should have built; its logs are part
-   of the record and can supply or remove either leg. It issues no verdict.
-4. **Judge.** Rules each row `WHIMSICAL`, `CRITICAL_WARRANTED`, `INERT`,
-   `DISCARDED` (strawman, rigged relaxation, misread source, out of scope),
-   `CONSUMED` (ruled in a sister module), `FRAGILE` (warrant fails; the
-   conclusion breaks beyond a threshold no source reaches) or `UNRESOLVED`
-   (a leg is missing and no threshold exists; name what would settle it). WHIMSICAL needs both legs shown in the
-   record; the judge does not supply a missing leg by running a new
-   derivation. Check that every quoted source sentence exists where cited; a
-   fabricated grounding sinks the argument that rests on it. Weigh attacker
-   and defender constructions alike, by which one implements the paper's
-   definitions and meets the relaxation rules. Check each governing
-   script's stated settings against its log; a header that claims runs the
-   log does not show counts for nothing.
-   - **Caveats.** A caveat carried everywhere the conclusion appears,
-     abstract included, makes the conclusion conditional: judge the
-     conditional. It is WHIMSICAL only if the paper still uses the
-     conditional result as evidence for an unconditional claim.
-   - **Rows carrying several conclusions.** Rule each conclusion the premise
-     is load-bearing for. The row takes the most severe outcome; the note
-     gives the outcome for every conclusion, so a finding on a minor
-     sentence is never buried under an INERT headline.
-   - **Out of scope.** Value disputes, arithmetic, code defects and
-     misreporting of the paper's own tables are DISCARDED and routed: name
-     the module or stage in the note as "routed to: …".
-   - **Already ruled elsewhere.** When the row's critical result is a
-     finding another module or stage has already confirmed (a theorem's
-     failure in `theory-diagnostics`, a code defect confirmed in
-     `code-and-data`), rule CONSUMED, name it ("routed to:
-     theory-diagnostics TH-…"), and count it there, not here. DISCARDED is
-     for what this module hands off unconfirmed.
-   - **Weight of defender evidence.** A defender's model build counts like
-     the attacker's. A defender's new regression is a check on what a source
-     means: it can remove a leg, not supply one. A direction argument with no
-     source carries no weight on the warrant leg.
-   For each WHIMSICAL row record the **minimal repair**: the weakest
-   restatement of the conclusion that the evidence would support.
+1. **Inventory:** reads paper and appendix; fills grounding, kind, and conclusion
+   columns across every claim-set conclusion (no relaxations, grades, or inherited
+   legs from sister reports — cite those as leads).
+2. **Attacker:** builds and runs relaxations, proposes warrant grades with saved
+   sources, and executes checks 3–6, prioritising abstract and policy claims. Saves
+   scripts/logs in `work/scripts/` and `work/logs/` prefixed `whim_`, role records and
+   web sources in `work/whimsy/`.
+3. **Defender:** tests grounding accuracy, finds best supporting evidence, audits
+   relaxations against all five rules of failure 4, checks whether the paper already
+   confines the claim, and may build model-consistent/intermediate reconstructions
+   (logs enter the record; issues no verdict).
+4. **Judge:** rules every row (`WHIMSICAL`, `CRITICAL_WARRANTED`, `INERT`,
+   `DISCARDED`, `CONSUMED`, `FRAGILE`, or `UNRESOLVED` naming what would settle a
+   missing leg). Never runs new derivations to supply a missing leg; verifies every
+   quoted source sentence exists where cited and matches each governing script's stated
+   settings against its log. Weighs attacker and defender model builds equally (a
+   defender regression checks source meaning — can remove a leg, not supply one;
+   unsourced direction arguments carry zero warrant weight). Ruling sub-rules:
+   - *Caveats:* a caveat carried everywhere (abstract included) makes the claim
+     conditional; `WHIMSICAL` only if used unconditionally elsewhere.
+   - *Multiple conclusions per row:* rule each conclusion; row takes the most severe
+     outcome, with every per-conclusion outcome logged in `note`.
+   - *Out of scope (`DISCARDED`):* value disputes, arithmetic, code defects, and
+     table-misreporting are `DISCARDED` with `"routed to: <module/stage>"` in `note`.
+   - *Already confirmed elsewhere (`CONSUMED`):* confirmed findings in another module/
+     stage (`theory-diagnostics`, `code-and-data`) are `CONSUMED` with `"routed to:
+     <module ID>"` in `note` (counted there, not here).
+   - *Minimal repair:* for every `WHIMSICAL` row, record the weakest restatement the
+     evidence supports.
 
 ## Output
 
@@ -291,28 +182,22 @@ let one role rule on its own output.
 
 `id | assumption | kind | grounding | conclusions | relaxation | artifact | effect | warrant | warrant_source | ruling | note`
 
-- `kind` ∈ {stated, structural, closure, exclusion, bridge}
-- `effect` ∈ {SIGN_FLIP, MATERIAL, IMMATERIAL, BUILT_IN, NO_COUNTERPART,
-  THRESHOLD, UNTESTED}; any
-  effect other than UNTESTED names its `artifact`: the log(s) holding the
-  number, as job-relative paths separated by `;` and nothing else (settings,
-  scripts and arrows go in `note`)
-- `warrant` ∈ {SUPPORTED, CONTESTED, CONTRADICTED, UNANCHORED, CONVENIENCE};
-  every grade except UNANCHORED has a `warrant_source`
-- `ruling` ∈ {WHIMSICAL, FRAGILE, CRITICAL_WARRANTED, INERT, DISCARDED,
-  CONSUMED, UNRESOLVED}; DISCARDED and CONSUMED rows say "routed to: …" in
-  `note`; a FRAGILE row has effect THRESHOLD and an unwarranted grade
+- `kind` ∈ {`stated`, `structural`, `closure`, `exclusion`, `bridge`}
+- `effect` ∈ {`SIGN_FLIP`, `MATERIAL`, `IMMATERIAL`, `BUILT_IN`, `NO_COUNTERPART`,
+  `THRESHOLD`, `UNTESTED`}; every effect except `UNTESTED` names job-relative log
+  paths separated by `;` in `artifact` (settings/scripts/arrows go in `note`)
+- `warrant` ∈ {`SUPPORTED`, `CONTESTED`, `CONTRADICTED`, `UNANCHORED`, `CONVENIENCE`};
+  every grade except `UNANCHORED` requires `warrant_source`
+- `ruling` ∈ {`WHIMSICAL`, `FRAGILE`, `CRITICAL_WARRANTED`, `INERT`, `DISCARDED`,
+  `CONSUMED`, `UNRESOLVED`}; `DISCARDED`/`CONSUMED` require `"routed to: …"` in `note`;
+  `FRAGILE` requires `effect = THRESHOLD` and an unwarranted grade.
 
-`check_manifest.py` enforces these rules.
+`check_manifest.py` enforces these schema rules.
 
-`analysis/code-and-data/whimsical-assumptions-diagnostics-REPORT.md`. Lead
-with the WHIMSICAL rows: the premise, the conclusion it carries, the
-construction and its number, the warrant and its source, and the minimal
-repair. Next, the FRAGILE rows, each with its threshold, the conclusion it
-guards, and the measurement that would settle it. Then the signed-exclusion
-table and the bridge audit for each policy claim. Then the survivors, stated plainly: an INERT or CRITICAL_WARRANTED
-premise is evidence that the result is sturdier than its simplifications
-suggest. Coverage: every conclusion and its premise rows; every UNTESTED or
-UNRESOLVED row with what would settle it. Hand each WHIMSICAL row to `claims`
-as it appears, because a conclusion resting on a whimsical premise supports
-only its minimal repair.
+`analysis/code-and-data/whimsical-assumptions-diagnostics-REPORT.md`: lead with
+`WHIMSICAL` rows (premise, conclusion, construction + number, warrant + source,
+minimal repair), then `FRAGILE` rows (threshold, guarded conclusion, settling
+measurement), then signed-exclusion table and bridge audit, then survivors (`INERT` /
+`CRITICAL_WARRANTED`), then coverage (every conclusion and its premises; every
+`UNTESTED`/`UNRESOLVED` row with what would settle it). Hand `WHIMSICAL` rows to
+`claims` (resting conclusions support only their minimal repair).
