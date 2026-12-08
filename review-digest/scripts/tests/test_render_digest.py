@@ -477,3 +477,72 @@ def test_render_problems_clean(body):
 ])
 def test_significance_stars_are_not_markup(body):
     assert rd.render_problems(_issue(body), {"Summary": "s", "Assessment": "a"}) == []
+
+
+# ---- collapsed-card summary and digestibility warnings ----------------------
+def test_summary_renders_inside_collapsed_summary_tag(tmp_path):
+    from conftest import run
+    p = tmp_path / "ISSUES.md"
+    (tmp_path / "SYNTHESIS.md").write_text("ok\n", encoding="utf-8")
+    p.write_text(
+        "---\n"
+        "paper: Smith 2026, \"Short title\" (AER)\n"
+        "verdict: Replication: OPEN · Headline: 1 error (1 not established, 0 narrower) · 0 reach (0 not established, 0 narrower) · 0 hold\n"
+        "status: COMPLETE\n"
+        "---\n\n"
+        "## Summary\nShort overview.\n\n"
+        "## Issues\n\n"
+        "### 1. Outcome counts omit three quarters of notices\n"
+        "severity: High\n"
+        "category: Data & measurement\n"
+        "evidence: established\n"
+        "summary: Rebuilt counts flip the headline association negative.\n"
+        "sources: SYNTHESIS.md\n\n"
+        "Full-page readings reverse the main estimate from +0.07 to −0.03.\n\n"
+        "## Assessment\nThe outcome construction removes the main claim.\n",
+        encoding="utf-8")
+    rc, out = run("render_digest.py", p)
+    assert rc == 0, out
+    assert "DIGEST WARN" not in out
+    assert "words," in out
+    html = (tmp_path / "DIGEST.html").read_text(encoding="utf-8")
+    sum_open = html.index("<summary>")
+    sum_close = html.index("</summary>")
+    isum_pos = html.index('<span class="isum">Rebuilt counts flip the headline association negative.</span>')
+    assert sum_open < isum_pos < sum_close
+
+
+def test_digest_warnings_flag_bloat_and_missing_summary():
+    long_high = "word " * 320
+    long_low = "word " * 200
+    long_sum = "word " * 40
+    issues = [
+        {"rank": 1, "title": "First", "body_raw": long_high,
+         "fields": {"severity": "High", "summary": long_sum}},
+        {"rank": 2, "title": "Second", "body_raw": long_low,
+         "fields": {"severity": "Low"}},
+    ]
+    sections = {
+        "Summary": "word " * 380,
+        "Assessment": "word " * 520,
+        "References": "ref " * 3500,  # excluded from prose word count
+    }
+    total, warns = rd.digest_warnings(issues, sections)
+    assert total < 4000  # References excluded
+    joined = "\n".join(warns)
+    assert "## Summary is" in joined
+    assert "## Assessment is" in joined
+    assert "issue #1 (High) body is" in joined
+    assert "issue #1 'summary:' is" in joined
+    assert "issue #2 (Low) body is" in joined
+    assert "issue #2 omits one-line 'summary:'" in joined
+
+    # Pushing total prose past 4,000 triggers whole-digest warning
+    huge_issues = [
+        {"rank": k, "title": f"Issue {k}", "body_raw": "word " * 290,
+         "fields": {"severity": "High", "summary": "Short one-liner."}}
+        for k in range(1, 16)
+    ]
+    total2, warns2 = rd.digest_warnings(huge_issues, {"Summary": "s", "Assessment": "a"})
+    assert total2 > 4000
+    assert any("total rendered prose is" in w for w in warns2), warns2

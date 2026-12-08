@@ -65,7 +65,8 @@ Checks (FAIL = exit 1):
    non-holding rows; `none` for `holds`; warns on legacy ledgers lacking `ground`).
    When `SYNTHESIS.md` exists, asserts three-way equality among `claim-ledger.csv`,
    `SYNTHESIS.md`'s `## Claim ledger` table, and `SYNTHESIS.md`'s `Replication:`
-   header counts (supporting both the error/reach format and the legacy
+   header counts (supporting the canonical `Headline:` error/reach format, the
+   legacy all-row error/reach format with a WARN, and the legacy
    `not established / narrower / hold` format).
 12. Chain map (`analysis/claims/chain-map.md`).
    Required once the claims stage has run (any of `analysis/claims/claim-ledger.csv`,
@@ -422,6 +423,14 @@ CL_CENTRALITY = ("headline", "supporting", "peripheral")
 CL_HOLDS = ("holds", "narrower", "not established")
 CL_GROUNDS = ("error", "reach", "none")
 
+_HEADLINE_HEADER_RE = re.compile(
+    r"Replication\s*:\s*(?:TRUSTWORTHY|OPEN|UNSOUND)\s*[·|—–-]\s*"
+    r"Headline\s*:\s*"
+    r"(\d+)\s+errors?\s*\(\s*(\d+)\s+not\s+established\s*,\s*(\d+)\s+narrower\s*\)\s*[·|—–-]\s*"
+    r"(\d+)\s+reach\s*\(\s*(\d+)\s+not\s+established\s*,\s*(\d+)\s+narrower\s*\)\s*[·|—–-]\s*"
+    r"(\d+)\s+holds?\b",
+    re.I,
+)
 _NEW_HEADER_RE = re.compile(
     r"Replication\s*:\s*(?:TRUSTWORTHY|OPEN|UNSOUND)\s*[·|—–-]\s*"
     r"(\d+)\s+errors?\s*\(\s*(\d+)\s+not\s+established\s*,\s*(\d+)\s+narrower\s*\)\s*[·|—–-]\s*"
@@ -473,6 +482,10 @@ def _norm_ground(val):
     return v
 
 
+def _norm_centrality(val):
+    return re.sub(r"[*_`]", "", (val or "")).strip().lower()
+
+
 def _split_md_row(line):
     """Split a markdown table row into trimmed cells, preserving escaped pipes."""
     s = line.strip()
@@ -498,10 +511,10 @@ def _extract_claim_id(claim_cell, known_ids):
 
 
 def _parse_synthesis_ledger(text, known_ids):
-    """Return (rows_dict, has_ground_col, parse_errors) from SYNTHESIS.md ## Claim ledger."""
+    """Return (rows_dict, has_ground_col, has_cent_col, parse_errors) from SYNTHESIS.md ## Claim ledger."""
     sec = _md_section(text, r"##\s+claim\s+ledger\b")
     if not sec:
-        return None, False, ["SYNTHESIS.md: missing non-empty '## Claim ledger' section"]
+        return None, False, False, ["SYNTHESIS.md: missing non-empty '## Claim ledger' section"]
     table_lines = []
     started = False
     for ln in sec.splitlines():
@@ -511,14 +524,15 @@ def _parse_synthesis_ledger(text, known_ids):
         elif started:
             break
     if len(table_lines) < 2:
-        return None, False, ["SYNTHESIS.md: '## Claim ledger' has no markdown table"]
+        return None, False, False, ["SYNTHESIS.md: '## Claim ledger' has no markdown table"]
     header = [re.sub(r"[*_`]", "", c).strip().lower() for c in _split_md_row(table_lines[0])]
     id_col = next((j for j, h in enumerate(header) if h in ("claim_id", "id")), None)
     claim_col = next((j for j, h in enumerate(header) if "claim" in h and j != id_col), 0)
+    cent_col = next((j for j, h in enumerate(header) if h == "centrality"), None)
     holds_col = next((j for j, h in enumerate(header) if h in ("holds", "hold")), None)
     ground_col = next((j for j, h in enumerate(header) if h == "ground"), None)
     if holds_col is None:
-        return None, False, ["SYNTHESIS.md: '## Claim ledger' table has no 'Holds' column"]
+        return None, False, False, ["SYNTHESIS.md: '## Claim ledger' table has no 'Holds' column"]
     out = {}
     errs = []
     for ln in table_lines[1:]:
@@ -536,10 +550,11 @@ def _parse_synthesis_ledger(text, known_ids):
         if cid in out:
             errs.append(f"SYNTHESIS.md: duplicate claim ID '{cid}' in '## Claim ledger' table")
             continue
+        c = _norm_centrality(cells[cent_col]) if (cent_col is not None and len(cells) > cent_col) else None
         h = _norm_holds(cells[holds_col])
         g = _norm_ground(cells[ground_col]) if (ground_col is not None and len(cells) > ground_col) else None
-        out[cid] = (h, g)
-    return out, (ground_col is not None), errs
+        out[cid] = (c, h, g)
+    return out, (ground_col is not None), (cent_col is not None), errs
 
 
 def claim_ledger_sync_check(root, fails, warns):
@@ -585,10 +600,12 @@ def claim_ledger_sync_check(root, fails, warns):
         if cid in csv_rows:
             fails.append(f"{CLAIM_LEDGER}: duplicate claim_id '{cid}'")
             continue
+        cval_norm = None
         if cent_key:
             cval = (r.get(cent_key) or "").strip()
             if cval:
                 enum_check(f"{CLAIM_LEDGER} {cid}", "centrality", cval, CL_CENTRALITY, {}, fails, warns)
+                cval_norm = cval.lower()
             else:
                 fails.append(f"{CLAIM_LEDGER} {cid}: empty centrality")
         hraw = (r.get(holds_key) or "").strip()
@@ -615,23 +632,26 @@ def claim_ledger_sync_check(root, fails, warns):
                     fails.append(f"{CLAIM_LEDGER} {cid}: holds='{h}' requires ground in {{error, reach}}, got '{graw}'")
             elif g and g not in CL_GROUNDS:
                 fails.append(f"{CLAIM_LEDGER} {cid}: ground='{graw}' not in {{{', '.join(CL_GROUNDS)}}}")
-        csv_rows[cid] = (h, g)
+        csv_rows[cid] = (cval_norm, h, g)
 
     if not has_syn:
         return
 
     syn_text = syn_path.read_text(encoding="utf-8", errors="replace")
-    syn_rows, syn_has_ground, parse_errs = _parse_synthesis_ledger(syn_text, set(csv_rows))
+    syn_rows, syn_has_ground, syn_has_cent, parse_errs = _parse_synthesis_ledger(syn_text, set(csv_rows))
     fails.extend(parse_errs)
 
     if syn_rows is not None:
         if has_ground and not syn_has_ground:
             fails.append(f"{SYNTHESIS}: '## Claim ledger' table omits 'Ground' column present in {CLAIM_LEDGER}")
-        for cid, (ch, cg) in csv_rows.items():
+        for cid, (cc, ch, cg) in csv_rows.items():
             if cid not in syn_rows:
                 fails.append(f"{SYNTHESIS} vs {CLAIM_LEDGER}: row '{cid}' in CSV missing from SYNTHESIS table")
                 continue
-            sh, sg = syn_rows[cid]
+            sc, sh, sg = syn_rows[cid]
+            if cent_key and syn_has_cent and cc and sc != cc:
+                fails.append(f"{SYNTHESIS} vs {CLAIM_LEDGER}: row '{cid}' centrality disagrees "
+                             f"(CSV='{cc}', SYNTHESIS='{sc}')")
             if sh != ch:
                 fails.append(f"{SYNTHESIS} vs {CLAIM_LEDGER}: row '{cid}' holds disagree "
                              f"(CSV='{ch}', SYNTHESIS='{sh}')")
@@ -653,22 +673,55 @@ def claim_ledger_sync_check(root, fails, warns):
         fails.append(f"{SYNTHESIS}: missing 'Replication: ...' header line")
         return
 
-    exp_ne = sum(1 for h, _ in csv_rows.values() if h == "not established")
-    exp_nar = sum(1 for h, _ in csv_rows.values() if h == "narrower")
-    exp_h = sum(1 for h, _ in csv_rows.values() if h == "holds")
-    exp_err_ne = sum(1 for h, g in csv_rows.values() if h == "not established" and g == "error")
-    exp_err_nar = sum(1 for h, g in csv_rows.values() if h == "narrower" and g == "error")
-    exp_rch_ne = sum(1 for h, g in csv_rows.values() if h == "not established" and g == "reach")
-    exp_rch_nar = sum(1 for h, g in csv_rows.values() if h == "narrower" and g == "reach")
+    def _bucket_counts(items):
+        ne = sum(1 for _, h, _ in items if h == "not established")
+        nar = sum(1 for _, h, _ in items if h == "narrower")
+        h_cnt = sum(1 for _, h, _ in items if h == "holds")
+        err_ne = sum(1 for _, h, g in items if h == "not established" and g == "error")
+        err_nar = sum(1 for _, h, g in items if h == "narrower" and g == "error")
+        rch_ne = sum(1 for _, h, g in items if h == "not established" and g == "reach")
+        rch_nar = sum(1 for _, h, g in items if h == "narrower" and g == "reach")
+        return ne, nar, h_cnt, err_ne, err_nar, rch_ne, rch_nar
 
-    m_new = _NEW_HEADER_RE.search(header_line)
+    m_hl = _HEADLINE_HEADER_RE.search(header_line)
+    m_new = None if m_hl else _NEW_HEADER_RE.search(header_line)
     m_old = _LEGACY_HEADER_RE.search(header_line)
-    if m_new:
+
+    if m_hl:
+        if not cent_key:
+            fails.append(f"{SYNTHESIS} header uses 'Headline:' counts but {CLAIM_LEDGER} lacks a 'centrality' column")
+            return
+        e_tot, e_ne, e_nar, r_tot, r_ne, r_nar, h_tot = (int(x) for x in m_hl.groups())
+        if e_tot != e_ne + e_nar:
+            fails.append(f"{SYNTHESIS} header: error total {e_tot} != {e_ne} + {e_nar}")
+        if r_tot != r_ne + r_nar:
+            fails.append(f"{SYNTHESIS} header: reach total {r_tot} != {r_ne} + {r_nar}")
+        hl_items = [v for v in csv_rows.values() if v[0] == "headline"]
+        exp_ne, exp_nar, exp_h, exp_err_ne, exp_err_nar, exp_rch_ne, exp_rch_nar = _bucket_counts(hl_items)
+        if has_ground:
+            got = (e_ne, e_nar, r_ne, r_nar, h_tot)
+            exp = (exp_err_ne, exp_err_nar, exp_rch_ne, exp_rch_nar, exp_h)
+            if got != exp:
+                fails.append(
+                    f"{SYNTHESIS} headline header counts disagree with {CLAIM_LEDGER}: "
+                    f"header has {e_tot} error ({e_ne} ne, {e_nar} nar) · {r_tot} reach ({r_ne} ne, {r_nar} nar) · {h_tot} hold; "
+                    f"CSV headline rows have {exp_err_ne + exp_err_nar} error ({exp_err_ne} ne, {exp_err_nar} nar) · "
+                    f"{exp_rch_ne + exp_rch_nar} reach ({exp_rch_ne} ne, {exp_rch_nar} nar) · {exp_h} hold"
+                )
+        else:
+            if (e_ne + r_ne, e_nar + r_nar, h_tot) != (exp_ne, exp_nar, exp_h):
+                fails.append(
+                    f"{SYNTHESIS} headline header totals ({e_ne + r_ne}/{e_nar + r_nar}/{h_tot}) "
+                    f"disagree with {CLAIM_LEDGER} headline rows ({exp_ne}/{exp_nar}/{exp_h})"
+                )
+    elif m_new:
+        warns.append(f"{SYNTHESIS} header uses legacy all-row format without 'Headline:' prefix")
         e_tot, e_ne, e_nar, r_tot, r_ne, r_nar, h_tot = (int(x) for x in m_new.groups())
         if e_tot != e_ne + e_nar:
             fails.append(f"{SYNTHESIS} header: error total {e_tot} != {e_ne} + {e_nar}")
         if r_tot != r_ne + r_nar:
             fails.append(f"{SYNTHESIS} header: reach total {r_tot} != {r_ne} + {r_nar}")
+        exp_ne, exp_nar, exp_h, exp_err_ne, exp_err_nar, exp_rch_ne, exp_rch_nar = _bucket_counts(csv_rows.values())
         if has_ground:
             got = (e_ne, e_nar, r_ne, r_nar, h_tot)
             exp = (exp_err_ne, exp_err_nar, exp_rch_ne, exp_rch_nar, exp_h)
@@ -687,6 +740,7 @@ def claim_ledger_sync_check(root, fails, warns):
                 )
     elif m_old:
         ne, nar, h_tot = (int(x) for x in m_old.groups())
+        exp_ne, exp_nar, exp_h, _, _, _, _ = _bucket_counts(csv_rows.values())
         if has_ground:
             warns.append(f"{SYNTHESIS} header uses legacy format without error/reach split")
         if (ne, nar, h_tot) != (exp_ne, exp_nar, exp_h):

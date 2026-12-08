@@ -7,7 +7,7 @@ description: >-
   context, and records what the evidence establishes claim by claim. Use when asked
   to review a paper, audit a draft, or start a replication.
 metadata:
-  version: "0.9.8"
+  version: "0.9.9"
 ---
 
 # Review
@@ -94,11 +94,13 @@ intake, full stage dispatch, stage reports, `PROGRESS.md`, execution discipline,
      threshold (`references/methods/fitzgerald_2026_equivalence_testing.md`,
      `references/claim-grading-cases.md`); otherwise state the outer bound in
      outcome units. An unbounded weak-identification-robust set measures no
-     magnitude: state what the data cannot say with its numbers, never a double
-     negative or "not refuted". This governs tests of a claim, not corrections of
-     the paper's own estimate (its own estimand under required inference, its
-     printed method as written, or a repair of a code or transcription bug leaving
-     its stated sample, controls, and estimand unchanged), which keep only the
+     magnitude — and when unbounded on both sides (or with an insignificant first
+     stage at the deciding inference level), it establishes no causal sign either,
+     leaving at most the reduced-form association: state what the data cannot say
+     with its numbers, never a double negative or "not refuted". This governs tests
+     of a claim, not corrections of the paper's own estimate (its own estimand under
+     required inference, its printed method as written, or a repair of a code or
+     transcription bug leaving its stated sample, controls, and estimand unchanged), which keep only the
      support the corrected estimate gives regardless of power. Quantify inference
      charges with the re-estimated SE ratio and whether significance flips (never
      from code alone; without deposited data, state the design error and cluster

@@ -40,9 +40,10 @@ report leaves the row undecided, and always where rule 3 requires it.
 1. **Each row is decided on the claims stage's definitions** of `centrality`, `holds`,
    `ground`, `kernel`, `not established`, `status`, strongest defence, and the five
    special-case rubrics (`../claims/SKILL.md`, `../references/claim-grading-cases.md`).
-   In particular: a defence resting on undeposited materials or a printed statement
-   contradicted by deposited data shields nothing; an attribution lost in some samples
-   is lost there regardless of other samples.
+   In particular: an untestable defence resting on undeposited materials, a printed
+   statement contradicted by deposited data, or an identifying assumption that is the
+   paper's burden to support shields nothing; an attribution lost in some samples is
+   lost there regardless of other samples.
 2. **The burden is the paper's.** A claim its evidence does not deliver is `not
    established`, whether or not anything refutes it. Reserve "refuted" or "does not
    survive" for a claim excluded by an estimate at the design's inference level, naming
@@ -85,17 +86,23 @@ report leaves the row undecided, and always where rule 3 requires it.
 Write these sections in order under `# Synthesis — <Authors> (<year>), "<title>"`:
 
 1. **Header line**, directly under the title:
-   `Replication: OPEN · <e> error (<e_ne> not established, <e_nar> narrower) · <r> reach (<r_ne> not established, <r_nar> narrower) · <h> hold`,
-   counting deduplicated claim-ledger rows by `ground` (`error` vs `reach`) and
-   `holds`. `audit-review` replaces `OPEN` after it runs.
+   `Replication: OPEN · Headline: <e> error (<e_ne> not established, <e_nar> narrower) · <r> reach (<r_ne> not established, <r_nar> narrower) · <h> hold`,
+   counting deduplicated **`headline`** claim-ledger rows only by `ground` (`error` vs
+   `reach`) and `holds` (the full breakdown across `headline`, `supporting`, and
+   `peripheral` rows goes in `## Counts`). `audit-review` replaces `OPEN` after it
+   runs.
 2. **`## Status`** — `COMPLETE`, `INTERIM` (name what is open), or `BLOCKED`, plus
    deposit status (what it holds, what it lacks, and what is unverifiable as published).
 3. **`## What the paper establishes and what it does not`** — the bottom line, in
    prose. Where `analysis/claims/chain-map.md` applies, start from the **challenged**
    chain assessment: state first what the evidence establishes (including any verified
    end-to-end chain, with numbers), then what it does not, led by the challenged
-   chain-level or design-level finding removing or narrowing the most headline claims,
-   followed by every other non-holding `headline` row. Highlight caveat decay
+   finding that removes the paper's core empirical support — prioritizing a verified
+   upstream `error` in outcome, data, or code construction that overturns core
+   estimates or identifying tests ahead of a purely inferential `reach` limit rather
+   than ranking mechanically by headline-row count (and never treating a bare
+   reduced-form correlation on a broken or confounded instrument as rescuing a causal
+   claim) — followed by every other non-holding `headline` row. Highlight caveat decay
    explicitly where a body-text qualifier is dropped in the abstract or conclusion,
    crediting the body page. Keep each joint's `tested` or `descriptive` basis visible,
    stay inside the evidential-gap ceiling (never lead with an untested alternative
@@ -117,13 +124,15 @@ Write these sections in order under `# Synthesis — <Authors> (<year>), "<title
    the end ("… (pp. 1, 22; CL24)"). `Holds` ∈ {`holds`, `narrower`, `not established`};
    `Ground` ∈ {`error`, `reach`, `none`} (`none` iff `holds`). List folded duplicate
    rows after the table with the row they fold into.
-6. **`## Estimator table`** — per headline magnitude: estimator · what it delivers
-   (sign only, or magnitude) · first-stage strength at the design's inference level
-   (naming the level) · weak-identification-robust set and boundedness · calibrated or
-   placebo *p* where run. Non-IV designs write "not applicable (no instrument)" in
-   first-stage and robust-set columns. Unbounded robust sets, insignificant first
-   stages at the design's level, or unseparated confounding are written as not
-   measured, naming why.
+6. **`## Estimator table`** — per headline causal or magnitude estimate: estimator ·
+   deciding inference level (naming the level and its diagnostic basis) · what it
+   delivers (`magnitude`, `causal sign only`, `reduced form only`, or `none`) ·
+   first-stage strength at that level · weak-identification-robust set and boundedness
+   (`one-sided` vs `two-sided`) · calibrated or placebo *p* where run. Non-IV designs
+   write "not applicable (no instrument)" in first-stage and robust-set columns.
+   Two-sided unbounded robust sets or insignificant first stages at the deciding level
+   deliver at most the reduced form, never causal sign or magnitude; unseparated
+   confounding is written as not measured, naming why.
 7. **`## Data integrity`** — rung reached on `code-and-data`'s evidence ladder with
    evidence (a printed method statement contradicted by deposited data is a verified
    error, not a documentation gap), plus any un-runged anomaly flags. Name what tests
@@ -134,8 +143,9 @@ Write these sections in order under `# Synthesis — <Authors> (<year>), "<title
    ties keep paper order; rows touching only holding claims last). List findings
    absorbed into `D…` blocks here with a pointer. Place limits on the review itself
    after the findings under their own heading.
-9. **`## Counts`** — `error` vs `reach` breakdown across `not established` and
-   `narrower` rows (naming the distinct `D…`/`F…` blocks driving each bucket); every
+9. **`## Counts`** — full ledger breakdown by `centrality` (`headline`, `supporting`,
+   `peripheral`) and `ground` (`error` vs `reach`) across `holds`, `narrower`, and
+   `not established` (naming the distinct `D…`/`F…` blocks driving each bucket); every
    row whose `holds` moved from Stage 3 (toward `holds` and toward `not established`,
    each named); and challenge rulings by direction from the challenge counts. Justify
    any one-sided count of moves in a sentence.

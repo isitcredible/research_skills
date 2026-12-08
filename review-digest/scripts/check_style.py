@@ -20,6 +20,11 @@ A ledger-specific mechanical layer runs after the engine:
      '(version-diff §2.1)'). Name the substance in words first; a paper
      section locator may follow in parentheses ('the microcredit
      application (§7.3, p. 35)'), never stand in for the thing itself.
+  3. no AI model or vendor brand names, per-issue AI-checked disclaimers,
+     or operator-workflow narration in rendered prose (outside
+     `## References`). The renderer's fixed top line already covers AI
+     execution globally; a legitimate mention of a tool the reviewed
+     paper itself studied takes a recorded keep in `<stem>.keeps.md`.
 
 Each rendered line is split into clauses; a clause carrying a
 verification lexeme (verif*, reproduc*, replicat* verb forms, recover*,
@@ -81,6 +86,24 @@ INTERNAL_SEC = re.compile(
     r"synthesis|crib|stage\s+[1-6])\b[^.)\n]{0,30}§+\s*[0-9A-Za-z]",
     re.I)
 
+# Leaked review-process plumbing: AI vendor/model names and per-issue
+# AI-only / operator-workflow disclaimers. Papers that themselves study
+# a named model clear the flag with a recorded keep in <stem>.keeps.md.
+MODEL_BRAND = re.compile(
+    r"\b(?:claude|anthropic|openai|gemini|chatgpt|gpt-?\d|codex)\b", re.I)
+MODEL_TIER = re.compile(r"\b(?:Opus|Sonnet|Haiku)\b")
+MAGNUM_OPUS = re.compile(r"\bmagnum\s+opus\b", re.I)
+WORKFLOW_PLUMB = re.compile(
+    r"\b(?:"
+    r"(?:the\s+)?(?:run\s+)?owner(?:'s)?\s+(?:decided|decision|waived|mandated|chose|opted)|"
+    r"(?:no\s+)?human\s+accuracy\s+(?:audit|check|scoring)|"
+    r"not\s+human\s+accuracy|"
+    r"(?:made\s+and\s+)?checked\s+by\s+(?:AI|models?|agents?|[A-Za-z0-9_-]+\s+models?)\s+only|"
+    r"reproducibility\s*,\s*not\s+human"
+    r")\b",
+    re.I,
+)
+
 
 def verif_flags(path):
     """(lineno, clause, normed line) verification-success candidates on
@@ -139,6 +162,43 @@ def sec_flags(path):
     return flags
 
 
+def plumbing_flags(path):
+    """(lineno, reason, excerpt, normed line) for AI model/vendor names
+    and operator-workflow or per-issue AI-only disclaimers on rendered
+    lines (skipping ## References)."""
+    skip_re = re.compile(r"^\s*(?:" + SKIP_FIELDS + r")\s*:", re.I)
+    internal, lines = internal_lines(path, skip_re)
+    flags = []
+    fence = False
+    in_refs = False
+    for i, ln in enumerate(lines, 1):
+        stripped = ln.strip()
+        if stripped.startswith("```"):
+            fence = not fence
+            continue
+        if fence:
+            continue
+        if stripped.startswith("## "):
+            in_refs = bool(re.match(r"^##\s+references\b", stripped, re.I))
+        if in_refs or i in internal or not stripped:
+            continue
+        m_wf = WORKFLOW_PLUMB.search(ln)
+        if m_wf:
+            flags.append((i, "leaked review-process or operator-decision "
+                             "plumbing — top banner already covers AI "
+                             "execution; cut internal workflow caveats",
+                          norm_excerpt(m_wf.group(0)), norm_line(ln)))
+            continue
+        m_brand = MODEL_BRAND.search(ln) or MODEL_TIER.search(MAGNUM_OPUS.sub(" ", ln))
+        if m_brand:
+            flags.append((i, "AI model or vendor name in rendered prose — "
+                             "keep review tooling out of reader-facing "
+                             "text (record a keep only if the paper "
+                             "itself studies that model)",
+                          norm_excerpt(m_brand.group(0)), norm_line(ln)))
+    return flags
+
+
 def norm_line(s):
     s = re.sub(r"[*_]", "", s)
     return re.sub(r"\s+", " ", s).strip()
@@ -176,6 +236,7 @@ def main():
             flags.append((lo, "verification-success claim — reproduction "
                               "claims are failures-only", excerpt, full))
         flags.extend(sec_flags(target))
+        flags.extend(plumbing_flags(target))
     if flags:
         keeps = load_keeps(target)
         standing = []
@@ -200,7 +261,10 @@ def main():
               "wage simulation (§3.6, p. 48)'), never as a bare § "
               "locator in running prose ('the §3.6 simulation', 'in "
               "§7.3'), and review-internal section references belong "
-              "only in sources:. A keep is a ruling: record the kept "
+              "only in sources:. AI model or vendor names, per-issue "
+              "AI-only disclaimers, and operator workflow decisions never "
+              "render (the top banner already covers AI execution). A "
+              "keep is a ruling: record the kept "
               "wording in `backticks` with a one-line reason in "
               "<ledger-stem>.keeps.md beside the ledger — an unrecorded "
               "keep re-flags and fails.")

@@ -6,6 +6,78 @@ in `review/spec-changes.csv`, which records every requirement change in full.
 
 Below 1.0 any release may change what the skills require of a run.
 
+## 0.9.9 — 2026-12-08
+
+- **Causal-claim grading calibration.**
+  - **Strongest-defence clause narrowed:** an untestable defence shields nothing when
+    it rests on undeposited materials, a printed statement contradicted by deposited
+    data, or an identifying assumption (exclusion, parallel trends, no confounding)
+    that is the paper's burden to support; other print-supported untestable defences
+    shield only against a secondary anomaly or diagnostic gap.
+  - **Weak-IV inference failure covers causal sign as well as magnitude:** a
+    two-sided unbounded weak-IV-robust set or an insignificant first stage at the
+    deciding inference level makes any causal claim (sign or size) `not established`
+    (`ground = reach`), leaving at most the reduced-form association in `kernel` (a
+    one-sided bounded robust set excluding zero still supports sign). `SYNTHESIS.md`'s
+    Estimator table records `magnitude`, `causal sign only`, `reduced form only`, or
+    `none` alongside one-sided vs two-sided boundedness.
+  - **Diagnostic-routed spatial deciding level:** every empirical or causal row and
+    the Estimator table name the deciding inference level and its diagnostic basis —
+    Conley out to the residual Moran's *I* correlation range (or county/region
+    clustering) when spatial-persistence diagnostics support stationary residuals, and
+    Müller–Watson SCPC at a stated, data-justified `avc` bound only when persistence
+    diagnostics establish non-stationary or persistent residuals (grading on the
+    corroborated level with sensitivity recorded in `not_established` when persistence
+    diagnostics are underpowered or ambiguous). Sentence-splitting is reserved for
+    cases where one required level genuinely lacks a valid test.
+  - **Conditional-assumption kernels vs identification breakdown:** `narrower`
+    requires a supported substantive claim on a narrower scope, size, precision,
+    population, or sample and is never earned merely by adding a contested identifying
+    assumption (`"if exclusion holds"`, `"conditional on parallel trends"`) into
+    `kernel` (disclosed illustrative parameter assumptions and qualitative historical
+    interpretations stay under `claim-grading-cases.md` §2–§3). A causal claim is
+    `not established` not only when an evidenced confounder removes it, but also when
+    the paper's supporting case for its identifying assumption breaks down across
+    independent checks (substantive post-control covariate imbalance, failed
+    discriminating placebos or pre-trends, primary-source contradiction of the stated
+    institutional mechanism, or a `tested` chain-map break — mere untestability in
+    principle with clean design checks does not fail a causal claim).
+- **Headline-only synthesis header and lead-finding priority.**
+  - `SYNTHESIS.md`'s `Replication:` header counts deduplicated `headline` claim-ledger
+    rows only (`Replication: <STATUS> · Headline: <e> error (...) · <r> reach (...) · <h> hold`),
+    with the full breakdown across `headline`, `supporting`, and `peripheral` rows in
+    `## Counts`. `check_manifest.py` Check 11 verifies `centrality` sync and
+    `Headline:` header counts while continuing to accept legacy all-row headers with a
+    warning.
+  - `SYNTHESIS.md`'s bottom line leads with the challenged finding that removes the
+    paper's core empirical support — prioritizing a verified upstream `error` in
+    outcome, data, or code construction that overturns core estimates or identifying
+    tests ahead of a purely inferential `reach` limit rather than ranking mechanically
+    by headline-row count, and never treating a bare reduced-form correlation on a
+    broken or confounded instrument as rescuing a causal claim.
+- **Digest ranking, plumbing gate, and digestibility.**
+  - **Severity-tier ranking:** `review-digest` orders issues below the lead finding by
+    severity tier (`High` > `Medium` > `Low`), using case logic and paper order within
+    each tier; a `Medium` or `Low` issue may sit above a `High` issue only when that
+    `High` issue directly depends on it, never merely for sharing a topic cluster.
+  - **Leaked-plumbing gate:** `review-digest` bars AI model or vendor names, per-issue
+    model-checked or no-human-audit disclaimers (covered globally by the renderer's
+    fixed top line), and operator workflow narration from rendered prose;
+    `check_style.py` adds mechanical checks for model/vendor brand names and
+    operator-workflow phrasing outside `## References`.
+  - **Concision budgets, visible card summaries, inert slips, and length telemetry:**
+    `review-digest` targets 1,500–3,500 rendered words excluding `## References`
+    (`## Summary` ≤ 250; `## Assessment` ≤ 350 with no second issue-by-issue
+    walkthrough; `High` issues 100–220 words / ceiling ~300; `Medium` 60–150 / ceiling
+    ~220; `Low` 40–100), consolidates tightly coupled findings into fewer sharper
+    issues, allows truly inert `F…` finding blocks and `peripheral` slips to be
+    excluded (`excluded: inert — <reason>`) or grouped into one compact `Low` list
+    (≤ 150 words total), and requires a one-line `summary:` (≤ 30 words) rendered
+    visibly on each collapsed HTML card. `render_digest.py` reports rendered word
+    counts and prints non-blocking `DIGEST WARN` lines for length overruns or missing
+    summaries.
+- Spec rows: R578–R588.
+
 ## 0.9.8 — 2026-12-04
 
 - **Conley spatial-SE gate (`check_inference.py` F14).** Every R call to `fixest`'s

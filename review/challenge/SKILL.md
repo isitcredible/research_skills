@@ -110,12 +110,14 @@ Test every element for each of these:
   binds both directions. Strength, precision, or robustness must hold at the design's
   required inference level (shock level for shift-share, assignment level for
   clustering) on a test able to fail.
-- **A magnitude carried by an uninformative estimator:** when the
+- **A causal effect or magnitude carried by an uninformative estimator:** when the
   weak-identification-robust set (AR, CLR, null-imposed shift-share interval) is
-  unbounded or the first stage is insignificant at the design's level, the estimator
-  measures no magnitude (state what still carries sign, usually the reduced form).
-  Decode output carefully (inverted bounds or infinite SE = unbounded); never describe
-  such an estimator as "identified by" dominant units.
+  unbounded on both sides or the first stage is insignificant at the deciding
+  inference level, the IV establishes neither magnitude nor causal sign — only the
+  reduced-form association on the units (if that holds at the deciding level; a
+  one-sided bounded robust set excluding zero still supports sign). Decode output
+  carefully (inverted bounds or infinite SE = unbounded); never describe such an
+  estimator as "identified by" dominant units.
 - **A claim of no effect accepted as a bounded zero:** for every no-effect/
   negligibility claim and every null the review leans on, apply
   `../references/claim-grading-cases.md` §5 (`../references/methods/fitzgerald_2026_equivalence_testing.md`):

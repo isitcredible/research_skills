@@ -98,7 +98,7 @@ ISSUES.md format (strict — the parser errors, it does not guess):
 
   ---
   paper: <Authors> <year>, "<Short title>" (<Journal>)
-  verdict: Replication: OPEN · 2 HIGH / 3 MEDIUM / 1 LOW   # internal, not rendered
+  verdict: Replication: OPEN · Headline: 1 error (1 not established, 0 narrower) · 1 reach (0 not established, 1 narrower) · 1 hold   # internal, not rendered
   status: COMPLETE            # COMPLETE | INTERIM | BLOCKED
   date: 2026-09-12
   ---
@@ -117,7 +117,7 @@ ISSUES.md format (strict — the parser errors, it does not guess):
   severity-reason: …          # only when departing from the default — internal
   category: Data & measurement
   evidence: established       # established|strong|plausible|unresolved — internal
-  summary: One sentence at the top of the expanded view. (optional)
+  summary: One crisp sentence (<= 30 words) rendered on the collapsed card.
   sources: review/code-and-data-REPORT.md §R2b; work/logs/battery_run.log
 
   <markdown detail body — paragraphs, lists, tables, code all fine>
@@ -547,6 +547,60 @@ def render_problems(issues, sections):
     return problems
 
 
+def _rendered_words(raw):
+    """Word count of Markdown rendered to plain text (strips HTML tags)."""
+    if not raw or not raw.strip():
+        return 0
+    txt = re.sub(r"<[^>]+>", " ", md(raw))
+    txt = htmllib.unescape(txt)
+    return len(txt.split())
+
+
+BODY_WORD_CAPS = {"critical": 300, "high": 300, "medium": 220, "low": 180}
+
+
+def digest_warnings(issues, sections):
+    """Return (total_words, warnings) checking digestibility targets:
+    section lengths, per-issue body lengths by severity, missing or
+    overlong one-line summaries, and whole-digest word count (excluding
+    References). Advisory only — never blocks rendering."""
+    warnings = []
+    sum_w = _rendered_words(sections.get("Summary", ""))
+    asmt_w = _rendered_words(sections.get("Assessment", ""))
+    if sum_w > 350:
+        warnings.append(
+            f"## Summary is {sum_w} words (target <= 250)")
+    if asmt_w > 500:
+        warnings.append(
+            f"## Assessment is {asmt_w} words (target <= 350; avoid "
+            "walking through issues again)")
+    total = sum_w + asmt_w
+    for iss in issues:
+        f = iss["fields"]
+        sev_key = re.split(r"[–\-/]", f["severity"])[0].strip().lower()
+        cap = BODY_WORD_CAPS.get(sev_key, 300)
+        bw = _rendered_words(iss["body_raw"])
+        sw = len(f["summary"].split()) if f.get("summary") else 0
+        tw = len(iss["title"].split())
+        total += tw + sw + bw
+        if bw > cap:
+            warnings.append(
+                f"issue #{iss['rank']} ({f['severity']}) body is {bw} words "
+                f"(target <= {cap})")
+        if not f.get("summary"):
+            warnings.append(
+                f"issue #{iss['rank']} omits one-line 'summary:' field")
+        elif sw > 35:
+            warnings.append(
+                f"issue #{iss['rank']} 'summary:' is {sw} words "
+                "(keep to one crisp sentence, <= 30 words)")
+    if total > 4000:
+        warnings.append(
+            f"total rendered prose is {total:,} words excluding References "
+            "(target 1,500–3,500; cut repetition and secondary detail)")
+    return total, warnings
+
+
 def verify_recorded(review_dir, ledger_sha, refusals):
     """Step 7's verify pass reads the preview render and must have ruled
     on THIS ledger revision before the final render: its record
@@ -800,7 +854,7 @@ def render(meta, issues, sections, md_filename, build=""):
     chips = []
     for iss in issues:
         f = iss["fields"]
-        summary = (f'<div class="isum">{esc(f["summary"])}</div>'
+        summary = (f'\n    <span class="isum">{esc(f["summary"])}</span>'
                    if f.get("summary") else "")
         chips.append(f"""
 <details class="issue">
@@ -808,10 +862,9 @@ def render(meta, issues, sections, md_filename, build=""):
   <span class="rank">#{iss['rank']}</span>
   <span class="icol">
     <span class="ititle">{esc(iss['title'])}</span>
-    <span class="imeta"><span class="sev {iss['sev_class']}">{esc(f['severity'])}</span> &middot; {esc(f['category'])}</span>
+    <span class="imeta"><span class="sev {iss['sev_class']}">{esc(f['severity'])}</span> &middot; {esc(f['category'])}</span>{summary}
   </span>
 </summary>
-{summary}
 <div class="ibody">
 {iss['body_html']}
 </div>
@@ -906,11 +959,11 @@ TEMPLATE = """<!DOCTYPE html>
   .sev-medium   { color: #7a6a00; }
   .sev-low      { color: var(--mut); }
 
-  .isum { color: var(--mut); font-style: italic;
-          padding: 0 4px 12px 34px; }
+  .isum { display: block; color: var(--mut); font-size: .92em;
+          font-style: italic; margin-top: 3px; line-height: 1.45; }
   .ibody { padding: 0 4px 18px 34px; }
   .ibody p { margin: .6em 0; }
-  .ibody > :first-child, .isum > :first-child { margin-top: .1em; }
+  .ibody > :first-child { margin-top: .1em; }
   .ibody ul, .ibody ol { margin: .6em 0; padding-left: 1.6em; }
   .ibody table { border-collapse: collapse; margin: .8em 0; }
   .ibody th, .ibody td { border: 1px solid var(--line); padding: .3em .7em;
@@ -1046,9 +1099,12 @@ def main():
     ledger_sha = sha256_file(src)
 
     mode, gate_results = "preview", {}
+    total_words, len_warns = digest_warnings(issues, sections)
     if not finalize_mode:
         for prob in render_problems(issues, sections):
             print(f"  RENDER — {prob}", file=sys.stderr)
+    for w in len_warns:
+        print(f"  DIGEST WARN — {w}", file=sys.stderr)
     if finalize_mode:
         if not check:
             die("--finalize cannot be combined with --no-source-check")
@@ -1087,7 +1143,7 @@ def main():
     html_doc = render(meta, issues, sections, md_filename, build=comment)
     with open(out, "w", encoding="utf-8") as fh:
         fh.write(html_doc)
-    print(f"wrote {out} ({len(issues)} issues, "
+    print(f"wrote {out} ({len(issues)} issues, {total_words:,} words, "
           f"{len(html_doc)/1024:.0f} KB) [{mode}]")
     if gate_results:
         print("gates: " + "; ".join(f"{k} {v}"

@@ -456,8 +456,8 @@ LEDGER_NEW = (
 
 SYN_NEW = (
     "# Synthesis — Test (2021)\n"
-    "Replication: OPEN · 1 error (1 not established, 0 narrower) · "
-    "1 reach (0 not established, 1 narrower) · 1 hold\n\n"
+    "Replication: OPEN · Headline: 0 error (0 not established, 0 narrower) · "
+    "1 reach (0 not established, 1 narrower) · 0 hold\n\n"
     "## Claim ledger\n"
     "| Claim (page) | Centrality | Holds | Ground | Kernel | Not established | Strongest defence | Status |\n"
     "|---|---|---|---|---|---|---|---|\n"
@@ -501,11 +501,59 @@ class ClaimLedgerSyncTest(ManifestSchemaTest):
         self.assertIn("row 'CL03' ground disagrees", proc.stdout)
 
     def test_header_counts_mismatch_fails(self):
-        bad_syn = SYN_NEW.replace("1 hold", "2 hold")
+        bad_syn = SYN_NEW.replace("0 hold", "1 hold")
         self.write_claims(LEDGER_NEW, bad_syn)
         proc = self.run_manifest(self.CLEAN)
         self.assertEqual(proc.returncode, 1, proc.stdout)
-        self.assertIn("header counts disagree", proc.stdout)
+        self.assertIn("headline header counts disagree", proc.stdout)
+
+    def test_centrality_mismatch_between_csv_and_synthesis_fails(self):
+        bad_syn = SYN_NEW.replace(
+            "| Real estate was hardly affected (p. 12; CL01) | supporting |",
+            "| Real estate was hardly affected (p. 12; CL01) | headline |",
+        )
+        self.write_claims(LEDGER_NEW, bad_syn)
+        proc = self.run_manifest(self.CLEAN)
+        self.assertEqual(proc.returncode, 1, proc.stdout)
+        self.assertIn("row 'CL01' centrality disagrees", proc.stdout)
+
+    def test_legacy_all_row_error_reach_header_passes_with_warn(self):
+        leg_all_syn = SYN_NEW.replace(
+            "Replication: OPEN · Headline: 0 error (0 not established, 0 narrower) · "
+            "1 reach (0 not established, 1 narrower) · 0 hold",
+            "Replication: OPEN · 1 error (1 not established, 0 narrower) · "
+            "1 reach (0 not established, 1 narrower) · 1 hold",
+        )
+        self.write_claims(LEDGER_NEW, leg_all_syn)
+        proc = self.run_manifest(self.CLEAN)
+        self.assertEqual(proc.returncode, 0, proc.stdout)
+        self.assertIn("legacy all-row format without 'Headline:' prefix", proc.stdout)
+
+        bad_leg_all = leg_all_syn.replace("1 hold", "2 hold")
+        self.write_claims(LEDGER_NEW, bad_leg_all)
+        proc2 = self.run_manifest(self.CLEAN)
+        self.assertEqual(proc2.returncode, 1, proc2.stdout)
+        self.assertIn("header counts disagree", proc2.stdout)
+
+    def test_headline_header_without_centrality_column_fails(self):
+        no_cent_csv = (
+            "claim_id,claim,page,holds,ground,kernel,not_established,"
+            "strongest_defence,defence_tested,status,evidence\n"
+            "CL01,Claim one,p. 1,narrower,reach,k,ne,none,no,settled,work/out.txt\n"
+        )
+        no_cent_syn = (
+            "# Synthesis — No Centrality\n"
+            "Replication: OPEN · Headline: 0 error (0 not established, 0 narrower) · "
+            "1 reach (0 not established, 1 narrower) · 0 hold\n\n"
+            "## Claim ledger\n"
+            "| Claim (page) | Holds | Ground | Kernel | Not established | Strongest defence | Status |\n"
+            "|---|---|---|---|---|---|---|\n"
+            "| Claim one (p. 1; CL01) | narrower | reach | k | ne | none | settled |\n"
+        )
+        self.write_claims(no_cent_csv, no_cent_syn)
+        proc = self.run_manifest(self.CLEAN)
+        self.assertEqual(proc.returncode, 1, proc.stdout)
+        self.assertIn("lacks a 'centrality' column", proc.stdout)
 
     def test_invalid_ground_values_fail(self):
         bad_csv = LEDGER_NEW.replace("not established,error", "not established,none").replace(

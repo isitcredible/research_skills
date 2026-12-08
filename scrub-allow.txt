@@ -7,3 +7,5 @@ README.md:\[isitcredible\]: MIT\. Copyright \(c\) 2026 The Catalogue of Errors L
 README.md:\[isitcredible\]: \(\[isitcredible\.com\]\(https://isitcredible\.com\)\)\. Each top-level folder is one skill\.
 README.md:\[isitcredible\]: git clone https://github\.com/isitcredible/research_skills\.git
 CHANGELOG.md:\[claude\]: .*Claude, OpenAI and a lead-and-worker harness\. What a run produces is unchanged\.
+review-digest/scripts/check_style.py:\[(claude|chatgpt|Opus)\]: .*(claude\|anthropic\|openai\|gemini\|chatgpt|MODEL_TIER = re\.compile)
+review-digest/scripts/tests/test_check_style.py:\[(claude|gemini|gpt-4|chatgpt)\]: .*(claude_check|Claude models only|Gemini and GPT-4|Lévi-Strauss, Claude|assert "gemini"|ChatGPT prompts)

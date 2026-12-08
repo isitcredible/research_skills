@@ -2,7 +2,7 @@
 name: audit-review
 description: "Mechanical audit-and-fix pass over a completed `review` run: checks that every stage ran and every printed equation, table, figure, claim, and script was covered, and that numbers re-run, match print, and trace to logs. Rates no claim; a correction a verdict rests on goes back to the review. Use after a review, or to bring an old run up to the current spec."
 metadata:
-  version: "0.9.8"
+  version: "0.9.9"
 ---
 
 # Audit a review
@@ -210,7 +210,7 @@ and bare section numbers or bare row/finding IDs used as nouns. Fix hits as `TEX
 items. Set the `Replication:` status word in `SYNTHESIS.md`'s header line (leaving the
 verdict stage's counts unchanged, never adding a one-word paper verdict):
 
-`Replication: TRUSTWORTHY | OPEN | UNSOUND · <e> error (<e_ne> not established, <e_nar> narrower) · <r> reach (<r_ne> not established, <r_nar> narrower) · <h> hold`
+`Replication: TRUSTWORTHY | OPEN | UNSOUND · Headline: <e> error (<e_ne> not established, <e_nar> narrower) · <r> reach (<r_ne> not established, <r_nar> narrower) · <h> hold`
 
 - `TRUSTWORTHY`: every load-bearing script re-ran clean in this audit and matches the
   reports and printed numbers.

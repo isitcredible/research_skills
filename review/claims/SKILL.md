@@ -100,8 +100,9 @@ coverage, and write **one row per distinct load-bearing claim** in
 Restatements of the same claim across title, abstract, introduction, and conclusion
 share one row: quote the strongest wording, take the highest centrality, and list
 every page locator (`pp. 1, 4, 22`). Split one sentence into several rows only when
-its claim holds at one inference level and has no valid test at another; each row
-quotes the sentence. The ledger carries no severity.
+its claim holds at one required inference level and genuinely lacks a valid test at
+another (not merely because two spatial procedures disagree); each row quotes the
+sentence. The ledger carries no severity.
 
 - **`centrality`** — read from the print:
   - `headline` — the title, abstract, or a finding the introduction or conclusion
@@ -115,14 +116,27 @@ quotes the sentence. The ledger carries no severity.
     changes no reader's conclusion;
   - `narrower` — the point stands only in a narrower scope, size, precision,
     population, or sample than printed, where the claim as stated does not carry that
-    qualifier;
+    qualifier. Narrowing must leave a supported substantive claim on that narrower
+    margin; a causal or identification claim is never kept at `narrower` merely by
+    adding a contested identifying assumption ("if exclusion holds", "conditional on
+    parallel trends") into `kernel` (disclosed illustrative parameter assumptions and
+    qualitative historical interpretations follow `../references/claim-grading-cases.md`
+    §2–§3);
   - `not established` — the point is not established by its evidence: the comparison
     was never made; the claimed scope has no evidence; an avoided specification at
     least as defensible removes it; a stated robustness claim is contradicted by cited
     cells; magnitude cannot be separated from a mechanical or confounded channel, or
     is unmeasured (unbounded weak-IV-robust set, or no significant first stage at the
-    design's inference level); a plausible, evidenced confounder removes a causal
-    claim; or the evidence is uninformative. Never write "refuted".
+    deciding inference level — when the robust set is unbounded on both sides or the
+    first stage is insignificant at that level, causal sign is `not established` too,
+    leaving at most the reduced-form association in `kernel`; a one-sided bounded set
+    excluding zero still supports sign); a plausible, evidenced confounder removes a
+    causal claim; the paper's supporting case for its identifying assumption breaks
+    down across independent checks (e.g. substantive post-control covariate imbalance,
+    failed discriminating placebos or pre-trends, primary-source contradiction of the
+    stated institutional mechanism, or a `tested` chain-map break across links — mere
+    untestability in principle, when design checks are clean, does not make a causal
+    claim `not established`); or the evidence is uninformative. Never write "refuted".
 - **`ground`** — separates verified errors from limits of reach:
   - `error` — a verified error of fact, data, transcription, construction, code,
     arithmetic, or citation (including prose contradicted by the paper's own tables,
@@ -139,12 +153,25 @@ quotes the sentence. The ledger carries no severity.
   direction), `untested` (no valid direct test exists), `unverifiable` (authors never
   deposited materials), or `unverified-here` (cited source unobtainable — caveat on the
   review, never a finding).
+- **Deciding inference level** — name the deciding inference level and its diagnostic
+  basis on every empirical or causal row (and in the verdict's Estimator table):
+  assignment or shock-variation cluster level (with CV3/WCR-S for few clusters, or
+  randomization inference for few treated clusters or shocks); for spatially exposed
+  designs, Conley out to the correlation range flagged by residual Moran's *I* (or
+  county/region clustering) when spatial-persistence diagnostics support stationary
+  residuals, and Müller–Watson SCPC at a stated, data-justified `avc` bound only when
+  spatial-persistence diagnostics establish non-stationary or spatially persistent
+  residuals (`../references/designs/spatial.md`). Where persistence diagnostics are
+  underpowered or ambiguous, grade on the corroborated level and record sensitivity at
+  the stricter level in `not_established`.
 - **Strongest defence** — the best case the authors could make. Testable but unrun →
   row is `INTERIM`, in either direction. An untestable defence shields nothing when it
-  rests on undeposited materials or a printed statement the deposited data contradict;
-  any other untestable defence supported by print that would account for the evidence
-  is recorded beside the row and keeps it from `not established` on the evidence it
-  explains. A tested defence that fails is recorded as failed.
+  rests on undeposited materials, a printed statement the deposited data contradict,
+  or an identifying assumption (exclusion, parallel trends, no confounding) that is
+  the paper's burden to support. Any other untestable defence supported by print that
+  accounts for a secondary anomaly or diagnostic gap is recorded beside the row and
+  keeps that anomaly alone from pushing the row to `not established`. A tested defence
+  that fails is recorded as failed.
 - **An attribution lost in some samples is lost there.** Claims resting on those
   samples are `not established` for that attribution even where other samples carry
   the headline; decide the headline on the remaining samples and name them.
