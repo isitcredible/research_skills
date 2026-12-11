@@ -6,6 +6,41 @@ in `review/spec-changes.csv`, which records every requirement change in full.
 
 Below 1.0 any release may change what the skills require of a run.
 
+## 0.9.10 — unreleased
+
+Plainer to use. The checks on the paper's evidence and on the digest's facts are
+unchanged; the paperwork that checked the paperwork is gone, and the skills now talk
+to the person running them in plain words.
+
+- **Plain reporting.** A new guide, `review/references/reporting-to-the-operator.md`,
+  governs everything the person sees: a short note after each stage, with no pause, and
+  a plain final message from each skill saying what the evidence shows, how far to
+  trust it, and anything that needs a decision. No IDs, status words, check names,
+  claim counts, or relayed subagent reports. (R597)
+- **The digest's checks without the stamping.** `render_digest.py --finalize` now runs
+  the four checks itself and refuses only on substance: an unfinished review, evidence
+  the audit did not accept, an open error that bears on a finding, a failing check,
+  internal fields that would render, or more than 4,000 words. No `gate:` lines, hashes,
+  or re-passes after each edit. A changed input or a report the handoff does not
+  mention is a note, not a refusal. (R589–R591, R593)
+- **One reader check.** A single fresh read at the end replaces the separate fact,
+  coverage, and verify passes. Edits after it re-open it only if they change what an
+  issue claims. (R592)
+- **Shorter, plainer digests.** The 4,000-word ceiling binds; section and issue budgets
+  are guidance. No claim counts; each issue opens with what it means for the paper's
+  claim. The prose check prints plain-language notes on IDs, record labels, and talk
+  about checks. (R593, R595, R596)
+- **Adding new evidence to a finished review** has a short path through the audit and
+  the digest, touching only what the new results change. (R598)
+- **Faster fact check.** Large data files are left out of the fact check's corpus by
+  default and listed. (R594)
+- **One answer to "is it finished?"** `check_manifest.py` fails when the synthesis and
+  the handoff disagree on the run's status. (R599)
+- **The synthesis states findings, not history**, with a plain bottom line of about 600
+  words. (R600)
+- **Plain texts.** The skill files and this README are rewritten in plain language,
+  with every requirement kept. (R601)
+
 ## 0.9.9 — 2026-12-08
 
 - **Causal-claim grading calibration.**
