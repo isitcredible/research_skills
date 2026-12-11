@@ -111,8 +111,9 @@ asked to do.
   review is marked unfinished. The digest's final reader check should also run fresh.
 
 Optional: a passage scanner. If the environment variable `PASSAGE_SCANNER` names one,
-the digest's fairness and prose checks use it for a closer reading; without it they
-run their pattern checks, and the digest's reader check covers the rest. A scanner is
+the digest's fairness and prose checks use it for a closer reading. Without it the
+prose check runs its pattern checks only, the fairness check cannot run, and the
+digest's reader check covers both. A scanner is
 any executable called as `<scanner> scan FILE --questions BATTERY --output DIR
 --chunk-chars N --overlap N`. It splits FILE into passages, answers the battery's
 questions for each, and writes `manifest.json` (the passages), `summary.json`
