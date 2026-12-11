@@ -5,66 +5,44 @@ description: "Sweep finished prose for machine-register language (stock AI fille
 
 # AI-language sweep
 
-Born as the review-digest prose gate: model-drafted text kept its
-facts but read as generated even with a style guide written into the
-brief. It also runs on its own, over any prose going to a reader.
-Register and deliberation leak are swept together because they are the
-same cold-eyed pass over a finished draft.
+**What this does.** It reads finished prose that is going to a reader and finds two kinds of fault: sentences that sound machine-written, and sentences that expose the writer's own working (called *plumbing* below). It runs on its own over any prose, and it is also the prose check inside `review-digest`, where it began because model-drafted text kept its facts but still read as generated, even with a style guide in the brief. It produces a report and a worklist, which a judgement pass then resolves in place.
 
-The product is a report plus a worklist, resolved by an in-place judgement pass; the sweep writes no sidecar files. Register items the pass may rewrite, facts preserved; plumbing items the operator rules on. Nothing is ever cut silently: an unattended pass reports and does not cut. Look hardest in the footnotes and the figure and table notes, where plumbing hides.
+**How the two faults are handled.**
+- The sweep writes no sidecar files.
+- Register items (the machine-sounding ones) the judgement pass may rewrite, with the facts preserved.
+- Plumbing items the operator rules on.
+- Nothing is ever cut silently. An unattended pass reports and does not cut.
+- Look hardest in the footnotes and in the figure and table notes, where plumbing hides.
+
+Register and plumbing are swept together because both need the same cold-eyed pass over a finished draft.
 
 ## What it does not do
 
-The sweep judges how the prose reads and whose activity it narrates.
-It does not check facts, quotations, numbers or attribution against
-their sources, and it does not judge the argument or the evidence: a
-sentence can pass the sweep and be false. Pair it with a fact-check
-where facts matter.
+The sweep judges how the prose reads and whose activity it narrates. It does not check facts, quotations, numbers, or attribution against their sources, and it does not judge the argument or the evidence. A sentence can pass the sweep and be false. Pair it with a fact-check where facts matter.
 
 ## Two fault classes, two tests
 
-- **Register** — machine voice: stock filler, mid-sentence evaluative
-  adverbs (sentence-initial ones are the operator's own usage),
-  rhetorical scaffolding, sentences about the document itself. The test
-  is how the sentences *sound*.
-- **Plumbing** — deliberation leak: internal show-your-working that
-  leaked into the deliverable. The test is *whose activity is the
-  subject* — a finding or reader-facing fact is a keeper; us, our
-  analysis, our checking, our worry is plumbing. A plain declarative
-  sentence can still be plumbing; that is why a phrase net alone does
-  not do this job.
+- **Register**: machine voice. This covers stock filler, evaluative adverbs in mid-sentence (sentence-initial ones are the operator's own usage), rhetorical scaffolding, and sentences about the document itself. The test is how the sentences *sound*.
+- **Plumbing**: deliberation leak, meaning internal show-your-working that has leaked into the deliverable. The test is *whose activity is the subject*.
+  - A finding, or a fact the reader needs, is a keeper.
+  - Us, our analysis, our checking, or our worry is plumbing.
+  - A plain declarative sentence can still be plumbing. That is why a phrase net alone does not do this job.
 
 ## The seven forms of plumbing
 
-1. **Restatement apparatus** — a footnote or parenthetical that explains
-   a trivial derivation or reconciles two numbers a competent reader
-   reconciles unaided. Write the number, cite the source, stop.
-2. **Rejected alternatives** — "we considered X but…", "an alternative
-   specification would…", "one could instead…". The reader needs the
-   choice made, not the tour of the ones dropped.
-3. **Pre-empted objections** — "it might be objected that…", "this is
-   not to say…", "we are not claiming…". Answering a referee who is not
-   in the room.
-4. **Interim hedging** — qualifiers that were live only while a result
-   was uncertain. Once it settled, the hedge is stale plumbing.
-5. **Bug / process autopsy** — "after correcting an error in…", "an
-   earlier version had…". The reader gets the correct number, not its
-   bug history.
-6. **Method worry narrated** — "there is a concern that…", "we were
-   careful to…". Reassurance about our own diligence.
-7. **Self-narrating verification** — "we checked / verified / confirmed",
-   "as we show", multi-locator citations that exist only to prove we
-   looked.
+1. **Restatement apparatus**: a footnote or parenthetical that explains a trivial derivation, or reconciles two numbers a competent reader reconciles unaided. Write the number, cite the source, and stop.
+2. **Rejected alternatives**: "we considered X but…", "an alternative specification would…", "one could instead…". The reader needs the choice made, not a tour of the ones dropped.
+3. **Pre-empted objections**: "it might be objected that…", "this is not to say…", "we are not claiming…". This answers a referee who is not in the room.
+4. **Interim hedging**: qualifiers that were live only while a result was uncertain. Once the result settled, the hedge is stale plumbing.
+5. **Bug / process autopsy**: "after correcting an error in…", "an earlier version had…". The reader gets the correct number, not its bug history.
+6. **Method worry narrated**: "there is a concern that…", "we were careful to…". This is reassurance about our own diligence.
+7. **Self-narrating verification**: "we checked / verified / confirmed", "as we show", and citations with several locators that exist only to prove we looked.
 
 ## The law
 
-Every sentence delivers a fact. No scaffolding, no self-credentialing,
-no evaluative filler, no sentences about the document itself — and no
-sentences whose subject is our deliberation. This is the negative side
-of a plain-prose discipline. Voice mechanics — sentence
-length, connective placement — surface as notes,
-not fails: they calibrate on the operator's byline register and a swept
-document may not be that voice.
+Every sentence delivers a fact. No scaffolding, no self-credentialing, no evaluative filler, no sentences about the document itself, and no sentences whose subject is our deliberation. This is the negative side of a plain-prose discipline.
+
+Voice mechanics, such as sentence length and where connectives sit, surface as notes, not fails. They are calibrated on the operator's byline register, and a swept document may not be in that voice.
 
 ## Running it
 
@@ -72,60 +50,41 @@ document may not be that voice.
 python3 <this-skill>/scripts/ai_sweep.py FILE
 ```
 
-Three layers over the reader-facing prose:
+The sweep works in three layers over the prose a reader sees.
 
-1. **Mechanical tells** — a regex net over every rendered line: the
-   stock phrases (FAIL) plus the plumbing phrase net (`plumb` —
-   hypothesis tier, never a hard fail). Non-failing note: unquoted
-   sentences over 30 words of prose.
-2. **Register scan** — the passage scanner chunks the file into passages; each
-   gets an `ai_register` score (0–3), a `fact_free_sentences` judgment,
-   and a `deliberation_leak` probability against `--questions`
-   (default `scripts/prose-questions.json`). Register score ≥
-   `--threshold` (1.5) is a worklist FAIL; ≥ `--watch` (1.0) a note;
-   `deliberation_leak` ≥ `--plumb` (0.5) a plumbing hypothesis. The
-   scanner is optional and operator-configured: `PASSAGE_SCANNER` names an
-   executable taking `<scanner> scan FILE --questions BATTERY --output DIR
-   --chunk-chars N --overlap N`, and nothing else is looked up. Without it — or on
-   `--mechanical-only` — the sweep is mechanical-tells only, prints
-   INCOMPLETE, and exits nonzero: a mechanical-only pass is never the
-   full gate and the judgment pass still must run.
-3. **The read** — the flags are hypotheses. READ THE FOOTNOTES AND
-   FIGURE/TABLE NOTES IN FULL, EVERY ONE — that is where plumbing
-   hides; the mechanical pre-pass cannot see a footnote that politely
-   reconciles two numbers. For plumbing especially, the subject test is
-   applied on the read, not by regex.
+1. **Mechanical tells.** A regex net runs over every rendered line.
+   - The stock phrases are a FAIL.
+   - The plumbing phrase net (`plumb`) is a hypothesis tier, never a hard fail.
+   - Unquoted sentences of prose over 30 words get a note, which does not fail.
+2. **Register scan.** The passage scanner splits the file into passages. Each passage gets an `ai_register` score (0–3), a `fact_free_sentences` judgement, and a `deliberation_leak` probability, all against `--questions` (default `scripts/prose-questions.json`).
+   - A register score ≥ `--threshold` (1.5) is a worklist FAIL.
+   - A register score ≥ `--watch` (1.0) is a note.
+   - A `deliberation_leak` ≥ `--plumb` (0.5) is a plumbing hypothesis.
+
+   The scanner is optional and configured by the operator. `PASSAGE_SCANNER` names an executable taking `<scanner> scan FILE --questions BATTERY --output DIR --chunk-chars N --overlap N`, and nothing else is looked up. Without it, or with `--mechanical-only`, the sweep runs the mechanical tells only, prints INCOMPLETE, and exits nonzero. A mechanical-only pass is never the full gate, and the judgement pass must still run.
+3. **The read.** The flags are hypotheses.
+   - READ THE FOOTNOTES AND FIGURE/TABLE NOTES IN FULL, EVERY ONE. That is where plumbing hides: the mechanical pre-pass cannot see a footnote that politely reconciles two numbers.
+   - For plumbing especially, the subject test is applied on the read, not by regex.
 
 Scoping flags:
 
-- `--skip-fields 'system_prompt|notes'` — field-name pattern for lines
-  that never render. A matching `field: |` / `field: >-` block scalar
-  exempts its whole indented block. Sweep only what a reader sees.
-- YAML frontmatter and `#` comments in `.yaml/.yml` are exempt without
-  flags; fenced code and `<style>`/`<script>` blocks are skipped.
-- `--no-plumbing` disables the plumbing axis (review-digest's ledger
-  shim uses it — process narration is the ledger's content).
-- `--mechanical-only`, `--warn-only`, `--rescan`, `--threshold`,
-  `--watch`, `--plumb`, `--chunk-chars`, `--overlap`, `--timeout`,
-  `--retries` (per-attempt seconds / extra attempts on the scanner — a
-  stalled or incomplete scan fails the gate, never hangs it).
-- `--scan-dir` is a CACHE dir the script owns: an `.ai-sweep-owned`
-  marker file gates every deletion — a non-empty dir without it is
-  never cleared (a fresh owned `scan-N` subfolder is used instead, so a
-  content folder passed by mistake survives), and a symlinked dir must
-  resolve to one the script created. Default `<file>/.style-scan/`.
+- `--skip-fields 'system_prompt|notes'`: a field-name pattern for lines that never render. A matching `field: |` / `field: >-` block scalar exempts its whole indented block. Sweep only what a reader sees.
+- YAML frontmatter and `#` comments in `.yaml/.yml` are exempt without flags. Fenced code and `<style>`/`<script>` blocks are skipped.
+- `--no-plumbing` turns off the plumbing axis. review-digest's ledger shim uses it, because process narration is the ledger's content.
+- `--mechanical-only`, `--warn-only`, `--rescan`, `--threshold`, `--watch`, `--plumb`, `--chunk-chars`, `--overlap`, `--timeout`, and `--retries`. The last two set the seconds per attempt and the number of extra attempts on the scanner. A stalled or incomplete scan fails the gate; it never hangs it.
+- `--scan-dir` is a CACHE dir that the script owns. The default is `<file>/.style-scan/`.
+  - An `.ai-sweep-owned` marker file gates every deletion.
+  - A non-empty dir without the marker is never cleared. A fresh owned `scan-N` subfolder is used instead, so a content folder passed by mistake survives.
+  - A symlinked dir must resolve to one the script created.
 
 ## The private-tree boundary
 
-A target under the operator's personal tree never reaches the passage
-scanner: the engine detects it and runs mechanical-only, deliberately.
-The boundary is `AI_SWEEP_PRIVATE_ROOTS` — a
-colon-separated list of absolute paths, resolved like `PATH`. There is no
-built-in default: set it for any tree whose text must stay off the scanner.
-The judgment read of such a file is then done by hand.
+A target under the operator's personal tree never reaches the passage scanner. The engine detects it and runs mechanical-only, deliberately.
+- The boundary is `AI_SWEEP_PRIVATE_ROOTS`: a colon-separated list of absolute paths, resolved like `PATH`.
+- There is no built-in default. Set it for any tree whose text must stay off the scanner.
+- The judgement read of such a file is then done by hand.
 
-For a structured file, sweep only the fields a reader sees and skip the
-rest:
+For a structured file, sweep only the fields a reader sees and skip the rest:
 
 ```sh
 python3 <this-skill>/scripts/ai_sweep.py page.yaml \
@@ -134,75 +93,40 @@ python3 <this-skill>/scripts/ai_sweep.py page.yaml \
 
 ## The judgment pass — two dispositions
 
-- **Register items** the pass disposes in place: rewrite to
-  fact-delivering prose — register rewrites preserve every fact
-  (numbers, claims, severities do not move; the fix is usually
-  deletion — a scaffolding sentence loses nothing when cut) — or keep
-  where the flag is a false positive. A keep is a ruling, so it is
-  recorded: the exact kept wording in `backticks` (a distinctive
-  phrase, not a single word) plus a one-line reason go into
-  `<file-stem>.keeps.md` beside the target — one list item per keep,
-  `- `phrase` — <reason>`. The sweep reads it: a flagged line or
-  passage carrying the recorded phrase clears while the wording
-  stands; an entry with no reason clears nothing, and the record binds
-  to the text — change the wording and the keep no longer covers it.
-- **Plumbing items** the operator rules: report each with location,
-  verbatim text, which of the seven forms, and a proposed action —
-  CUT, or REWRITE (give the rewrite, finding as subject, in
-  `~~strike~~` / `**bold**` markup). Never silent-cut: it is the
-  operator's prose and a phrase can be legitimate; a KEEP ruling is
-  recorded the same way — `backtick` phrase plus reason in
-  `<file-stem>.keeps.md` — and clears while the wording stands.
+- **Register items the pass disposes of in place.** Either rewrite or keep.
+  - **Rewrite** to prose that delivers facts. Register rewrites preserve every fact: numbers, claims, and severities do not move. The fix is usually deletion, since a scaffolding sentence loses nothing when cut.
+  - **Keep** where the flag is a false positive. A keep is a ruling, so it is recorded in `<file-stem>.keeps.md` beside the target, one list item per keep, as `- `phrase` — <reason>`: the exact kept wording in `backticks` (a distinctive phrase, not a single word) plus a one-line reason.
+  - The sweep reads that file. A flagged line or passage carrying the recorded phrase clears while the wording stands.
+  - An entry with no reason clears nothing. The record binds to the text: change the wording and the keep no longer covers it.
+- **Plumbing items the operator rules on.** Report each with its location, the verbatim text, which of the seven forms it is, and a proposed action:
+  - CUT; or
+  - REWRITE, giving the rewrite, with the finding as subject, in `~~strike~~` / `**bold**` markup.
 
-**Who rules on plumbing items when no operator is present.** When
-`review-digest` calls the engine (its prose gate, through its
-`scripts/check_style.py`), the digest's own rules decide: the gate runs
-with `--no-plumbing`, and the digest's ledger rules govern process
-narration. Run on its own with no operator to answer, the sweep reports
-every plumbing item — location, verbatim text, form, proposed action —
-and leaves the text as it stands: an unattended pass never cuts or
-rewrites a plumbing item and never records a KEEP for one. The report
-is the deliverable; the operator rules when they read it. Register
-items are still disposed in place.
+  Never cut silently: it is the operator's prose, and a phrase can be legitimate. A KEEP ruling is recorded the same way, as a `backtick` phrase plus reason in `<file-stem>.keeps.md`, and clears while the wording stands.
 
-A passage flagged on **two axes at once** — a register note and a
-plumb hypothesis — carries two independent signals: give it an
-explicit ruling on the read — rewrite or keep — never a slide-through.
-(2026-09-29: a maxim-and-application hinge — "a selection needs a
-stability argument, and the paper offers one" — scored 1.03 register
-+ 0.65 leak and slid through the read unexamined. The construction is
-now named in the level-2 criteria of the battery.)
+**Who rules on plumbing items when no operator is present.**
+- When `review-digest` calls the engine (its prose gate, through its `scripts/check_style.py`), the digest's own rules decide. The gate runs with `--no-plumbing`, and the digest's ledger rules govern process narration.
+- Run on its own with no operator to answer, the sweep reports every plumbing item (location, verbatim text, form, and proposed action) and leaves the text as it stands. An unattended pass never cuts or rewrites a plumbing item and never records a KEEP for one. The report is the deliverable; the operator rules when they read it.
+- Register items are still disposed of in place.
 
-**The keepers line — do not over-cut.** What was done to the data
-stays; why we explored, worried, or checked goes. "Water cells were
-masked before estimation" is a keeper — the reader needs it to know
-what the number is. "We explored a collinearity concern" is plumbing.
-And two escape-closers: "it's disclosed, so it's fine" is not a
-defence — technically-disclosed plumbing still ships only our workings;
-a true derivation's home is the technical appendix or the project
-notes, never the deliverable.
+**A passage flagged on two axes at once**, a register note and a plumb hypothesis, carries two independent signals. Give it an explicit ruling on the read, rewrite or keep; never let it slide through. One such case was a maxim-and-application hinge ("a selection needs a stability argument, and the paper offers one"); the construction is now named in the level-2 criteria of the battery.
 
-Exit 1 while any register fail stands or the register layer never ran;
-plumbing hypotheses do not move the exit — they move to the report.
-`<file-stem>.keeps.md` is the suppress record: a keep not recorded
-there re-flags and fails on the next run — "clean" means rewritten,
-consciously flagged, or ruled-and-recorded. The scan is cached while
-file and battery stand — `--rescan` after either changes.
+**The keepers line: do not over-cut.** What was done to the data stays; why we explored, worried, or checked goes.
+- "Water cells were masked before estimation" is a keeper: the reader needs it to know what the number is.
+- "We explored a collinearity concern" is plumbing.
+
+Two escape-closers:
+- "It's disclosed, so it's fine" is not a defence. Plumbing that is technically disclosed still ships only our workings.
+- A true derivation's home is the technical appendix or the project notes, never the deliverable.
+
+**Exit status and the keep record.**
+- The sweep exits 1 while any register fail stands or the register layer never ran. Plumbing hypotheses do not move the exit; they move to the report.
+- `<file-stem>.keeps.md` is the suppress record. A keep not recorded there re-flags and fails on the next run. "Clean" means rewritten, consciously flagged, or ruled and recorded.
+- The scan is cached while the file and the battery stand. Use `--rescan` after either changes.
 
 ## Where it sits
 
-- The engine is canonical here. review-digest's step-3 prose gate calls
-  it through its `scripts/check_style.py`, a shim that supplies the
-  ledger battery, the ledger's internal-field list, and `--no-plumbing`
-  (the ledger narrates the review's process by design — its no-plumbing
-  rule is the digest's own read, not this net). This skill lives inside
-  review-digest (`review-digest/ai-sweep/`), which finds the engine at
-  `ai-sweep/scripts`; to use the sweep on its own, link or copy this
-  folder into the skills directory.
-- Construction detail the plumbing axis evicts from a deliverable
-  belongs in a technical appendix or the project notes: "cut here,
-  ensure it lives in the appendix," not delete.
-- Tests for the engine's deterministic parts (the mechanical tell pass,
-  the keep record, the scanner-missing path) are in `scripts/tests/`:
-  `python3 -m pytest -q -p no:cacheprovider scripts/tests` from this
-  folder.
+- **The engine is canonical here.** review-digest's step-2 prose check calls it through its `scripts/check_style.py`, a shim that supplies the ledger battery, the ledger's internal-field list, and `--no-plumbing`. The ledger narrates the review's process by design, so its no-plumbing rule is the digest's own read, not this net.
+- **Where the folder lives.** This skill lives inside review-digest (`review-digest/ai-sweep/`), which finds the engine at `ai-sweep/scripts`. To use the sweep on its own, link or copy this folder into the skills directory.
+- **Cut, but keep it somewhere.** Construction detail that the plumbing axis evicts from a deliverable belongs in a technical appendix or the project notes: "cut here, ensure it lives in the appendix", not delete.
+- **Tests.** Tests for the engine's deterministic parts (the mechanical tell pass, the keep record, the scanner-missing path) are in `scripts/tests/`: run `python3 -m pytest -q -p no:cacheprovider scripts/tests` from this folder.

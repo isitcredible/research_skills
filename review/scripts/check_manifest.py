@@ -95,6 +95,9 @@ Checks (FAIL = exit 1):
    (> 12·SE0 and > 2.5·|b0|); and multi-unit `verdict-bearing` `subsample`
    rows (excluding single-unit LOO and measured-only subsets) lacking a paired
    interaction or Gelman–Stern difference test in their group or family.
+14. One answer to "is it finished?". Once the audit has written
+   `HANDOFF.md`, its `status:` (COMPLETE / INTERIM / BLOCKED) and the first
+   of those words under `SYNTHESIS.md`'s `## Status` heading must agree.
 
 Checks (WARN = printed, no exit change — judgment, not mechanism):
 
@@ -1061,6 +1064,26 @@ def resolve_layout(root, rel, default):
     return rel, False
 
 
+RUN_STATUS = re.compile(r"\b(COMPLETE|INTERIM|BLOCKED)\b")
+
+
+def status_agreement_check(root, fails):
+    """Check 14: SYNTHESIS.md's status and HANDOFF.md's status agree."""
+    syn, hand = root / SYNTHESIS, root / "HANDOFF.md"
+    if not (syn.is_file() and hand.is_file()):
+        return
+    hm = re.search(r"(?mi)^\s*status\s*:\s*`?(COMPLETE|INTERIM|BLOCKED)\b",
+                   hand.read_text(encoding="utf-8", errors="replace"))
+    text = syn.read_text(encoding="utf-8", errors="replace")
+    sec = re.search(r"(?ms)^##\s+Status\b(.*?)(?=^##\s|\Z)", text)
+    sm = RUN_STATUS.search(sec.group(1)) if sec else None
+    if hm and sm and hm.group(1).upper() != sm.group(1):
+        fails.append(f"{SYNTHESIS} says {sm.group(1)} under ## Status but "
+                     f"HANDOFF.md says {hm.group(1).upper()} — set both to "
+                     "the same status, so the run has one answer to whether "
+                     "it is finished")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--root", default=".")
@@ -1179,6 +1202,7 @@ def main():
     claim_ledger_sync_check(root, fails, warns)               # 11
     chain_map_check(root, a.require_chain_map, fails)         # 12
     sensitivity_discipline_check(mcols, mrows, rrows, fails, warns)  # 13
+    status_agreement_check(root, fails)                       # 14
 
     for w in warns:
         print(f"WARN {w}")

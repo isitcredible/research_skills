@@ -22,77 +22,38 @@ Modes:
     fact. A preview is never a completed digest.
 
   --stale-check — do not render; read the embedded metadata of the
-    existing DIGEST.html and report CURRENT or STALE against the files on
-    disk now, reusing the full --finalize check set (accepted-input and
-    primary hashes, HANDOFF↔manifest binding, open conflicts, open
-    finding-bearing ERRATA) so CURRENT means the delivery state would
-    still pass finalization. Exit 0 = current, 1 = stale / no metadata /
-    no digest.
+    existing DIGEST.html and report CURRENT or STALE: the ledger, a cited
+    source, the handoff manifest, or an accepted input changed since the
+    render or the handoff, or the handoff would no longer pass
+    --finalize's refusals. It does not re-run the four checks or the word
+    ceiling. Exit 0 = current, 1 = stale / no metadata / no digest.
 
-  --finalize — the completed-digest path. Refuses to render unless ALL
-    of the following hold, then renders with the metadata marked final:
+  --finalize — the completed digest. It refuses only on matters of
+    substance:
 
-      * ledger status: COMPLETE and a HANDOFF.manifest.json exists with
-        status COMPLETE, no open conflicts, and a handoff_sha256 matching
-        the HANDOFF.md on disk (rebuild it with build_manifest.py);
-      * every declared input still hashes to the manifest's recorded
-        sha256 (an accepted source that drifted refuses);
-      * every `sources:` path in the ledger resolves inside the manifest's
-        accepted input set (a declared file, or a file inside a declared
-        directory primary) — a citation to evidence the audit excluded or
-        never declared refuses;
-      * every report-class file is declared — inputs,
-        excluded-with-disposition, or a named internal instrument.
-        Report-class = every *.md at the review root (SYNTHESIS.md …)
-        plus every *-REPORT.md beneath it (review/*-REPORT.md, the
-        analysis/code-and-data/ module reports), walked with the shared
-        corpus_rules skips (work/, lit/, 04_replication_*/ …). An
-        undeclared finding-bearing file refuses: exclusion must be a
-        declared act, not a silence;
-      * no open ERRATA.md item lacks a `finding-bearing: no` field;
-      * the fact / coverage / fairness / prose gates exit clean against
-        THIS ledger revision. Where the passage scanner is unavailable
-        (PASSAGE_SCANNER unset) the sanctioned manual pass substitutes — but only with the recorded
-        ruling: `gate: manual pass — <date> — sha256:<first-12>` in
-        FAIRNESS.md / ISSUES.keeps.md respectively;
-      * the fact and coverage judgment passes declare who judged them:
-        `gate: operator|in-context — <date> — sha256:<first-12>`,
-        or `gate: fresh-context — <date> — sha256:<first-12> —
-        <saved output path>` (the fresh context's saved output must
-        exist under the review folder) in ISSUES.facts.md /
-        ISSUES.coverage.md. A pass with no declared context is a pass
-        that may not have run (Judgment-pass independence — SKILL.md).
-        Where the prose scanner itself cannot be imported (the nested
-        `ai-sweep` skill absent — ModuleNotFoundError/ImportError), the
-        style gate takes the manual-pass route like a missing scanner.
-        <first-12> is exactly the first 12 hex digits of the ledger's
-        sha256; a shorter or longer prefix is no ruling. A re-pass scoped
-        to the changes since an earlier ruled revision appends
-        `— scope: since <old-12>`, and the same file must keep the
-        ruling bound to <old-12> (marked superseded);
-      * the step-7 verify pass, run on the preview render of this
-        revision, ended work/digest/verify-pass.md (its own saved
-        output) with `gate: fresh-context|operator|in-context — <date>
-        — sha256:<first-12>`;
-      * nothing internal renders: no `sources:`, `severity-reason:`,
-        `evidence:`, `verdict:` or `status:` field line in an issue body
-        or section, and no Markdown left as literal text outside code
-        (`**`, `__`, a backtick, `](`, `<!--`). A preview prints the
-        same problems as RENDER lines without refusing.
+      * the ledger's status is not COMPLETE, or there is no finished
+        audit behind it: HANDOFF.manifest.json missing, built from an
+        older HANDOFF.md (re-run build_manifest.py), not COMPLETE, or
+        declaring open conflicts;
+      * an issue cites a `sources:` path outside the evidence the audit
+        accepted (a declared input, or a file inside a declared
+        directory primary);
+      * an open ERRATA.md item that bears on a finding (no
+        `finding-bearing: no`);
+      * any of the four check scripts (facts, coverage, fairness, prose)
+        fails on the ledger as it stands. Finalize runs them itself; a
+        check that could not reach its passage scanner is not a failure,
+        since the reader check covers that judgement;
+      * something internal would render: a `sources:`,
+        `severity-reason:`, `evidence:`, `verdict:` or `status:` line in
+        a body or section, or Markdown left as literal text outside code
+        (`**`, `__`, a backtick, `](`, `<!--`);
+      * the digest is over 4,000 rendered words excluding References.
 
-    Gate-line format, for every ruling file (ISSUES.facts.md,
-    ISSUES.coverage.md, FAIRNESS.md, ISSUES.keeps.md, the verify record),
-    one line, any of the dash forms — – -- -:
-
-      gate: fresh-context — 2026-11-17 — sha256:0123456789ab — work/digest/facts-pass.md
-      gate: fresh-context — 2026-11-17 — sha256:0123456789ab — work/digest/facts-pass-2.md — scope: since ba9876543210
-      gate: operator — 2026-11-17 — sha256:0123456789ab
-      gate: manual pass — 2026-11-17 — sha256:0123456789ab
-
-    The saved-output path is relative to the ruling file's folder (the job
-    root for the four ISSUES/FAIRNESS files); the verify record names none.
-
-    A hand-edited `status: COMPLETE` is not any of these.
+    It prints, without refusing, a NOTE for an accepted file that changed
+    since the handoff and for a report file HANDOFF.md does not mention.
+    Nothing is hash-stamped or recorded by hand: edit the ledger as often
+    as needed and run --finalize again.
 
 ISSUES.md format (strict — the parser errors, it does not guess):
 
@@ -369,25 +330,22 @@ def report_class_files(review_dir):
                                            review_dir).replace(os.sep, "/"))
     return out
 
-GATE_SCRIPTS = (("facts", "check_facts.py"),
-                ("coverage", "check_ledger_coverage.py"),
-                ("fairness", "check_fairness.py"),
-                ("style", "check_style.py"))
-MANUAL_RULING_FILE = {"facts": "ISSUES.facts.md",
-                      "coverage": "ISSUES.coverage.md",
-                      "fairness": "FAIRNESS.md",
-                      "style": "ISSUES.keeps.md"}
-PASS_MODES = ("fresh-context", "operator", "in-context", "manual pass")
+CHECK_SCRIPTS = (("facts", "check_facts.py"),
+                 ("coverage", "check_ledger_coverage.py"),
+                 ("fairness", "check_fairness.py"),
+                 ("style", "check_style.py"))
 SCANNER_MISSING = ("no passage scanner (PASSAGE_SCANNER unset",
                    "INCOMPLETE: the register layer never ran")
-# The prose gate imports its engine from the nested ai-sweep skill; an
+# The prose check imports its engine from the nested ai-sweep skill; an
 # absent engine surfaces as an import error, the same "scanner missing"
-# condition as an absent passage scanner — for that gate only.
+# condition as an absent passage scanner — for that check only.
 IMPORT_MISSING = ("ModuleNotFoundError", "ImportError")
-# A standing failure in a gate's output: the "FAIL:" summary block, or a
-# worklist line ("  FAIL  L12 …", as the style shim prints its ledger
-# tells with no summary block). Either blocks the manual-pass route.
+# A standing failure in a check's output: the "FAIL:" summary block, or a
+# worklist line ("  FAIL  L12 …").
 FAIL_LINE = re.compile(r"FAIL:|^\s*FAIL\s", re.M)
+# The whole digest, excluding References, must fit in this many rendered
+# words before --finalize will write it.
+WORD_CEILING = 4000
 
 
 def sha256_file(path):
@@ -432,66 +390,6 @@ def parse_errata(path):
     return blocked
 
 
-SCOPE = re.compile(r"scope\s*:\s*since\s+(?:sha256\s*:\s*)?([0-9a-f]+)\b", re.I)
-
-
-def gate_record(path, ledger_sha, modes, self_record=False):
-    """A `gate: <mode> — <date> — sha256:<first-12>` ruling bound to THIS
-    ledger revision — exactly the first 12 hex digits of its sha256. An
-    unbound or stale-revision claim is no ruling. A `fresh-context` ruling
-    must also name the fresh context's saved output — `… —
-    sha256:<first-12> — <path>` — and that path must exist (relative to
-    the ruling file's folder): a fresh context that left no output is
-    unverifiable. With self_record the ruling file IS the fresh context's
-    saved output (the step-7 verify record), so no path is needed.
-
-    A re-pass after a ledger edit may be scoped to the changes: its line
-    then carries `— scope: since <old-12>`, and the same file must keep
-    the ruling it extends — a gate line bound to <old-12>, normally
-    marked superseded — so the chain back to a whole-ledger pass stays on
-    record. A scope naming a revision with no ruling in the file is no
-    ruling."""
-    if not os.path.isfile(path):
-        return False
-    base = os.path.dirname(path) or "."
-    pat = re.compile(
-        r"gate\s*:\s*(%s)\b.*?sha256\s*:\s*([0-9a-f]+)\b"
-        r"(?:\s*(?:—|–|--|-)\s*`?([^\s`]+)`?)?" % "|".join(modes),
-        re.I)
-    lines = open(path, encoding="utf-8", errors="replace").read().splitlines()
-    ruled = set()
-    for l in lines:
-        m = re.search(r"gate\s*:.*?sha256\s*:\s*([0-9a-f]+)\b", l, re.I)
-        if m and len(m.group(1)) == 12:
-            ruled.add(m.group(1).lower())
-    for line in lines:
-        m = pat.search(line)
-        if not (m and len(m.group(2)) == 12
-                and ledger_sha.startswith(m.group(2).lower())):
-            continue
-        if m.group(1).lower() == "fresh-context" and not self_record:
-            out = m.group(3)
-            if out and out.lower().startswith("scope:"):
-                out = None
-            if not (out and os.path.isfile(os.path.join(base, out))):
-                continue
-        sc = SCOPE.search(line)
-        if sc and not (len(sc.group(1)) == 12
-                       and sc.group(1).lower() in ruled
-                       and sc.group(1).lower() != m.group(2).lower()):
-            continue
-        return True
-    return False
-
-
-def manual_pass_recorded(path, ledger_sha):
-    """A `gate: manual pass — <date> — sha256:<first-12>` ruling — the
-    sanctioned substitute when the passage scanner is unavailable."""
-    return gate_record(path, ledger_sha, ("manual pass",))
-
-
-VERIFY_RECORD = "work/digest/verify-pass.md"
-VERIFY_MODES = ("fresh-context", "operator", "in-context")
 INTERNAL_FIELD = re.compile(
     r"(?m)^[ \t]*(sources|severity-reason|evidence|verdict|status)[ \t]*:")
 SIG_STARS = re.compile(r"(?<=[0-9)%])\*{1,3}")
@@ -556,14 +454,11 @@ def _rendered_words(raw):
     return len(txt.split())
 
 
-BODY_WORD_CAPS = {"critical": 300, "high": 300, "medium": 220, "low": 180}
-
-
 def digest_warnings(issues, sections):
-    """Return (total_words, warnings) checking digestibility targets:
-    section lengths, per-issue body lengths by severity, missing or
-    overlong one-line summaries, and whole-digest word count (excluding
-    References). Advisory only — never blocks rendering."""
+    """Return (total_words, warnings): section lengths, missing or
+    overlong one-line summaries, and the whole-digest word count
+    (excluding References). Advisory here; --finalize separately refuses
+    a digest over WORD_CEILING."""
     warnings = []
     sum_w = _rendered_words(sections.get("Summary", ""))
     asmt_w = _rendered_words(sections.get("Assessment", ""))
@@ -577,16 +472,10 @@ def digest_warnings(issues, sections):
     total = sum_w + asmt_w
     for iss in issues:
         f = iss["fields"]
-        sev_key = re.split(r"[–\-/]", f["severity"])[0].strip().lower()
-        cap = BODY_WORD_CAPS.get(sev_key, 300)
         bw = _rendered_words(iss["body_raw"])
         sw = len(f["summary"].split()) if f.get("summary") else 0
         tw = len(iss["title"].split())
         total += tw + sw + bw
-        if bw > cap:
-            warnings.append(
-                f"issue #{iss['rank']} ({f['severity']}) body is {bw} words "
-                f"(target <= {cap})")
         if not f.get("summary"):
             warnings.append(
                 f"issue #{iss['rank']} omits one-line 'summary:' field")
@@ -594,93 +483,61 @@ def digest_warnings(issues, sections):
             warnings.append(
                 f"issue #{iss['rank']} 'summary:' is {sw} words "
                 "(keep to one crisp sentence, <= 30 words)")
-    if total > 4000:
+    if total > WORD_CEILING:
         warnings.append(
-            f"total rendered prose is {total:,} words excluding References "
-            "(target 1,500–3,500; cut repetition and secondary detail)")
+            f"total rendered prose is {total:,} words excluding References; "
+            f"--finalize refuses over {WORD_CEILING:,} (target 1,500–3,500: "
+            "merge coupled issues, cut repetition and secondary detail)")
     return total, warnings
 
 
-def verify_recorded(review_dir, ledger_sha, refusals):
-    """Step 7's verify pass reads the preview render and must have ruled
-    on THIS ledger revision before the final render: its record
-    (work/digest/verify-pass.md, the pass's own saved output) ends with
-    `gate: fresh-context|operator|in-context — <date> — sha256:<first-12>`."""
-    path = os.path.join(review_dir, VERIFY_RECORD)
-    if not gate_record(path, ledger_sha, VERIFY_MODES, self_record=True):
-        refusals.append(
-            "verify pass not recorded for this ledger revision — run step 7 "
-            "on the preview render and end "
-            f"{VERIFY_RECORD} with 'gate: fresh-context — <date> — "
-            f"sha256:{ledger_sha[:12]}'")
-
-
-def run_gates(ledger, review_dir, manifest_path, refusals):
-    """Run the four gate scripts against THIS ledger revision; record
-    outcomes. A gate that cannot run for want of the passage scanner is
-    covered only by a recorded manual-pass ruling — anything else is a
-    refusal. For the sweeps that leave no re-checkable artifact (facts,
-    coverage), a green exit is not enough: the judgment pass that worked
-    the worklist must declare its context — fresh-context | operator |
-    in-context — bound to this revision (Judgment-pass independence)."""
-    ledger_sha = sha256_file(ledger)
+def run_checks(ledger, manifest_path, refusals, notes):
+    """Run the four check scripts on the ledger as it stands. A check that
+    fails refuses finalization. A check that could not run its passage
+    scanner (or, for prose, its ai-sweep engine) is not a failure: the
+    reader check covers that judgement, and a note says so. Nothing is
+    recorded or hash-bound: the scripts take seconds, so finalize simply
+    runs them again on whatever the ledger now says."""
     results = {}
-    for name, script in GATE_SCRIPTS:
+    for name, script in CHECK_SCRIPTS:
         cmd = [sys.executable, os.path.join(HERE, script), ledger]
-        if name in ("facts", "coverage"):
-            cmd += ["--manifest", manifest_path] if manifest_path else []
+        if name in ("facts", "coverage") and manifest_path:
+            cmd += ["--manifest", manifest_path]
         try:
             r = subprocess.run(cmd, capture_output=True, text=True,
                                timeout=3600)
         except subprocess.TimeoutExpired:
-            refusals.append(f"{name} gate timed out — never certify "
-                            "over an unfinished check")
+            refusals.append(f"the {name} check did not finish within an "
+                            "hour")
             continue
         out = r.stdout + r.stderr
         if r.returncode == 0:
-            results[name] = "exit-0"
+            results[name] = "clean"
             continue
         scanner_down = (any(sig in out for sig in SCANNER_MISSING)
                         or (name == "style"
                             and any(sig in out for sig in IMPORT_MISSING)))
         if scanner_down and not FAIL_LINE.search(out):
-            rulings = os.path.join(review_dir, MANUAL_RULING_FILE[name])
-            if manual_pass_recorded(rulings, ledger_sha):
-                results[name] = "manual pass (recorded)"
-            else:
-                refusals.append(
-                    f"{name} gate: scanner unavailable and no manual "
-                    f"ruling for this ledger revision — after the manual "
-                    f"pass record 'gate: manual pass — <date> — "
-                    f"sha256:{ledger_sha[:12]}' in "
-                    f"{MANUAL_RULING_FILE[name]}")
-        else:
-            tail = [l for l in out.strip().splitlines() if l][-4:]
-            refusals.append(f"{name} gate fails for this ledger revision "
-                            f"({script} exit {r.returncode}):")
-            refusals += [f"    {l}" for l in tail]
-    for name in ("facts", "coverage"):
-        if results.get(name) is None:
+            results[name] = "clean (no passage scanner)"
+            notes.append(f"the {name} check ran without its passage "
+                         "scanner; the reader check covers that judgement")
             continue
-        rulings = os.path.join(review_dir, MANUAL_RULING_FILE[name])
-        if not gate_record(rulings, ledger_sha, PASS_MODES):
-            refusals.append(
-                f"{name} judgment pass undeclared for this ledger "
-                "revision — record who judged the worklist: 'gate: "
-                "operator|in-context — <date> — "
-                f"sha256:{ledger_sha[:12]}' (fresh-context adds "
-                "' — <saved output path>') in "
-                f"{MANUAL_RULING_FILE[name]}")
-            results[name] += " — no declared judging context"
+        tail = [l for l in out.strip().splitlines() if l][-4:]
+        refusals.append(f"the {name} check fails ({script} exit "
+                        f"{r.returncode}):")
+        refusals += [f"    {l}" for l in tail]
     return results
 
 
 def finalize_checks(src, review_dir, issues, manifest_path,
                     require_complete=True):
-    """Refusal list for --finalize. An empty list means the handoff is
-    current, the accepted set is intact, and nothing finding-bearing is
-    undeclared."""
-    refusals = []
+    """(manifest, refusals, notes) for --finalize. Refusals are matters of
+    substance: no finished audit behind the digest, a citation to
+    evidence the audit did not accept, an open upstream error that bears
+    on a finding. Drift in an accepted file since the handoff, and report
+    files the handoff does not mention, are notes: worth a look, never a
+    reason to stop."""
+    refusals, notes = [], []
     man = None
     if not manifest_path or not os.path.isfile(manifest_path):
         refusals.append("no audit handoff — HANDOFF.manifest.json is "
@@ -717,16 +574,12 @@ def finalize_checks(src, review_dir, issues, manifest_path,
                     lsha, n = dir_listing_sha256(p)
                     if (lsha != rec.get("listing_sha256")
                             or n != rec.get("entries")):
-                        refusals.append(f"primary input set changed since "
-                                        f"the handoff: {rel} — membership "
-                                        "drift in a declared dependency")
+                        notes.append(f"files in {rel} changed since the "
+                                     "handoff")
             elif not os.path.isfile(p):
                 refusals.append(f"accepted input missing: {rel}")
             elif sha256_file(p) != rec.get("sha256"):
-                kind = "primary" if rec.get("primary") else "input"
-                refusals.append(f"accepted {kind} changed since the "
-                                f"handoff: {rel} — the digest would "
-                                "certify a revision nobody accepted")
+                notes.append(f"{rel} changed since the handoff")
         inputs = set(man.get("inputs", {}))
         excluded = set(man.get("excluded", {}))
         dir_inputs = tuple(rel.rstrip("/") + "/" for rel, rec
@@ -744,15 +597,13 @@ def finalize_checks(src, review_dir, issues, manifest_path,
             if (name in inputs or name in excluded
                     or name.startswith(dir_inputs)):
                 continue
-            refusals.append(f"undeclared report-class file: {name} — "
-                            "declare it an input or an exclusion in "
-                            "HANDOFF.md")
+            notes.append(f"{name} is not mentioned in HANDOFF.md")
         errata = os.path.join(review_dir, "ERRATA.md")
         if os.path.isfile(errata):
             for title in parse_errata(errata):
-                refusals.append(f"open ERRATA item blocks completion: "
+                refusals.append("an open upstream error bears on a finding: "
                                 f"{title}")
-    return man, refusals
+    return man, refusals, notes
 
 
 def stale_check(src, out, review_dir):
@@ -792,12 +643,11 @@ def stale_check(src, out, review_dir):
             problems.append("manifest missing")
         elif sha256_file(mpath) != msha:
             problems.append("manifest changed since this render")
-    # Structural staleness — reuse finalization's checks so CURRENT means
-    # the delivery state would still pass --finalize: accepted-input and
-    # primary hashes, the HANDOFF↔manifest binding, open conflicts, and
-    # open finding-bearing ERRATA — not merely that the cited files stand.
-    # (Probed and found missing: a changed accepted script, a changed
-    # HANDOFF.md, or a new open ERRATA item once returned CURRENT.)
+    # Structural staleness — reuse finalization's handoff checks: the
+    # HANDOFF↔manifest binding, open conflicts, open finding-bearing ERRATA,
+    # and (here, though finalize only notes it) any accepted input that
+    # changed since the handoff. CURRENT does not re-run the four check
+    # scripts or the word ceiling; --finalize does.
     try:
         _, stale_issues, _ = parse(src)
     except SystemExit as exc:
@@ -808,10 +658,11 @@ def stale_check(src, out, review_dir):
             problems.append(f"cited source unresolved — issue #{rank}: "
                             f"{fname} ({note})")
         if os.path.isfile(mpath) or meta.get("mode") == "final":
-            _, refusals = finalize_checks(
+            _, refusals, notes = finalize_checks(
                 src, review_dir, stale_issues, mpath,
                 require_complete=(meta.get("mode") == "final"))
             problems += refusals
+            problems += [n for n in notes if "changed since the handoff" in n]
         else:
             errata = os.path.join(review_dir, "ERRATA.md")
             if os.path.isfile(errata):
@@ -1098,7 +949,7 @@ def main():
         or finalize_mode else None
     ledger_sha = sha256_file(src)
 
-    mode, gate_results = "preview", {}
+    mode, check_results, notes = "preview", {}, []
     total_words, len_warns = digest_warnings(issues, sections)
     if not finalize_mode:
         for prob in render_problems(issues, sections):
@@ -1110,23 +961,25 @@ def main():
             die("--finalize cannot be combined with --no-source-check")
         if meta["status"] != "COMPLETE":
             die(f"finalize refuses: ledger status is {meta['status']!r} "
-                "— an INTERIM or BLOCKED review renders only as a "
-                "bounded preview, never a completed digest")
-        man, refusals = finalize_checks(src, review_dir, issues,
-                                        manifest_path)
+                "— an unfinished or blocked review renders only as a "
+                "preview, never a completed digest")
+        man, refusals, notes = finalize_checks(src, review_dir, issues,
+                                               manifest_path)
         if man is not None:
-            gate_results = run_gates(src, review_dir, manifest_path,
-                                     refusals)
-            verify_recorded(review_dir, ledger_sha, refusals)
+            check_results = run_checks(src, manifest_path, refusals, notes)
         refusals += render_problems(issues, sections)
+        if total_words > WORD_CEILING:
+            refusals.append(f"the digest is {total_words:,} words excluding "
+                            f"References; the ceiling is {WORD_CEILING:,}")
+        for n in notes:
+            print(f"  NOTE — {n}", file=sys.stderr)
         if refusals:
             print("FINALIZE REFUSED:", file=sys.stderr)
             for r in refusals:
                 print(f"  - {r}", file=sys.stderr)
             sys.exit(1)
         mode = "final"
-        print("handoff current, gates green for this ledger revision — "
-              "rendering final digest")
+        print("rendering final digest")
 
     source_shas = {}
     for iss in issues:
@@ -1145,9 +998,9 @@ def main():
         fh.write(html_doc)
     print(f"wrote {out} ({len(issues)} issues, {total_words:,} words, "
           f"{len(html_doc)/1024:.0f} KB) [{mode}]")
-    if gate_results:
-        print("gates: " + "; ".join(f"{k} {v}"
-                                    for k, v in gate_results.items()))
+    if check_results:
+        print("checks: " + "; ".join(f"{k} {v}"
+                                     for k, v in check_results.items()))
 
 
 if __name__ == "__main__":

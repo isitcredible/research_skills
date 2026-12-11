@@ -3,8 +3,8 @@
 
 Not a verdict — a worklist. The sweep prints every quoted span and every
 number-bearing sentence in the ledger beside the corpus lines where the
-same wording or value appears, so the judgment pass (see SKILL.md,
-"Fact-check gate") can confirm each number attaches to the right
+same wording or value appears, so the digest's reader check (SKILL.md,
+step 4) can confirm each number attaches to the right
 quantity — level vs growth rate, % vs percentage points, index vs gap —
 and each quote is genuinely verbatim.
 
@@ -71,13 +71,14 @@ ISSUES.facts.md, the judgment pass's record, holds three kinds of line:
     from the flagged line, plus the reason (a backticked phrase of that
     length anywhere in the file acts as a ruling — keep ledger wording
     out of backticks unless it is one);
-  - the gate line, which this script never reads; render_digest.py
-    --finalize checks it (format in its docstring):
-      gate: fresh-context — <date> — sha256:<first-12> — <saved output path>
-      gate: operator|in-context — <date> — sha256:<first-12>
-    with `— scope: since <old-12>` appended on a re-pass scoped to the
-    changes since an earlier ruled revision.
-Exit 0 from this script says nothing about the gate line.
+
+Large data files are left out of the corpus so the sweep fits in memory
+on a big deposit: by default any .csv, .tsv or .json over 5 MB and any
+file over 25 MB (--max-mb DATA,ANY to change both, e.g. --max-mb 50,200;
+--max-mb 0,0 for no limit). Every skipped file is listed in a NOTE. A
+digest number should resolve in a log, a results table or a report; one
+that resolves only inside a large data file is a sign the issue cites
+raw data where it should cite a computed result.
 """
 import argparse
 import fnmatch
@@ -176,8 +177,23 @@ def decimals(s):
     return len(s.split(".")[1]) if "." in s else 0
 
 
-def corpus_lines(review_dir, ledger_path):
-    """[(relpath, lineno, raw_line)] for every corpus file."""
+DATA_EXT = {".csv", ".tsv", ".json"}
+
+
+def too_big(path, ext, max_data_mb, max_any_mb):
+    try:
+        mb = os.path.getsize(path) / 1e6
+    except OSError:
+        return False
+    if max_any_mb and mb > max_any_mb:
+        return True
+    return bool(max_data_mb and ext in DATA_EXT and mb > max_data_mb)
+
+
+def corpus_lines(review_dir, ledger_path, max_data_mb=5, max_any_mb=25,
+                 skipped=None):
+    """[(relpath, lineno, raw_line)] for every corpus file, leaving out
+    files over the size limits (their paths appended to `skipped`)."""
     out = []
     for root, dirs, names in os.walk(review_dir):
         dirs[:] = [d for d in dirs
@@ -189,9 +205,14 @@ def corpus_lines(review_dir, ledger_path):
             if (os.path.abspath(p) == os.path.abspath(ledger_path)
                     or name == "DIGEST.html" or name.startswith(".")):
                 continue
-            if os.path.splitext(name)[1].lower() not in CORPUS_EXT:
+            ext = os.path.splitext(name)[1].lower()
+            if ext not in CORPUS_EXT:
                 continue
             rel = os.path.relpath(p, review_dir)
+            if too_big(p, ext, max_data_mb, max_any_mb):
+                if skipped is not None:
+                    skipped.append(rel)
+                continue
             try:
                 with open(p, encoding="utf-8", errors="replace") as f:
                     for i, raw in enumerate(f, 1):
@@ -329,6 +350,8 @@ def main():
     ap.add_argument("--no-manifest", action="store_true",
                     help="ignore any manifest — presence-in-corpus mode")
     ap.add_argument("--warn-only", action="store_true")
+    ap.add_argument("--max-mb", default="5,25",
+                    help="size limits in MB: DATA,ANY (default 5,25; 0 = none)")
     a = ap.parse_args()
     ledger = a.ledger
     review_dir = a.review_dir or os.path.dirname(ledger) or "."
@@ -338,7 +361,17 @@ def main():
     rulings = load_rulings(ledger)
 
     body = ledger_lines(ledger)
-    corpus = corpus_lines(review_dir, ledger)
+    try:
+        max_data_mb, max_any_mb = (float(x) for x in a.max_mb.split(","))
+    except ValueError:
+        sys.exit("check_facts: --max-mb takes DATA,ANY, e.g. 5,25")
+    skipped = []
+    corpus = corpus_lines(review_dir, ledger, max_data_mb, max_any_mb,
+                          skipped)
+    if skipped:
+        print(f"NOTE: {len(skipped)} large file(s) left out of the corpus "
+              f"(limits {a.max_mb} MB): " + ", ".join(skipped[:20])
+              + (" …" if len(skipped) > 20 else ""))
 
     # quotes resolve against primary sources only — never the review's
     # own prose; numbers (below) use the whole corpus
@@ -524,13 +557,12 @@ def main():
         for f in fails:
             print("  -", f)
     else:
-        print("sweep clean — now run the judgment pass over the contexts "
+        print("sweep clean — the reader check still judges the contexts "
               "above: does each number attach to the same quantity in the "
               "ledger and in the corpus line shown? The sweep resolves "
-              "values and quotes — not inferences: a clean exit says "
-              "nothing about name/specification attributions or whether "
-              "a ratio is written as a bound (ISSUES.facts.md carries "
-              "those dispositions)")
+              "values and quotes, not inferences: a clean exit says "
+              "nothing about name or specification attributions or "
+              "whether a ratio is written as a bound")
     sys.exit(0 if (warn_only or not fails) else 1)
 
 

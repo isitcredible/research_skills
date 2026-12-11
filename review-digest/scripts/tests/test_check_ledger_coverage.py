@@ -99,14 +99,15 @@ def test_intake_progress_and_skipped_dirs_not_undeclared(tmp_path):
     assert rc == 0, out
 
 
-def test_report_outside_skipped_dirs_still_undeclared(tmp_path):
+def test_finding_in_undeclared_report_is_an_ordinary_obligation(tmp_path):
     write(tmp_path, {
         "ISSUES.md": ledger(),
         "HANDOFF.manifest.json": json.dumps({"inputs": {}, "excluded": {}}),
         "review/claims-REPORT.md":
             "## Findings\n\n### F1. Something important is wrong here\nbody\n"})
     rc, out = run("check_ledger_coverage.py", tmp_path / "ISSUES.md")
-    assert "undeclared" in out and rc == 1
+    assert "undeclared-source" not in out
+    assert "F1" in out and rc == 1  # unruled, like any finding
 
 
 # ---- 5. truth ledger: defaults and departures ---------------------------------

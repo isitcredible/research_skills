@@ -177,3 +177,28 @@ def test_references_numbers_not_swept_but_quotes_checked(tmp_path):
                      + refs.replace("'A paper'", '"A paper never printed"')})
     rc, out = run("check_facts.py", tmp_path / "ISSUES.md", "--no-manifest")
     assert rc == 1 and "not found verbatim" in out
+
+
+# ---- large data files are left out of the corpus, and the sweep says so ----
+def test_large_data_file_left_out_with_a_note(tmp_path):
+    write(tmp_path, {"ISSUES.md": ledger(issue(1, "Number check", "High",
+                                               "The estimate is 0.437.")),
+                     "work/data/big.csv": "value\n0.437\n" + "9.9\n" * 200,
+                     "work/logs/run.log": "estimate 0.437\n"})
+    # a tiny data limit makes the CSV "large"; the log still resolves the number
+    rc, out = run("check_facts.py", tmp_path / "ISSUES.md", "--no-manifest",
+                  "--max-mb", "0.0001,0")
+    assert "NOTE: 1 large file(s) left out" in out and "big.csv" in out
+    assert rc == 0, out
+
+
+def test_number_only_in_a_large_data_file_does_not_resolve(tmp_path):
+    write(tmp_path, {"ISSUES.md": ledger(issue(1, "Number check", "High",
+                                               "The estimate is 0.437.")),
+                     "work/data/big.csv": "value\n0.437\n" + "9.9\n" * 200})
+    rc, _ = run("check_facts.py", tmp_path / "ISSUES.md", "--no-manifest",
+                "--max-mb", "0.0001,0")
+    assert rc == 1
+    rc, out = run("check_facts.py", tmp_path / "ISSUES.md", "--no-manifest",
+                  "--max-mb", "0,0")
+    assert rc == 0, out

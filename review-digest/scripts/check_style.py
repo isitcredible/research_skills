@@ -26,6 +26,14 @@ A ledger-specific mechanical layer runs after the engine:
      execution globally; a legitimate mention of a tool the reviewed
      paper itself studied takes a recorded keep in `<stem>.keeps.md`.
 
+A last layer prints plain-language NOTES that never change the exit
+code: review-internal IDs (claim and finding numbers such as CL08, F14,
+E2), record labels and status words (INTERIM, STANDS, FOR-AUDIT-REVIEW,
+unverified-here), gate and check talk, and claim-count scorecards ("Of
+the 39 claims assessed, 6 hold"). Each is something a reader cannot
+use. Rewrite the sentence in words about the paper; no keep is needed
+or read for a note.
+
 Each rendered line is split into clauses; a clause carrying a
 verification lexeme (verif*, reproduc*, replicat* verb forms, recover*,
 regenerat*) fails unless the clause negates it — and a universal
@@ -199,6 +207,62 @@ def plumbing_flags(path):
     return flags
 
 
+# Plain-language notes: never failures, never kept — rewrite or leave.
+INTERNAL_ID = re.compile(
+    r"\b(?:CL|CH|CTL|DID|EXP|PAN|QM|RDD|SCL|SSH|SN|SC|TH|TS|WA|XS|IV|"
+    r"[PCLDFE])\d{1,3}[a-z]?\b")
+RECORD_LABEL = re.compile(
+    r"\b(?:COMPLETE|INTERIM|BLOCKED|NOT_APPLICABLE|NOT_RUN|NONREPRODUCED|"
+    r"PROXY|TRUSTWORTHY|UNSOUND|STANDS(?: WITH CHANGES)?|WRONG|"
+    r"FOR-AUDIT-REVIEW|FOR-OPERATOR|OPEN)\b|"
+    r"\b(?:unverified-here|finding-bearing|claim[- ]ledger|truth ledger|"
+    r"ledger rows?|claim rows?|headline rows?)\b")
+CHECK_TALK = re.compile(
+    r"\b(?:gates?|gate lines?|passed (?:the|all|every) (?:checks?|gates?)|"
+    r"(?:the|this) (?:audit|verdict|challenge|claims) stage|"
+    r"(?:the|this) review (?:found|confirmed|checked|ruled|re-ran|reran))\b",
+    re.I)
+SCORECARD = re.compile(
+    r"\b(?:of (?:the )?\d+ (?:headline |supporting |load-bearing )?claims|"
+    r"\d+ (?:of \d+ )?(?:headline |supporting )?claims? "
+    r"(?:assessed|hold|are|were|do)|"
+    r"\d+ (?:hold|narrower|not established)\b)", re.I)
+PLAIN_CHECKS = (
+    (INTERNAL_ID, "review-internal ID — name the thing in words"),
+    (RECORD_LABEL, "record label or status word — say what it means for "
+                   "the paper"),
+    (CHECK_TALK, "talk about checks or review stages — state the finding "
+                 "about the paper"),
+    (SCORECARD, "claim-count scorecard — say in words which claims stand "
+                "and which do not"),
+)
+
+
+def plain_notes(path):
+    """(lineno, reason, excerpt) plain-language notes on rendered lines
+    (skipping ## References). Never failures."""
+    skip_re = re.compile(r"^\s*(?:" + SKIP_FIELDS + r")\s*:", re.I)
+    internal, lines = internal_lines(path, skip_re)
+    notes = []
+    fence = in_refs = False
+    for i, ln in enumerate(lines, 1):
+        stripped = ln.strip()
+        if stripped.startswith("```"):
+            fence = not fence
+            continue
+        if fence:
+            continue
+        if stripped.startswith("## "):
+            in_refs = bool(re.match(r"^##\s+references\b", stripped, re.I))
+        if in_refs or i in internal or not stripped:
+            continue
+        for rx, reason in PLAIN_CHECKS:
+            m = rx.search(ln)
+            if m:
+                notes.append((i, reason, norm_excerpt(m.group(0))))
+    return notes
+
+
 def norm_line(s):
     s = re.sub(r"[*_]", "", s)
     return re.sub(r"\s+", " ", s).strip()
@@ -268,6 +332,11 @@ def main():
               "wording in `backticks` with a one-line reason in "
               "<ledger-stem>.keeps.md beside the ledger — an unrecorded "
               "keep re-flags and fails.")
+    notes = plain_notes(target) if target else []
+    if notes:
+        print("\n== PLAIN-LANGUAGE NOTES (do not affect the exit code) ==")
+        for lo, reason, excerpt in notes:
+            print(f"  NOTE  L{lo} {reason}: {excerpt}")
     sys.exit(0 if (warn_only or (rc == 0 and not flags)) else 1)
 
 

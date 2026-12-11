@@ -60,8 +60,9 @@ Usage:
 Requires the operator's passage scanner: PASSAGE_SCANNER names an
 executable taking `<scanner> scan FILE --questions BATTERY --output DIR
 --chunk-chars N --overlap N` and writing manifest.json, summary.json and
-judgments/ under DIR. Unset or not executable, the gate exits with the
-scanner-missing message and the manual pass substitutes. Scan output is cached under the ledger's
+judgments/ under DIR. Unset or not executable, the check exits 1 with the
+scanner-missing message, and the digest's reader check reads the ledger for
+motive and intent instead; render_digest.py --finalize accepts that exit. Scan output is cached under the ledger's
 `.fairness-scan/` and reused while the file is unchanged.
 --scan-dir is a CACHE dir the script owns: a `.check-fairness-owned`
 marker file gates every deletion — a non-empty dir without it is never
@@ -309,8 +310,9 @@ def run_scan(ledger, questions, scan_dir, chunk_chars, overlap, rescan,
                 return cand
     if not SCANNER:
         sys.exit("no passage scanner (PASSAGE_SCANNER unset or not "
-                 "executable) — the fairness sweep cannot scan; run the fairness judgment pass over the "
-                 "ledger manually per SKILL.md — never skip it.")
+                 "executable) — the fairness sweep cannot scan; the "
+                 "digest's reader check must read every sentence for "
+                 "motive and intent instead (SKILL.md, step 4).")
     out_dir = _writable_scan_dir(scan_dir)
     manifest_p = os.path.join(out_dir, "manifest.json")
     summary_p = os.path.join(out_dir, "summary.json")

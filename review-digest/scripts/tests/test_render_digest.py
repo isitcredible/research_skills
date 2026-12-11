@@ -1,5 +1,5 @@
-"""render_digest.py — shared ignore list, import-error scanner route,
-fresh-context output path, docstring layout."""
+"""render_digest.py — shared ignore list, the check runner, finalize's
+refusals and notes, the word ceiling, docstring layout."""
 import hashlib
 import json
 
@@ -24,11 +24,12 @@ def test_intake_progress_validation_not_undeclared(tmp_path):
     sha = hashlib.sha256((tmp_path / "HANDOFF.md").read_bytes()).hexdigest()
     write(tmp_path, {"HANDOFF.manifest.json": json.dumps(
         {"handoff_sha256": sha, "status": "COMPLETE", "inputs": {}, "excluded": {}})})
-    _, refusals = rd.finalize_checks(str(tmp_path / "ISSUES.md"), str(tmp_path), [],
-                                     str(tmp_path / "HANDOFF.manifest.json"))
-    undeclared = [r for r in refusals if "undeclared report-class" in r]
-    assert undeclared == ["undeclared report-class file: notes.md — declare it an "
-                          "input or an exclusion in HANDOFF.md"]
+    _, refusals, notes = rd.finalize_checks(
+        str(tmp_path / "ISSUES.md"), str(tmp_path), [],
+        str(tmp_path / "HANDOFF.manifest.json"))
+    assert refusals == []
+    assert [n for n in notes if "not mentioned" in n] == [
+        "notes.md is not mentioned in HANDOFF.md"]
 
 
 def _refusals(tmp_path, files, inputs=(), excluded=()):
@@ -38,9 +39,11 @@ def _refusals(tmp_path, files, inputs=(), excluded=()):
            "inputs": {p: {"sha256": rd.sha256_file(str(tmp_path / p))} for p in inputs},
            "excluded": {p: {"disposition": "superseded", "evidence": "x"} for p in excluded}}
     write(tmp_path, {"HANDOFF.manifest.json": json.dumps(man)})
-    _, refusals = rd.finalize_checks(str(tmp_path / "ISSUES.md"), str(tmp_path), [],
-                                     str(tmp_path / "HANDOFF.manifest.json"))
-    return [r for r in refusals if "undeclared report-class" in r]
+    _, refusals, notes = rd.finalize_checks(
+        str(tmp_path / "ISSUES.md"), str(tmp_path), [],
+        str(tmp_path / "HANDOFF.manifest.json"))
+    assert refusals == []  # an unmentioned report is a note, never a refusal
+    return [n for n in notes if "not mentioned" in n]
 
 
 LAYOUT = {"SYNTHESIS.md": "s", "review/claims-REPORT.md": "c",
@@ -52,15 +55,14 @@ LAYOUT = {"SYNTHESIS.md": "s", "review/claims-REPORT.md": "c",
           "lit/review-REPORT.md": "skipped dir"}
 
 
-def test_undeclared_module_report_refuses(tmp_path):
+def test_unmentioned_module_report_is_a_note(tmp_path):
     undeclared = _refusals(tmp_path, LAYOUT,
                            inputs=("SYNTHESIS.md", "review/claims-REPORT.md"))
-    assert undeclared == ["undeclared report-class file: "
-                          "analysis/code-and-data/iv-REPORT.md — declare it an "
-                          "input or an exclusion in HANDOFF.md"]
+    assert undeclared == ["analysis/code-and-data/iv-REPORT.md is not "
+                          "mentioned in HANDOFF.md"]
 
 
-def test_all_subtree_reports_undeclared_refuse(tmp_path):
+def test_all_unmentioned_subtree_reports_are_notes(tmp_path):
     undeclared = _refusals(tmp_path, LAYOUT)
     assert len(undeclared) == 3
     for p in ("SYNTHESIS.md", "review/claims-REPORT.md",
@@ -77,30 +79,9 @@ def test_declared_reports_pass(tmp_path):
                              "analysis/code-and-data/iv-REPORT.md")) == []
 
 
-# ---- fresh-context rulings must name an existing saved output ------------
-@pytest.mark.parametrize("line,ok", [
-    (f"gate: fresh-context — 2026-10-10 — sha256:{SHA[:12]} — work/fresh/out.md", True),
-    (f"gate: fresh-context — 2026-10-10 — sha256:{SHA[:12]} — `work/fresh/out.md`", True),
-    (f"gate: fresh-context — 2026-10-10 — sha256:{SHA[:12]} — work/fresh/missing.md", False),
-    (f"gate: fresh-context — 2026-10-10 — sha256:{SHA[:12]}", False),
-    (f"gate: operator — 2026-10-10 — sha256:{SHA[:12]}", True),
-    (f"gate: in-context — 2026-10-10 — sha256:{SHA[:12]}", True),
-    ("gate: operator — 2026-10-10 — sha256:ffffffffffff", False),
-    (f"gate: operator — 2026-10-10 — sha256:{SHA[:1]}", False),
-    (f"gate: operator — 2026-10-10 — sha256:{SHA[:11]}", False),
-    (f"gate: operator — 2026-10-10 — sha256:{SHA[:13]}", False),
-    (f"gate: operator — 2026-10-10 — sha256:{SHA}", False),
-    (f"gate: manual pass — 2026-10-10 — sha256:{SHA[:4]}", False),
-])
-def test_gate_record(tmp_path, line, ok):
-    write(tmp_path, {"work/fresh/out.md": "fresh-context worklist output\n",
-                     "ISSUES.facts.md": line + "\n"})
-    assert rd.gate_record(str(tmp_path / "ISSUES.facts.md"), SHA, rd.PASS_MODES) is ok
-
-
-# ---- an absent prose engine takes the manual-pass route --------------------
-def fake_gates(tmp_path, style_body, facts_body="import sys; sys.exit(0)"):
-    d = tmp_path / "fakegates"
+# ---- the check runner: failures refuse, a missing scanner does not ---------
+def fake_checks(tmp_path, style_body, facts_body="import sys; sys.exit(0)"):
+    d = tmp_path / "fakechecks"
     write(d, {"check_facts.py": facts_body,
               "check_ledger_coverage.py": "import sys; sys.exit(0)",
               "check_fairness.py": "import sys; sys.exit(0)",
@@ -111,65 +92,46 @@ def fake_gates(tmp_path, style_body, facts_body="import sys; sys.exit(0)"):
 MISSING_ENGINE = "import ai_sweep_absent_engine\n"
 
 
-def run_gates_with(tmp_path, monkeypatch, gates_dir, rulings):
+def run_checks_with(tmp_path, monkeypatch, checks_dir):
     review = tmp_path / "job"
-    write(review, {"ISSUES.md": "ledger\n", **rulings})
-    monkeypatch.setattr(rd, "HERE", str(gates_dir))
-    sha = rd.sha256_file(str(review / "ISSUES.md"))
-    refusals = []
-    results = rd.run_gates(str(review / "ISSUES.md"), str(review), None, refusals)
-    return results, refusals, sha
+    write(review, {"ISSUES.md": "ledger\n"})
+    monkeypatch.setattr(rd, "HERE", str(checks_dir))
+    refusals, notes = [], []
+    results = rd.run_checks(str(review / "ISSUES.md"), None, refusals, notes)
+    return results, refusals, notes
 
 
-def test_import_error_with_manual_ruling_passes(tmp_path, monkeypatch):
-    review_sha = hashlib.sha256(b"ledger\n").hexdigest()
-    rulings = {f: f"gate: operator — 2026-10-10 — sha256:{review_sha[:12]}\n"
-               for f in ("ISSUES.facts.md", "ISSUES.coverage.md")}
-    rulings["ISSUES.keeps.md"] = f"gate: manual pass — 2026-10-10 — sha256:{review_sha[:12]}\n"
-    results, refusals, _ = run_gates_with(
-        tmp_path, monkeypatch, fake_gates(tmp_path, MISSING_ENGINE), rulings)
-    assert results["style"] == "manual pass (recorded)"
+def test_all_checks_clean(tmp_path, monkeypatch):
+    results, refusals, notes = run_checks_with(
+        tmp_path, monkeypatch, fake_checks(tmp_path, "import sys; sys.exit(0)"))
+    assert refusals == [] and notes == []
+    assert set(results.values()) == {"clean"}
+
+
+def test_missing_prose_engine_is_a_note_not_a_refusal(tmp_path, monkeypatch):
+    results, refusals, notes = run_checks_with(
+        tmp_path, monkeypatch, fake_checks(tmp_path, MISSING_ENGINE))
     assert refusals == []
-
-
-def test_import_error_without_ruling_refuses(tmp_path, monkeypatch):
-    review_sha = hashlib.sha256(b"ledger\n").hexdigest()
-    rulings = {f: f"gate: operator — 2026-10-10 — sha256:{review_sha[:12]}\n"
-               for f in ("ISSUES.facts.md", "ISSUES.coverage.md")}
-    _, refusals, _ = run_gates_with(
-        tmp_path, monkeypatch, fake_gates(tmp_path, MISSING_ENGINE), rulings)
-    assert any("style gate: scanner unavailable" in r for r in refusals)
+    assert results["style"] == "clean (no passage scanner)"
+    assert any("style check ran without" in n for n in notes)
 
 
 NO_SCANNER = ("import sys; sys.exit('no passage scanner (PASSAGE_SCANNER unset "
               "or not executable) — the fairness sweep cannot scan')")
 
 
-@pytest.mark.parametrize("recorded", [True, False])
-def test_unset_passage_scanner_takes_manual_route(tmp_path, monkeypatch, recorded):
-    review_sha = hashlib.sha256(b"ledger\n").hexdigest()
-    rulings = {f: f"gate: operator — 2026-10-10 — sha256:{review_sha[:12]}\n"
-               for f in ("ISSUES.facts.md", "ISSUES.coverage.md")}
-    if recorded:
-        rulings["FAIRNESS.md"] = f"gate: manual pass — 2026-10-10 — sha256:{review_sha[:12]}\n"
-    gates = fake_gates(tmp_path, "import sys; sys.exit(0)")
-    write(gates, {"check_fairness.py": NO_SCANNER})
-    results, refusals, _ = run_gates_with(tmp_path, monkeypatch, gates, rulings)
-    if recorded:
-        assert results["fairness"] == "manual pass (recorded)" and refusals == []
-    else:
-        assert any("fairness gate: scanner unavailable" in r for r in refusals)
+def test_unset_passage_scanner_is_a_note_not_a_refusal(tmp_path, monkeypatch):
+    checks = fake_checks(tmp_path, "import sys; sys.exit(0)")
+    write(checks, {"check_fairness.py": NO_SCANNER})
+    results, refusals, notes = run_checks_with(tmp_path, monkeypatch, checks)
+    assert refusals == [] and results["fairness"] == "clean (no passage scanner)"
 
 
-def test_import_error_in_other_gate_is_a_failure(tmp_path, monkeypatch):
-    review_sha = hashlib.sha256(b"ledger\n").hexdigest()
-    rulings = {"ISSUES.facts.md": f"gate: manual pass — x — sha256:{review_sha[:12]}\n",
-               "ISSUES.coverage.md": f"gate: operator — x — sha256:{review_sha[:12]}\n"}
-    _, refusals, _ = run_gates_with(
+def test_import_error_in_another_check_is_a_failure(tmp_path, monkeypatch):
+    _, refusals, _ = run_checks_with(
         tmp_path, monkeypatch,
-        fake_gates(tmp_path, "import sys; sys.exit(0)", facts_body=MISSING_ENGINE),
-        rulings)
-    assert any("facts gate fails" in r for r in refusals)
+        fake_checks(tmp_path, "import sys; sys.exit(0)", facts_body=MISSING_ENGINE))
+    assert any("facts check fails" in r for r in refusals)
 
 
 def test_docstring_uses_current_layout():
@@ -216,8 +178,9 @@ def _source_refusals(tmp_path, cited, excluded=()):
     write(tmp_path, {"HANDOFF.manifest.json": json.dumps(man)})
     issues = [{"rank": 1, "fields": {"sources": cited}}]
     assert rd.check_sources(issues, str(tmp_path)) == []
-    _, refusals = rd.finalize_checks(str(tmp_path / "ISSUES.md"), str(tmp_path),
-                                     issues, str(tmp_path / "HANDOFF.manifest.json"))
+    _, refusals, _ = rd.finalize_checks(
+        str(tmp_path / "ISSUES.md"), str(tmp_path), issues,
+        str(tmp_path / "HANDOFF.manifest.json"))
     return [r for r in refusals if "outside the accepted" in r]
 
 
@@ -267,7 +230,7 @@ def test_template_comments_on_enum_fields_are_stripped(tmp_path):
 
 
 def test_finalize_checks_handles_none_manifest_path(tmp_path):
-    man, refusals = rd.finalize_checks(str(tmp_path / "ISSUES.md"), str(tmp_path), [], None)
+    man, refusals, _ = rd.finalize_checks(str(tmp_path / "ISSUES.md"), str(tmp_path), [], None)
     assert man is None and any("HANDOFF.manifest.json is missing" in r for r in refusals)
 
 
@@ -276,10 +239,10 @@ def test_finalize_checks_allows_interim_when_require_complete_false(tmp_path):
     sha = hashlib.sha256((tmp_path / "HANDOFF.md").read_bytes()).hexdigest()
     write(tmp_path, {"HANDOFF.manifest.json": json.dumps(
         {"handoff_sha256": sha, "status": "INTERIM", "inputs": {}, "excluded": {}})})
-    _, ref_final = rd.finalize_checks(
+    _, ref_final, _ = rd.finalize_checks(
         str(tmp_path / "ISSUES.md"), str(tmp_path), [],
         str(tmp_path / "HANDOFF.manifest.json"), require_complete=True)
-    _, ref_preview = rd.finalize_checks(
+    _, ref_preview, _ = rd.finalize_checks(
         str(tmp_path / "ISSUES.md"), str(tmp_path), [],
         str(tmp_path / "HANDOFF.manifest.json"), require_complete=False)
     assert any("not COMPLETE" in r for r in ref_final)
@@ -346,25 +309,21 @@ def test_missing_cited_source_refused_even_beside_a_twin(tmp_path):
     assert rd.check_sources(issues, str(tmp_path)) != []
 
 
-# ---- a worklist FAIL line (no "FAIL:" block) blocks the manual route -------
+# ---- a worklist FAIL line counts as a failure even without a scanner -------
 @pytest.mark.parametrize("tail,ok", [
     ("print('sweep clean')", True),
     ("print('  FAIL  L12 verification-success claim')", False),
     ("print('FAIL:'); print('  - L3 score=2.1')", False),
 ])
-def test_style_fail_line_blocks_manual_pass(tmp_path, monkeypatch, tail, ok):
-    review_sha = hashlib.sha256(b"ledger\n").hexdigest()
-    rulings = {f: f"gate: operator — 2026-10-10 — sha256:{review_sha[:12]}\n"
-               for f in ("ISSUES.facts.md", "ISSUES.coverage.md")}
-    rulings["ISSUES.keeps.md"] = f"gate: manual pass — 2026-10-10 — sha256:{review_sha[:12]}\n"
+def test_style_fail_line_is_a_failure_even_without_scanner(tmp_path, monkeypatch, tail, ok):
     style = (f"import sys\n{tail.replace('; ', chr(10))}\n"
              "print('INCOMPLETE: the register layer never ran')\nsys.exit(1)\n")
-    results, refusals, _ = run_gates_with(
-        tmp_path, monkeypatch, fake_gates(tmp_path, style), rulings)
+    results, refusals, _ = run_checks_with(
+        tmp_path, monkeypatch, fake_checks(tmp_path, style))
     if ok:
-        assert results["style"] == "manual pass (recorded)" and refusals == []
+        assert results["style"] == "clean (no passage scanner)" and refusals == []
     else:
-        assert any("style gate fails" in r for r in refusals)
+        assert any("style check fails" in r for r in refusals)
 
 
 # ---- apparatus: SKILL.md and corpus_rules agree; declaring one is harmless --
@@ -384,9 +343,10 @@ def test_apparatus_declared_not_evidence_is_accepted(tmp_path):
     excl = {n: {"disposition": "not-evidence"} for n in ("00_INTAKE.md", "PROGRESS.md")}
     write(tmp_path, {"HANDOFF.manifest.json": json.dumps(
         {"handoff_sha256": sha, "status": "COMPLETE", "inputs": {}, "excluded": excl})})
-    _, refusals = rd.finalize_checks(str(tmp_path / "ISSUES.md"), str(tmp_path), [],
-                                     str(tmp_path / "HANDOFF.manifest.json"))
-    assert refusals == []
+    _, refusals, notes = rd.finalize_checks(
+        str(tmp_path / "ISSUES.md"), str(tmp_path), [],
+        str(tmp_path / "HANDOFF.manifest.json"))
+    assert refusals == [] and notes == []
 
 
 def test_provenance_line_under_title_in_html_and_markdown(tmp_path):
@@ -407,41 +367,6 @@ def test_provenance_line_under_title_in_html_and_markdown(tmp_path):
     assert html.index(rd.PROVENANCE) > title
     assert html.index(rd.PROVENANCE) < html.index("<h2>Summary</h2>")
     assert json.dumps(f"*{rd.PROVENANCE}*")[1:-1] in html
-
-
-# ---- a scoped re-pass must extend a ruling kept in the same file ------------
-OLD = "cd" * 6
-
-
-@pytest.mark.parametrize("lines,ok", [
-    ([f"superseded: gate: fresh-context — 2026-11-16 — sha256:{OLD} — work/fresh/out.md",
-      f"gate: fresh-context — 2026-11-17 — sha256:{SHA[:12]} — work/fresh/out.md — scope: since {OLD}"], True),
-    ([f"gate: operator — 2026-11-17 — sha256:{SHA[:12]} — scope: since {OLD}",
-      f"superseded: gate: operator — 2026-11-16 — sha256:{OLD}"], True),
-    ([f"gate: fresh-context — 2026-11-17 — sha256:{SHA[:12]} — work/fresh/out.md — scope: since {OLD}"], False),
-    ([f"gate: operator — 2026-11-17 — sha256:{SHA[:12]} — scope: since {SHA[:12]}"], False),
-    ([f"superseded: gate: operator — 2026-11-16 — sha256:{OLD}",
-      f"gate: operator — 2026-11-17 — sha256:{SHA[:12]} — scope: since {OLD[:8]}"], False),
-])
-def test_scoped_gate_record(tmp_path, lines, ok):
-    write(tmp_path, {"work/fresh/out.md": "x\n", "ISSUES.facts.md": "\n".join(lines) + "\n"})
-    assert rd.gate_record(str(tmp_path / "ISSUES.facts.md"), SHA, rd.PASS_MODES) is ok
-
-
-# ---- the step-7 verify record is its own saved output -----------------------
-@pytest.mark.parametrize("body,ok", [
-    (f"Passed.\n\ngate: fresh-context — 2026-11-17 — sha256:{SHA[:12]}\n", True),
-    (f"gate: in-context — 2026-11-17 — sha256:{SHA[:12]}\n", True),
-    (f"gate: manual pass — 2026-11-17 — sha256:{SHA[:12]}\n", False),
-    ("gate: fresh-context — 2026-11-17 — sha256:ffffffffffff\n", False),
-    (None, False),
-])
-def test_verify_recorded(tmp_path, body, ok):
-    if body is not None:
-        write(tmp_path, {rd.VERIFY_RECORD: body})
-    refusals = []
-    rd.verify_recorded(str(tmp_path), SHA, refusals)
-    assert (refusals == []) is ok
 
 
 # ---- nothing internal or unrendered reaches the digest ----------------------
@@ -532,9 +457,8 @@ def test_digest_warnings_flag_bloat_and_missing_summary():
     joined = "\n".join(warns)
     assert "## Summary is" in joined
     assert "## Assessment is" in joined
-    assert "issue #1 (High) body is" in joined
+    assert "body is" not in joined  # per-issue lengths are guidance only
     assert "issue #1 'summary:' is" in joined
-    assert "issue #2 (Low) body is" in joined
     assert "issue #2 omits one-line 'summary:'" in joined
 
     # Pushing total prose past 4,000 triggers whole-digest warning
@@ -546,3 +470,71 @@ def test_digest_warnings_flag_bloat_and_missing_summary():
     total2, warns2 = rd.digest_warnings(huge_issues, {"Summary": "s", "Assessment": "a"})
     assert total2 > 4000
     assert any("total rendered prose is" in w for w in warns2), warns2
+
+
+# ---- drift since the handoff is a note; length over the ceiling refuses ----
+def _complete_job(tmp_path, body_words):
+    body = " ".join(["word"] * body_words)
+    write(tmp_path, {
+        "HANDOFF.md": "status: COMPLETE\n",
+        "SYNTHESIS.md": "synthesis\n",
+        "ISSUES.md": (
+            "---\n"
+            'paper: A 2020, "T" (J)\n'
+            "verdict: Replication: OPEN · 0 not established / 1 narrower / 3 hold\n"
+            "status: COMPLETE\n"
+            "---\n\n## Summary\nS.\n\n## Issues\n\n"
+            "### 1. Title\n"
+            "severity: Medium\n"
+            "category: Reporting\n"
+            "evidence: strong\n"
+            "summary: One line.\n"
+            f"sources: SYNTHESIS.md\n\n{body}\n\n## Assessment\nA.\n")})
+    sha = hashlib.sha256((tmp_path / "HANDOFF.md").read_bytes()).hexdigest()
+    man = {"handoff_sha256": sha, "status": "COMPLETE",
+           "inputs": {"SYNTHESIS.md": {"sha256": rd.sha256_file(str(tmp_path / "SYNTHESIS.md"))}},
+           "excluded": {}}
+    write(tmp_path, {"HANDOFF.manifest.json": json.dumps(man)})
+
+
+def test_accepted_input_changed_since_handoff_is_a_note(tmp_path):
+    _complete_job(tmp_path, 10)
+    (tmp_path / "SYNTHESIS.md").write_text("synthesis, corrected\n")
+    _, refusals, notes = rd.finalize_checks(
+        str(tmp_path / "ISSUES.md"), str(tmp_path), [],
+        str(tmp_path / "HANDOFF.manifest.json"))
+    assert refusals == []
+    assert notes == ["SYNTHESIS.md changed since the handoff"]
+
+
+@pytest.mark.parametrize("words,ok", [(200, True), (rd.WORD_CEILING + 50, False)])
+def test_finalize_refuses_over_the_word_ceiling(tmp_path, monkeypatch, capsys, words, ok):
+    _complete_job(tmp_path, words)
+    monkeypatch.setattr(rd, "HERE", str(fake_checks(tmp_path, "import sys; sys.exit(0)")))
+    monkeypatch.setattr("sys.argv", ["render_digest.py", str(tmp_path / "ISSUES.md"),
+                                     "--finalize"])
+    if ok:
+        rd.main()
+        assert "[final]" in capsys.readouterr().out
+    else:
+        with pytest.raises(SystemExit) as exc:
+            rd.main()
+        assert exc.value.code == 1
+        assert "the ceiling is" in capsys.readouterr().err
+
+
+def test_stale_check_flags_an_accepted_input_changed_since_the_handoff(tmp_path, monkeypatch, capsys):
+    _complete_job(tmp_path, 200)
+    monkeypatch.setattr(rd, "HERE", str(fake_checks(tmp_path, "import sys; sys.exit(0)")))
+    monkeypatch.setattr("sys.argv", ["render_digest.py", str(tmp_path / "ISSUES.md"),
+                                     "--finalize"])
+    rd.main()
+    capsys.readouterr()
+    (tmp_path / "SYNTHESIS.md").write_text("synthesis, corrected\n")
+    monkeypatch.setattr("sys.argv", ["render_digest.py", str(tmp_path / "ISSUES.md"),
+                                     "--stale-check"])
+    with pytest.raises(SystemExit) as exc:
+        rd.main()
+    assert exc.value.code == 1
+    out = capsys.readouterr().out
+    assert "STALE" in out and "SYNTHESIS.md changed since the handoff" in out

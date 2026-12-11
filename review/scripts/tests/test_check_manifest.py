@@ -885,5 +885,38 @@ class SensitivityDisciplineTest(ManifestSchemaTest):
         self.assertIn("PASS — 0 fail(s), 0 warn(s)", proc_ok.stdout)
 
 
+class StatusAgreementTest(unittest.TestCase):
+    """Check 14: the synthesis and the handoff give one answer to whether
+    the run is finished."""
+
+    def check(self, synthesis_status, handoff_status):
+        sys.path.insert(0, str(SCRIPT.parent))
+        import check_manifest as cm
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "SYNTHESIS.md").write_text(
+                "# Synthesis\n\nReplication: OPEN\n\n## Status\n\n"
+                f"**`{synthesis_status}`.** Every row is decided.\n\n"
+                "## What the paper establishes\n\nINTERIM is not this.\n")
+            if handoff_status:
+                (root / "HANDOFF.md").write_text(
+                    f"status: {handoff_status}   # note\naudit: 2026-12-11\n")
+            fails = []
+            cm.status_agreement_check(root, fails)
+            return fails
+
+    def test_agreeing_statuses_pass(self):
+        self.assertEqual(self.check("COMPLETE", "COMPLETE"), [])
+
+    def test_disagreeing_statuses_fail(self):
+        fails = self.check("INTERIM", "COMPLETE")
+        self.assertEqual(len(fails), 1)
+        self.assertIn("says INTERIM", fails[0])
+        self.assertIn("HANDOFF.md says COMPLETE", fails[0])
+
+    def test_no_handoff_yet_is_not_checked(self):
+        self.assertEqual(self.check("INTERIM", None), [])
+
+
 if __name__ == "__main__":
     unittest.main()

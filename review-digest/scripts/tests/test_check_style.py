@@ -66,3 +66,44 @@ def test_plumbing_flag_clears_with_recorded_keep(tmp_path):
     assert len(flags) == 1
     keeps = load_keeps(str(led))
     assert all(kept_keep(full, keeps) for _, _, _, full in flags)
+
+
+def test_plain_notes_catch_ids_labels_check_talk_and_scorecards(tmp_path):
+    led = tmp_path / "ISSUES.md"
+    led.write_text(
+        "---\n"
+        "paper: Example 2026\n"
+        "status: COMPLETE\n"
+        "---\n\n"
+        "## Summary\n\n"
+        "Of the 39 claims assessed, 6 hold and 18 are not established.\n\n"
+        "## Issues\n\n"
+        "### 1. Outcome counts\n"
+        "severity: High\n"
+        "sources: work/x.log\n\n"
+        "As F14 shows, the first stage is weak.\n"
+        "The challenge ruled this STANDS WITH CHANGES.\n"
+        "Every gate passed on the revised text.\n"
+        "The 2SLS effect is 0.57 SD in Table 3 (p. 3857).\n\n"
+        "## References\n\n"
+        "Smith, A. (2001) Table F1 data. London.\n")
+    notes = cs.plain_notes(str(led))
+    reasons = {r.split(" —")[0] for _, r, _ in notes}
+    assert any("scorecard" in r for r in reasons)
+    assert any("ID" in r for r in reasons)
+    assert any("record label" in r for r in reasons)
+    assert any("checks or review stages" in r for r in reasons)
+    flagged_lines = {lo for lo, _, _ in notes}
+    text = led.read_text().splitlines()
+    clean = next(i for i, l in enumerate(text, 1) if l.startswith("The 2SLS"))
+    refs = next(i for i, l in enumerate(text, 1) if l.startswith("Smith"))
+    assert clean not in flagged_lines and refs not in flagged_lines
+
+
+def test_plain_notes_never_change_the_exit_code(tmp_path):
+    import subprocess
+    led = tmp_path / "ISSUES.md"
+    led.write_text("## Summary\n\nAs CL08 shows, the claim is narrower.\n")
+    out = subprocess.run([sys.executable, str(Path(cs.__file__)), str(led),
+                          "--warn-only"], capture_output=True, text=True)
+    assert "NOTE" in out.stdout and out.returncode == 0

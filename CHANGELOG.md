@@ -6,7 +6,7 @@ in `review/spec-changes.csv`, which records every requirement change in full.
 
 Below 1.0 any release may change what the skills require of a run.
 
-## 0.9.10 — unreleased
+## 0.9.10 — 2026-12-11
 
 Plainer to use. The checks on the paper's evidence and on the digest's facts are
 unchanged; the paperwork that checked the paperwork is gone, and the skills now talk

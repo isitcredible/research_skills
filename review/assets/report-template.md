@@ -1,59 +1,55 @@
 # [Stage] Report — [Paper Title]
 
-The technical record of what this stage established, findings first. Every claim
-resolves to an artifact a reader can re-run or check — a script and log, a row in a
-ledger, or a page-referenced printed cell. No narrative of the procedure.
+This is the technical record of what the stage established, findings first. Every claim resolves to something a reader can re-run or check: a script and its log, a row in a ledger, or a printed cell with its page. Do not narrate the procedure.
+
+Reports are the review's record. Their labels (finding IDs, status words, check names) are never used in messages to the operator; see `../references/reporting-to-the-operator.md`.
 
 ## Status
 
-`COMPLETE`, `INTERIM` (name what is missing) or `BLOCKED` (give the exact evidence),
-and one or two sentences on what the stage found and on what evidence. `COMPLETE`
-means every applicable check ran and its output was inspected — not that a file
-exists. A `PROXY` counts only if it actually covers the requirement and states its
-limits.
+Give the status, then one or two sentences on what the stage found and on what evidence.
+
+- `COMPLETE`: every applicable check ran and its output was inspected. It does not mean that a file exists.
+- `INTERIM`: name what is missing.
+- `BLOCKED`: give the exact evidence.
+
+A `PROXY` (a substitute standing in for a required check) counts only if it actually covers the requirement and states its limits.
 
 ## Findings
 
-Most important first (within each group, where the stage groups them), one block each.
-Stages number findings `P1` (paper), `C1` (code-and-data), `L1` (claims); the
-chain map (`analysis/claims/chain-map.md`) uses `CH1`. A module
-report uses its own prefix: CTL controls-samples, XS cross-sectional, DID
-did-event-study, EXP experiment, IV iv, PAN panel, QM quantitative-model, RDD rdd,
-SCL scale-sensitive, SSH shift-share, SN small-n, SC synthetic-control, TH theory,
-TS time-series, WA whimsical-assumptions.
+Put the most important first (within each group, where the stage groups them), one block each.
+
+Finding IDs:
+
+- Stages number findings `P1` (paper), `C1` (code-and-data), and `L1` (claims).
+- The chain map (`analysis/claims/chain-map.md`) uses `CH1`.
+- A module report uses its own prefix: CTL controls-samples, XS cross-sectional, DID did-event-study, EXP experiment, IV iv, PAN panel, QM quantitative-model, RDD rdd, SCL scale-sensitive, SSH shift-share, SN small-n, SC synthetic-control, TH theory, TS time-series, WA whimsical-assumptions.
 
 ### [P1 / C1 / L1 / SN1]. [Title]
 bears on: [the claims this finding touches, named]
 evidence: [paths to script + log, ledger row, or page/cell]
 
-What is wrong, the printed value against what was found, and its effect on the
-result: the headline quantity before and after, in practical magnitude, significance
-and (for estimates) variance share (of the outcome's total variance, never of R²); for theory, the consequence for the theorem.
-State direction — a defect that understates the paper's estimate is written as
-understating. Say so plainly when a correction leaves the result unchanged or
-strengthens it. Combined rules are decomposed so the report names which part moves
-the result.
+Then say:
 
-A blocked check (exact file, command, error) and a justified `NOT_APPLICABLE` are
-recorded here too, so the gap is visible.
+- what is wrong: the printed value against what was found;
+- its effect on the result: the headline quantity before and after, in practical magnitude, significance, and (for estimates) variance share. The variance share is of the outcome's total variance, never of R². For theory, give the consequence for the theorem;
+- its direction: a defect that understates the paper's estimate is written as understating.
+
+Say so plainly when a correction leaves the result unchanged or strengthens it. Where a rule combines several parts, decompose it so the report names which part moves the result.
+
+Record here too a blocked check (exact file, command, error) and a justified `NOT_APPLICABLE`, so that the gap is visible.
 
 ## [Sections the stage requires]
 
-Each section the stage's SKILL requires beyond these goes here, between Findings and
-Leads — for `claims`, the supportable story per result family, the claim ledger and
-the claim-test matrix.
+Any section the stage's SKILL requires beyond these goes here, between Findings and Leads. For `claims`, these are the supportable story for each result family, the claim ledger, and the claim-test matrix.
 
 ## Leads for later stages
 
-Checks to run, variables to trace, claims to test — each naming its source.
+Checks to run, variables to trace, and claims to test, each naming its source.
 
 ## Scope assumptions
 
-Limits this stage relied on ("the deposit cannot run Table 3", "inputs X are
-synthetic"), each with its evidence. A later stage that overturns one re-checks
-everything that rested on it.
+The limits this stage relied on ("the deposit cannot run Table 3", "inputs X are synthetic"), each with its evidence. A later stage that overturns one re-checks everything that rested on it.
 
 ## Coverage
 
-Papers, data and code examined; which result families this stage reached and which it
-left open.
+The papers, data, and code examined; which result families this stage reached, and which it left open.

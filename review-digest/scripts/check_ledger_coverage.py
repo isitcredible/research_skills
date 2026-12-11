@@ -48,9 +48,8 @@ open finding-bearing ones block finalization on their own.
 Manifest binding (when HANDOFF.manifest.json sits beside the ledger or
 --manifest names one): each finding is tagged [accepted] / [outside] /
 [undeclared]. A finding inside an artifact the audit declared
-superseded/withdrawn/exploratory carries no obligation. A finding in
-an undeclared report-class file is flagged `undeclared-source` — route
-it to ERRATA.md; the audit declares, the compile desk does not.
+superseded/withdrawn/exploratory carries no obligation. A finding in a
+report file the handoff does not mention is covered like any other.
 
 Matching: normalized token containment proposes the best ledger issue
 per finding (plus the runner-up when scores are close). The judgment
@@ -73,9 +72,9 @@ renumbering and retitling re-open the flag); an unbound legacy ruling
 (no title words) whose finding shares too few words with the issue
 (best target below .15 containment, any below .08) — a bound ruling
 below that overlap passes with a note, since a short issue scores low
-and the hash-bound gate line already re-opens a rewritten ledger; a `→ caveats`/`→ avenues` ruling whose target
-section is empty or no longer overlaps; a finding tagged
-[undeclared-source]; an issue carrying no `sources:` field —
+and its quoted title words already re-open it if the issue is retitled;
+a `→ caveats`/`→ avenues` ruling whose target section is empty or no
+longer overlaps; an issue carrying no `sources:` field —
 extraction requires an upstream anchor; an issue whose severity departs
 from its default without a `severity-reason:` field.
 
@@ -87,12 +86,6 @@ Dispositions in ISSUES.coverage.md beside the ledger, one per line:
   - `upstream finding phrase` — excluded: superseded twin of issue 2
   - `upstream finding phrase` — contested: FOR-AUDIT-REVIEW (needs an open,
     finding-bearing ERRATA.md item that quotes the phrase)
-  - gate: fresh-context — <date> — sha256:<first-12> — <saved output path>
-  - gate: operator|in-context — <date> — sha256:<first-12>
-    (append `— scope: since <old-12>` on a re-pass scoped to the changes
-    since an earlier ruled revision). This script never reads the gate
-    line and its exit 0 says nothing about it; render_digest.py
-    --finalize checks it.
 
 Severity is the digest's reading aid (SKILL.md, "Severity"). Each
 truth-ledger row carries a default — not established: High for headline
@@ -660,13 +653,6 @@ def main():
             oks.append(f"  ok      {head} — withdrawn/superseded, "
                        "no obligation")
             continue
-        if tag == "[undeclared]":
-            fails.append(f"{f['id']} declared finding sits in "
-                         f"{f['file']} — a file the handoff never "
-                         "declared (route to ERRATA.md; the audit "
-                         "declares, the compile desk does not)")
-            flags.append(f"  FLAG    {head} — undeclared-source")
-            continue
         r = ruling_for(f)
         up = sev_key(f["sev"])
         if r and r[1] == "issue":
@@ -710,10 +696,9 @@ def main():
                 oks.append(f"  ok      {head} → issue {label} (ruled)")
                 continue
             if not unbound:
-                # Bound by title words, and the gate line is bound to the
-                # ledger hash, so a rewrite re-opens the pass anyway: a low
-                # overlap here usually means a short issue, not a stale
-                # ruling. The pass that ruled confirms it; nothing fails.
+                # Bound by title words, so a retitled issue re-opens the
+                # ruling anyway: a low overlap here usually means a short
+                # issue, not a stale ruling. Nothing fails.
                 oks.append(f"  ok      {head} → issue {label} (ruled; low "
                            f"word overlap {overlap} — below .15 best / .08 "
                            "each; the title binding holds, confirm the "

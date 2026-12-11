@@ -8,8 +8,9 @@ resolve each declared input path against the review folder, record its
 sha256, parse each excluded artifact's disposition and evidence, and
 fail when the declaration is malformed or self-contradictory. The
 digest's finalization step then verifies the *current* files against
-these recorded hashes, so an accepted source that drifts after the
-handoff is detected, not silently re-admitted.
+these recorded hashes: an accepted source that drifts after the
+handoff is printed as a NOTE at finalize and makes --stale-check STALE,
+so it is never silently re-admitted.
 
 HANDOFF.md lives at the review root beside ISSUES.md:
 
@@ -53,7 +54,7 @@ Rules enforced here (exit 1):
     findings attribute content to or measure against — the published
     article/appendix (or its operative extract), shipped working papers,
     deposited code/data. Files are bound by sha256; a directory is bound
-    by its file listing (membership drift fails finalization — declare
+    by its file listing (membership drift is reported at finalize — declare
     load-bearing members as files when their bytes matter). No primary
     may appear in `## excluded`;
   - every `## excluded` entry names a real file, carries a disposition
