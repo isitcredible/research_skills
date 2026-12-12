@@ -88,7 +88,7 @@ run_kelly <- function(d, selected_splines, selected_pcs, n_sim = 1000L) {
 }
 ```
 
-Use production simulation counts for conclusions; report cluster counts, noise calibration, simulation uncertainty, and the exact method/returned fields (BCH vs Ibragimov–Müller).
+Use production simulation counts for conclusions; report cluster counts, noise calibration, simulation uncertainty, and the exact method/returned fields (BCH vs Ibragimov–Müller). If `spatInfer` cannot be installed in the environment, run a matched-noise spatial placebo (fit a spatial correlation kernel to the regressor, draw ≥ 1,000 Cholesky-correlated noise series, and report the share with $|t_{\text{noise}}| \ge |t_{\text{actual}}|$) and record it as `PROXY`.
 
 ### Conley–Kelly–Kozbur (2026) Spatial Pre-Whitening
 

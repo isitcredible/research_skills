@@ -117,7 +117,11 @@ direction, but still the wrong distribution).
   prespecified family containing the claimed outcome, else every outcome
   collected — registry, survey instrument — so selective reporting cannot
   shrink the family) — by randomization
-  inference on a joint statistic. This is the test individual stars are
+  inference on a joint statistic. When outcomes are collected on separate
+  cohorts or specimens across panels (so no joint unit-level covariance
+  exists), run the omnibus test within each shared-unit family and mark the
+  cross-cohort omnibus `NOT_APPLICABLE` rather than pooling incompatible
+  samples. This is the test individual stars are
   selected to survive and the experiment as a whole often cannot: Young
   (2019, QJE) re-tested 53 AEA-journal experiments with their designs' own
   randomization inference and found joint tests of the treatment effects

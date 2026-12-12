@@ -9,7 +9,7 @@ description: >-
 
 # Paper
 
-**What this does.** This is the review's first stage, and no code runs in it. It reads the paper as an argument before anyone touches the code, using the published article, its online appendix, and every earlier draft it can find. It asks three questions: what changed between drafts and print; do the printed numbers already contradict the prose; and does the design measure what the claim needs? It writes `review/paper-REPORT.md`, two working files (`analysis/paper/drift-table.md` and `analysis/paper/robustness-claims.csv`), and leads for the next two stages.
+**What this does.** This is the review's first stage; no deposit code runs in it (saved scripts for arithmetic on printed numbers only are allowed so every reported figure traces to a script and log). It reads the paper as an argument before anyone touches the code, using the published article, its online appendix, and every earlier draft it can find. It asks three questions: what changed between drafts and print; do the printed numbers already contradict the prose; and does the design measure what the claim needs? It writes `review/paper-REPORT.md`, two working files (`analysis/paper/drift-table.md` and `analysis/paper/robustness-claims.csv`), and leads for the next two stages.
 
 ## 1. Version history
 
@@ -24,7 +24,7 @@ A change is a **lead, not a motive**. Whether it came from a search before submi
 
 **Comparing them.**
 - Compare **every adjacent pair of dated versions**, then the earliest with the published version.
-- A transition with no surviving draft on one side is `UNOBSERVABLE`, never "minimal".
+- A transition with no surviving draft on one side is `UNOBSERVABLE`, never "minimal". When only one version exists and the search finds no earlier draft, record the single version, one `UNOBSERVABLE` transition row, the search log, and any observable data-vintage or print-vs-deposit comparison in `drift-table.md`.
 - A pre-analysis plan or registry entry is a dated version. Compare its primary outcome, estimand, sample, and exclusions (`../references/methods/olken_2015_preanalysis.md`). An undisclosed departure is a finding; having no registration is not.
 - A published comment and reply are a version pair too.
 
@@ -35,7 +35,7 @@ A change is a **lead, not a motive**. Whether it came from a search before submi
 - **exhibit deleted/added/demoted**;
 - **claim reframed** (point → range, causal verb hardened, hedge dropped, abstract not updated after a number moved).
 
-Read load-bearing signs off the page image, because `pdftotext` drops minus signs.
+Check whether `pdftotext` preserves minus signs in each PDF before relying on the text layer, and confirm every load-bearing cell and sign on the page image.
 
 **What to look for in particular:**
 - an adverse check deleted before print;

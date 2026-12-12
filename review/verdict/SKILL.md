@@ -13,7 +13,7 @@ description: >-
 
 You decide what is true, claim by claim. You do not rate how much it matters: there is no severity anywhere in your output (no HIGH, MEDIUM, or LOW). Severity is decided later, in the digest.
 
-You are the only agent that decides. Nothing re-decides after you: no adjudicator, no judge, and no request to the operator to rate a claim. If `audit-review` later corrects a number, quotation, or page that a row or the bottom line rests on, this stage runs once more, fresh, scoped as described under "A re-run after an audit correction" below.
+You are the only agent that decides. Nothing re-decides after you: no adjudicator, no judge, and no request to the operator to rate a claim or approve a centrality change. If `audit-review` later corrects a number, quotation, or page that a row or the bottom line rests on, this stage runs once more, fresh, scoped as described under "A re-run after an audit correction" below.
 
 ## Inputs (filled in by the orchestrator)
 
@@ -85,15 +85,14 @@ Write these sections in order under `# Synthesis — <Authors> (<year>), "<title
    - `Holds` ∈ {`holds`, `narrower`, `not established`}.
    - `Ground` ∈ {`error`, `reach`, `none`}, and it is `none` if and only if the row `holds`.
    - List folded duplicate rows after the table, each with the row it folds into. A folded row still appears in the table; its `not_established` says it is the same limit as the row it folds into.
-6. **`## Estimator table`**: one entry per headline causal or magnitude estimate, giving:
+6. **`## Estimator table`**: one entry per headline causal, descriptive, or magnitude estimate, giving:
    - the estimator;
    - the deciding inference level, naming the level and its diagnostic basis;
-   - what it delivers: `magnitude`, `causal sign only`, `reduced form only`, or `none`;
-   - first-stage strength at that level;
-   - the weak-identification-robust set and its boundedness (`one-sided` vs `two-sided`);
+   - what it delivers: `magnitude`, `causal sign only`, `reduced form only`, `association`, `descriptive`, or `none`;
+   - for IV designs: first-stage strength at that level, and the weak-identification-robust set with its boundedness (`one-sided` vs `two-sided`); non-IV designs may drop those two instrument columns;
    - the calibrated or placebo *p*, where run.
 
-   Non-IV designs write "not applicable (no instrument)" in the first-stage and robust-set columns. A robust set unbounded on both sides, or a first stage insignificant at the deciding level, delivers at most the reduced form, never causal sign or magnitude. Unseparated confounding is written as not measured, naming why.
+   A robust set unbounded on both sides, or a first stage insignificant at the deciding level, delivers at most the reduced form, never causal sign or magnitude. Unseparated confounding is written as not measured, naming why.
 7. **`## Data integrity`**: the rung reached on `code-and-data`'s evidence ladder, with the evidence, plus any un-runged anomaly flags (flags that sit on no rung). A printed method statement contradicted by deposited data is a verified error, not a documentation gap. Name what the tests covered, and never clear the paper beyond them.
 8. **`## Findings`**: every finding, most important first, each a `### F1. <title>` block with an `evidence:` line.
    - **Order.** Order by the highest-ranked claim touched: `headline` > `supporting` > `peripheral`, then `not established` > `narrower`, then claim count. Ties keep paper order. Findings touching only holding claims go last.
@@ -115,4 +114,4 @@ When `audit-review` routes `→ VERDICT` corrections back, its brief names them 
 - Re-decide only the rows, design-level findings, findings, and bottom line that rest on the corrected evidence.
 - Carry everything else over unchanged (rows, findings, grouping, labels, and wording), unless evidence opened while re-deciding requires a change.
 - In `## Counts`, record the routed re-decisions under **Re-decided on the routed corrections**, even if `holds` did not move. Record any other edit under **Changed outside the routed corrections**, with its evidence.
-- Run unscoped only when completeness work added missing stages or claim rows.
+- Run unscoped only when completeness work added missing stages or claim rows; list every row whose grade moved from the previous verdict under **Re-decided on the routed corrections** and any newly added rows under **Changed outside the routed corrections**. A scoped re-run does not trim carried-over prose merely to stay under the ~600-word guidance.

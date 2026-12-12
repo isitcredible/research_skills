@@ -103,10 +103,11 @@ The columns and rules for each row:
 - **`kernel`** and **`not_established`**. The `kernel` is what the evidence does support; for a `not established` row, it is the weaker statement that survives, or "none". The `not_established` field is what the claim asserts beyond the kernel. Write both so that a reader can quote them.
 - **`status`**: one of:
   - `settled`;
-  - `INTERIM`: a feasible decisive test is unrun, in either direction;
-  - `untested`: no valid direct test exists. With `holds = not established`, this is the right pairing when the design itself rules the test out; say so in `not_established`;
+  - `INTERIM`: a decisive test feasible *with the deposit* is unrun, in either direction;
+  - `provisional`: a newly drafted audit re-entry row awaiting challenge and verdict re-run (never valid in a finalized `COMPLETE` handoff);
+  - `untested`: no valid direct test exists with the deposit (including where the design rules the test out or a new experiment would be required). With `holds = not established`, say so in `not_established`;
   - `unverifiable`: the authors never deposited the materials;
-  - `unverified-here`: a cited source is unobtainable. This is a caveat on the review, never a finding.
+  - `unverified-here`: a cited source is unobtainable (or waived by the operator). This is a caveat on the review, never a finding.
 - **Deciding inference level.** On every empirical or causal row, and in the verdict's Estimator table, name the deciding inference level and its diagnostic basis. It is:
   - the assignment or shock-variation cluster level, with CV3/WCR-S for few clusters, or randomization inference for few treated clusters or shocks;
   - for spatially exposed designs (`../references/designs/spatial.md`):

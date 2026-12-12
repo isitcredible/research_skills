@@ -484,6 +484,22 @@ class SurfaceAndDepositGateTest(_JobRootCase):
         self.assertEqual(cc.expand_pdfs(self.root, "paper.pdf", "01_*.pdf"),
                          ["paper.pdf"])
 
+    def test_missing_equation_and_figure_print_source_page_line_and_kind(self):
+        build_root(
+            self.root,
+            extracts={
+                "01_paper.txt": "Intro\n\fPage two\ny = a + bx   (3)\n",
+                "02_appendix.txt": "Appendix text\nAppendix Figure 4B shows robustness.\n",
+            },
+            ledgers=self.LEDGER,
+        )
+        rc, out, _ = self.run_cov()
+        self.assertEqual(rc, 1)
+        self.assertIn("main: review/extracts/01_paper.txt p.2 L3", out)
+        self.assertIn("y = a + bx (3)", out)
+        self.assertIn("appendix: review/extracts/02_appendix.txt p.1 L2", out)
+        self.assertIn("Appendix Figure 4B", out)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -9,6 +9,7 @@ A sentence the paper itself presents as conjecture, hypothesis, or speculation (
 - Record `holds` (`ground = none`) unless evidence contradicts it, including the paper's own results; the `kernel` states that it is a conjecture the paper does not test.
 - Where the paper elsewhere states the same proposition as established — in the abstract or conclusion, or as the premise of a later result — that stronger statement governs the row, judged as stated.
 - A hedge in wording only — a "may" attached to a result the paper then builds on — does not count as a hedged conjecture.
+- A hedged conjecture that serves as the conclusion's headline takeaway, or attaches a quantified probability to the paper's own results, is judged on whether those results supply it.
 
 ## 2. Conditional magnitude on a disclosed assumption
 
@@ -55,6 +56,6 @@ A sentence saying an effect is absent, negligible, absent in a direction, or con
   - A statistically significant but tiny estimate whose equivalence interval lies inside $\pm\delta$ holds as **negligible, not zero** (the `kernel` says so) — statistical significance against zero does not refute a negligibility claim.
   - An effect called *economically meaningful* needs its 95 per cent interval clear of $\pm\delta$, and one called *as large as* some stated magnitude needs its 95 per cent interval clear of that magnitude, not merely its point estimate beyond it.
   - **Multi-estimate, conjunctive, and heterogeneity claims:** the estimate the sentence rests on decides; where the paper cites several estimates as jointly defending a claim, each must pass. A claim about every outcome or covariate requires every equivalence interval inside $\pm\delta$, with no multiplicity adjustment. A claim of no heterogeneity is tested on the direct difference between groups.
-  - **Non-rejection wording:** "no significant effect" or "no evidence that" in the abstract, introduction, or conclusion without a magnitude or power qualifier is judged as a claim of no effect; elsewhere it holds as stated if the test did not reject, with the outer bound recorded on the row, and any later use of it as an absence gets its own row.
+  - **Non-rejection wording:** "no significant effect" or "no evidence that" in the abstract, introduction, or conclusion without a magnitude or power qualifier is judged as a claim of no effect; elsewhere it holds as stated if the cited test is printed or reproducible and did not reject, with the outer bound recorded on the row (an unprinted and undeposited test does not hold as stated), and any later use of it as an absence gets its own row.
 
 Full statistical machinery and worked cases: `methods/fitzgerald_2026_equivalence_testing.md`.

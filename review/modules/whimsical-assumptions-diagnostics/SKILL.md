@@ -151,7 +151,7 @@ passes; report which). Never let one role judge its own output.
    legs from sister reports — cite those as leads).
 2. **Attacker:** builds and runs relaxations, proposes warrant grades with saved
    sources, and executes checks 3–6, prioritising abstract and policy claims. Saves
-   scripts/logs in `work/scripts/` and `work/logs/` prefixed `whim_`, role records and
+   scripts/logs in `work/scripts/` and `work/logs/` prefixed `wa_`, role records and
    web sources in `work/whimsy/`.
 3. **Defender:** tests grounding accuracy, finds best supporting evidence, audits
    relaxations against all five rules of failure 4, checks whether the paper already

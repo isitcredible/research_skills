@@ -122,6 +122,12 @@ questions for each, and writes `manifest.json` (the passages), `summary.json`
 `review-digest/scripts/check_fairness.py` and
 `review-digest/ai-sweep/scripts/ai_sweep.py`.
 
+Optional: an external PRNG scanner. If the environment variable `RNG_SCANNER`
+names an executable, `review/scripts/check_rng_streams.py` invokes
+`<scanner> screen INPUT... --out DIR --margin-bits auto` after its built-in
+FFT PRNG screen and collects hits from `*.json` files written to `DIR`
+(`--no-external` skips it; `--external-timeout` sets the timeout in seconds).
+
 ## Limits
 
 - **Everything the skills produce is written by AI agents** and is unverified until a

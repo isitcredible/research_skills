@@ -155,3 +155,45 @@ def test_empty_input_directory_fails(tmp_path):
     (tmp_path / "work/logs").mkdir(parents=True)
     rc, out = run("build_manifest.py", tmp_path / "HANDOFF.md")
     assert rc == 1 and "holds no files" in out
+
+
+def test_excluded_folder_and_provisional_claims_and_redirected_log(tmp_path):
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    handoff = (
+        "status: COMPLETE\naudit: 2026-12-12\n\n"
+        "## inputs\n- SYNTHESIS.md\n- work/audit/\n- work/challenge/\n\n"
+        "## primaries\n- 01_paper.pdf\n\n"
+        "## excluded\n- work/challenge/rerun/ | superseded | mechanical rerun copies\n\n"
+        "## conflicts\n- none\n"
+    )
+    write(tmp_path, {
+        "HANDOFF.md": handoff,
+        "SYNTHESIS.md": "s",
+        "01_paper.pdf": b"%PDF",
+        "work/audit/trace.csv": "a,b\n1,2\n",
+        "work/challenge/s1.log": "ok\n",
+        "work/challenge/rerun/copy.log": "dup\n",
+    })
+    # Redirect stdout into work/audit/build_manifest.log (inside an input folder!):
+    # the script must exclude its own redirected log so it is not hashed while empty.
+    script = Path(__file__).resolve().parents[1] / "build_manifest.py"
+    log_path = tmp_path / "work/audit/build_manifest.log"
+    with open(log_path, "w", encoding="utf-8") as logf:
+        proc = subprocess.run(
+            [sys.executable, str(script), str(tmp_path / "HANDOFF.md")],
+            stdout=logf, stderr=subprocess.PIPE, text=True,
+        )
+    assert proc.returncode == 0, proc.stderr
+    man = json.loads((tmp_path / "HANDOFF.manifest.json").read_text())
+    assert "work/challenge/s1.log" in man["inputs"]
+    assert "work/challenge/rerun/copy.log" not in man["inputs"]
+    assert "work/audit/trace.csv" in man["inputs"]
+    assert "work/audit/build_manifest.log" not in man["inputs"]
+
+    # Provisional claim rows must also block COMPLETE handoff
+    write(tmp_path, {"analysis/claims/claim-ledger.csv": "claim,status\nc1,provisional\n"})
+    rc2, out2 = run("build_manifest.py", tmp_path / "HANDOFF.md")
+    assert rc2 == 1 and "provisional claim(s)" in out2, out2

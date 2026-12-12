@@ -162,6 +162,86 @@ class PacketTest(unittest.TestCase):
         self.assertEqual(code, 0, out)
         self.assertIn("| ess_stack | 3 | 0 | 1 | 1 | 1 |", self.packet())
 
+    def test_multi_cell_artifact_and_prefixed_spec_id(self):
+        man = (
+            "id,family,hypothesis,spec,artifact,seed,state,validity,row_role,"
+            "variant_of,patch,moments,variant_class,stacked_from,causal_timing,perturbation_group\n"
+            "B1,F1,base,baseline,shared.csv,NA,done,clean,verdict-bearing,,,,baseline,,na,\n"
+            "M1,F1,v1,variant 1,shared.csv,NA,done,clean,verdict-bearing,,,,single_change,,pre_treatment,\n"
+            "M2,F1,v2,variant 2,shared.csv,NA,done,clean,verdict-bearing,,,,single_change,,pre_treatment,\n"
+            "M3,F1,v3,missing row,shared.csv,NA,done,clean,verdict-bearing,,,,single_change,,pre_treatment,\n"
+        )
+        res = (
+            "spec_id,artifact,estimate,std_error,p_value,published_estimate,published_se\n"
+            "B1,shared.csv,10.0,1.0,0.001,10.0,1.0\n"
+            "M1:trust,shared.csv,2.5,0.5,0.001,10.0,1.0\n"
+            "M2:risk,shared.csv,-4.0,0.8,0.001,10.0,1.0\n"
+        )
+        (self.root / "analysis/code-and-data/battery-manifest.csv").write_text(man)
+        (self.root / "analysis/code-and-data/results.csv").write_text(res)
+        code, out = run(self.root)
+        self.assertEqual(code, 0, out)
+        p = self.packet()
+        self.assertIn("| M1 | F1 | single_change | pre_treatment | — | b=2.5, SE=0.5, p=0.001 |", p)
+        self.assertIn("| M2 | F1 | single_change | pre_treatment | — | b=-4, SE=0.8, p=0.001 |", p)
+        # M3 shares shared.csv (3 rows) and has no spec_id -> must NOT inherit B1's b=10!
+        self.assertIn("| M3 | F1 | single_change | pre_treatment | — | (no results row) |", p)
+
+    def test_alternate_findings_heading_and_clean_verdict_bearing_rows(self):
+        mod = (
+            "# Scale-sensitive diagnostics\n\n## What the checks found\n\n"
+            "### SS1. Per-unit denominator\nbears on: CL01\nevidence: work/logs/ss.log\n\nBody.\n\n"
+            "## Leads for later stages\n\n### Not a finding\n"
+        )
+        (self.root / "analysis/code-and-data/scale-sensitive-diagnostics-REPORT.md").write_text(mod)
+        ledger = (
+            "claim_id,claim,page,centrality,holds,evidence\n"
+            "CL01,Claim one,1,headline,narrower,SS1; REB1\n"
+            "CL02,Claim two,2,supporting,holds,C1\n"
+        )
+        (self.root / "analysis/claims/claim-ledger.csv").write_text(ledger)
+        man = (
+            "id,family,hypothesis,spec,artifact,seed,state,validity,row_role,variant_of,patch,moments\n"
+            "B0,F1,anchor,printed anchor,b0.csv,NA,done,clean,verdict-bearing,,,\n"
+            "CD-B1,F1,stage,stage battery check,b1.csv,NA,done,clean,verdict-bearing,,,\n"
+            "REB1,F1,reb,cited rebuttal,r1.csv,NA,done,clean,rebuttal,,,\n"
+        )
+        res = (
+            "spec_id,artifact,estimate,std_error,published_estimate\n"
+            "B0,b0.csv,1.0,0.1,1.0\n"
+            "CD-B1,b1.csv,0.5,0.2,\n"
+            "REB1,r1.csv,0.4,0.2,\n"
+        )
+        (self.root / "analysis/code-and-data/battery-manifest.csv").write_text(man)
+        (self.root / "analysis/code-and-data/results.csv").write_text(res)
+        code, out = run(self.root)
+        self.assertEqual(code, 0, out)
+        p = self.packet()
+        self.assertIn("SS1. Per-unit denominator", p)
+        self.assertNotIn("Not a finding", p)
+        self.assertIn("| CD-B1 |", p)
+        self.assertIn("| REB1 |", p)
+        self.assertNotIn("\n| B0 |", p)
+
+    def test_rows_partitions_findings_and_surfaces_unassigned(self):
+        rep = (
+            "# Code-and-data Report\n\n## Findings\n\n"
+            "### C1. Finding for CL01\nbears on: CL01\nevidence: V1\n\n"
+            "### C2. Finding for CL02\nbears on: CL02\nevidence: U1\n\n"
+            "### C3. Cross-cutting design finding\nevidence: work/logs/design.log\n"
+        )
+        (self.root / "review/code-and-data-REPORT.md").write_text(rep)
+        code, out = run(self.root, "--rows", "CL02")
+        self.assertEqual(code, 0, out)
+        p = self.packet()
+        self.assertIn("C2. Finding for CL02", p)
+        self.assertNotIn("C1. Finding for CL01", p)
+        self.assertIn("Unassigned findings", p)
+        self.assertIn("C3. Cross-cutting design finding", p)
+        # V1 is tied only to C1/CL01 so it is excluded; U1 is tied to C2/CL02
+        self.assertIn("| U1 |", p)
+        self.assertNotIn("| V1 |", p)
+
 
 if __name__ == "__main__":
     unittest.main()

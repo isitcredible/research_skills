@@ -200,10 +200,33 @@ def default_sev(holds, cent):
     return DEFAULT_SEV.get((holds, cent), "")
 
 
-def finding(ident, rel, line, text, sev="", holds="", cent=""):
+def finding(ident, rel, line, text, sev="", holds="", cent="",
+            claim_id="", bears_on=None, is_design=False):
     return {"id": ident, "file": rel, "line": line, "sev": sev,
             "holds": holds, "cent": cent, "default": default_sev(holds, cent),
-            "text": text}
+            "text": text, "claim_id": claim_id,
+            "bears_on": bears_on or [], "is_design": is_design}
+
+
+DESIGN_HEAD = re.compile(r"^##\s+.*design[- ]level\s+findings?\b", re.I)
+CLAIM_ID_TOKEN = re.compile(r"\b([A-Za-z]{1,4}\d+[a-z]?)\b")
+BEARS_ON_RE = re.compile(r"^\s*(?:[-*]\s*)?\*{0,2}bears?\s+on\*{0,2}\s*:\s*(.+)$", re.I)
+
+
+def _extract_table_claim_id(cells, id_col):
+    if id_col is not None and len(cells) > id_col:
+        cid = norm(cells[id_col]).strip()
+        if cid:
+            return cid.upper()
+    if cells:
+        c0 = norm(cells[0])
+        m = re.search(r"[;(\s]([A-Za-z]{1,4}\d+[a-z]?)\)\s*$", c0)
+        if m:
+            return m.group(1).upper()
+        m2 = re.match(r"^([A-Za-z]{1,4}\d+[a-z]?)\b", c0)
+        if m2:
+            return m2.group(1).upper()
+    return ""
 
 
 def containment(a_toks, b_toks):
@@ -301,11 +324,11 @@ def findings_from_table(lines, rel, tag):
     """Rows of a truth-ledger table (a 'Holds' column) that do not hold,
     and every row of a legacy table with a 'Severity' column."""
     out, in_table = [], False
-    hold_col = cent_col = sev_col = ground_col = None
+    hold_col = cent_col = sev_col = ground_col = id_col = None
     for i, line in enumerate(lines):
         if not re.match(r"^\s*\|", line):
             in_table = False
-            hold_col = cent_col = sev_col = ground_col = None
+            hold_col = cent_col = sev_col = ground_col = id_col = None
             continue
         cells = split_cells(line)
         if is_separator(cells):
@@ -313,7 +336,9 @@ def findings_from_table(lines, rel, tag):
         if not in_table:
             in_table = True
             for j, c in enumerate(cells):
-                if re.fullmatch(r"\W*holds?\W*", c, re.I):
+                if re.fullmatch(r"\W*(?:claim[_\s]?id|id)\W*", c, re.I):
+                    id_col = j
+                elif re.fullmatch(r"\W*holds?\W*", c, re.I):
                     hold_col = j
                 elif re.search(r"centrality", c, re.I):
                     cent_col = j
@@ -330,12 +355,14 @@ def findings_from_table(lines, rel, tag):
                 continue
             c = (cent_key(cells[cent_col]) if cent_col is not None
                  and len(cells) > cent_col else "")
+            cid = _extract_table_claim_id(cells, id_col)
             skip = {hold_col, cent_col, ground_col}
             text_cells = [x for j, x in enumerate(cells)
                           if j not in skip and len(norm(x)) >= 15]
             if text_cells:
                 out.append(finding(f"{tag}:{i+1}", rel, i + 1,
-                                   " ".join(text_cells), holds=h, cent=c))
+                                   " ".join(text_cells), holds=h, cent=c,
+                                   claim_id=cid))
             continue
         if sev_col is None or len(cells) <= sev_col or not SEV_CELL.match(
                 cells[sev_col].strip("* ")):
@@ -353,11 +380,12 @@ def findings_from_blocks(lines, rel, tag):
     """'### ' blocks under a '## Findings'-like section. A block whose
     body is a severity table is skipped — its rows are extracted by
     findings_from_table instead."""
-    out, in_find, i = [], False, 0
+    out, in_find, in_design, i = [], False, False, 0
     while i < len(lines):
         line = lines[i]
         if re.match(r"^##\s+", line):
             in_find = bool(FINDINGS_HEAD.match(line))
+            in_design = bool(DESIGN_HEAD.match(line))
             i += 1
             continue
         if in_find and BLOCK_HEAD.match(line):
@@ -368,17 +396,26 @@ def findings_from_blocks(lines, rel, tag):
                                                   lines[j]):
                 body.append(lines[j])
                 j += 1
-            body_txt = "\n".join(body)
             has_sev_table = any(
                 len(c) >= 2 and any(re.search(r"severity", x, re.I)
                                     or re.fullmatch(r"\W*holds?\W*", x, re.I)
                                     for x in c)
                 for _, c in table_rows(body))
             if not has_sev_table:
+                bears = []
+                for b in body:
+                    bm = BEARS_ON_RE.match(b)
+                    if bm:
+                        bears.extend(t.upper() for t in CLAIM_ID_TOKEN.findall(bm.group(1)))
+                is_des = in_design or (
+                    os.path.basename(rel) == "SYNTHESIS.md"
+                    and bool(re.match(r"^D\d+\b", head))
+                )
                 text = head + " " + norm(
                     " ".join(b.strip() for b in body[:5]))
                 out.append(finding(f"{tag}:{i+1}", rel, i + 1,
-                                   text.strip()))
+                                   text.strip(), bears_on=bears,
+                                   is_design=is_des))
             i = j
             continue
         i += 1
@@ -424,11 +461,15 @@ def findings_from_csv(rel, abspath):
                  if OUTCOME_COL.search(h)), None)
     if ocol is None:
         return out, "no outcome column — skipped"
+    idcol = next((j for j, h in enumerate(hdr)
+                  if h in ("claim_id", "id")), None)
     hcol = next((j for j, h in enumerate(hdr) if h in ("holds", "hold")), None)
     ccol = next((j for j, h in enumerate(hdr) if "centrality" in h), None)
     gcol = next((j for j, h in enumerate(hdr) if h == "ground"), None)
     scol = next((j for j, h in enumerate(hdr) if "severity" in h), None)
     for i, row in enumerate(rows[1:], 2):
+        cid = (row[idcol].strip().upper()
+               if idcol is not None and len(row) > idcol else "")
         h = holds_key(row[hcol]) if hcol is not None and len(row) > hcol else ""
         c = cent_key(row[ccol]) if ccol is not None and len(row) > ccol else ""
         sev = sev_key(row[scol]) if scol is not None and len(row) > scol else ""
@@ -444,7 +485,8 @@ def findings_from_csv(rel, abspath):
         out.append(finding(f"csv:{i}", rel, i, text,
                            sev=(row[scol].strip() if sev else
                                 ("" if not_holding else row[ocol].strip())),
-                           holds=h if not_holding else "", cent=c))
+                           holds=h if not_holding else "", cent=c,
+                           claim_id=cid))
     return out, None
 
 
@@ -605,6 +647,36 @@ def main():
             per_file.append((rel + (f" ({note})" if note else ""),
                              len(got)))
             findings += got
+
+    # ---- resolve design-level finding default severities from the claim rows
+    # they bear on directly (SKILL.md: "For a design-level finding, use the
+    # claims it bears on directly") -------------------------------------------
+    claim_defaults = {}
+    for f in findings:
+        cid = f.get("claim_id")
+        if cid and f.get("default"):
+            prev = claim_defaults.get(cid, "")
+            if SEV_ORDER.get(f["default"], 0) > SEV_ORDER.get(prev, 0):
+                claim_defaults[cid] = f["default"]
+    # Also read claim-ledger*.csv directly in case SYNTHESIS table omitted IDs
+    for root, dirs, names in os.walk(review_dir):
+        dirs[:] = [d for d in dirs if not skip_dir(d)]
+        for name in sorted(names):
+            if not re.match(r"claim-?ledger.*\.csv$", name, re.I):
+                continue
+            p = os.path.join(root, name)
+            got_csv, _ = findings_from_csv(os.path.relpath(p, review_dir), p)
+            for g in got_csv:
+                cid = g.get("claim_id")
+                if cid and g.get("default"):
+                    prev = claim_defaults.get(cid, "")
+                    if SEV_ORDER.get(g["default"], 0) > SEV_ORDER.get(prev, 0):
+                        claim_defaults[cid] = g["default"]
+    for f in findings:
+        if f.get("is_design") and f.get("bears_on") and not f.get("default"):
+            dflts = [claim_defaults[c] for c in f["bears_on"] if c in claim_defaults]
+            if dflts:
+                f["default"] = max(dflts, key=lambda d: SEV_ORDER[d])
 
     # ---- dedupe: same declared finding in several files = 1 obligation
     findings.sort(key=lambda f: (man_tag(acc, f["file"]) == "[outside]",

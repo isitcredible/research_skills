@@ -241,4 +241,7 @@ as it appears — a false or weaker-than-claimed theorem bears directly on what
 story the paper can tell, not only on this module's verdict. Survival is
 reported only with a construction ledger — the counterexample candidates
 tried and why each failed to satisfy the hypotheses; "survived a serious
-attempt" without the ledger is a claim, not a verdict.
+attempt" without the ledger is a claim, not a verdict. When filing non-numeric
+derivation checks (symbolic identities, proof steps) in `battery-manifest.csv`
+and `results.csv`, record the ruling (`CONFIRMED`/`DISCARDED`/`UNRESOLVED`) in
+`notes` and leave `estimate` blank.

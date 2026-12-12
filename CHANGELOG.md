@@ -6,6 +6,61 @@ in `review/spec-changes.csv`, which records every requirement change in full.
 
 Below 1.0 any release may change what the skills require of a run.
 
+## 0.9.12 — 2026-12-12
+
+PRNG stream screening, support beyond economics regression deposits, and
+statistical and gate fixes from real-paper test runs.
+
+- **PRNG stream screening and spreadsheet inventory.** Added
+  `review/scripts/check_rng_streams.py` to screen every deposited data file
+  and spreadsheet (including figure-only and representative sheets) for seeded
+  PRNG streams and write per-sheet numeric summaries, with an optional
+  external deep-scanner hook (`RNG_SCANNER`, configurable `--external-timeout`,
+  preserving partial JSON hits on timeout). `deposit_inventory.py` now
+  inspects `.xlsx`/`.xlsm` workbooks and lists their sheets, and `code-and-data`
+  reconciles sheet row counts against captions and escalates confirmed PRNG
+  matches on purported empirical data to the full data audit. (R608, R612)
+- **Broader support beyond economics regression packages.** Added an
+  error-budgeted vector-PDF digitization path for plotted-only and
+  no-deposit papers, optional rebuild columns in `formula-map.csv`, non-IV
+  Estimator table layouts (including association/descriptive rows),
+  non-economist digest prose and evidence-gap phrasing in Caveats, saved
+  arithmetic scripts on printed numbers in `paper/`, and re-runnable challenge
+  scripts with hash-verified raw inputs and output-directory arguments.
+  Clarified non-econometric and single-series checks across
+  `chain-map-protocol.md` and six diagnostic modules (`small-n-diagnostics`,
+  `controls-samples-diagnostics`, `experiment-diagnostics`,
+  `time-series-diagnostics`, `quantitative-model-diagnostics`,
+  `scale-sensitive-diagnostics`), and exempted pure added-control and
+  component-split checks whose sample and outcome are unchanged from writing
+  duplicate moments files. (R609, R612)
+- **Statistical and grading fixes.** Fixed the few-clusters worst-case rule
+  without cluster fixed effects (`min(G*(0), G*(1))` across
+  `small-n-diagnostics`, `few-clusters.md`, and the MacKinnon–Nielsen–Webb
+  crib), added a Stata `jackknife, cluster(): reghdfe/ivreghdfe/ppmlhdfe`
+  `e(N_reps)` check (`check_inference.py` F15), restricted Lee bounds to
+  binary treatments, narrowed the shift-share trigger on ordinary country
+  averages with $K \gg N$ CV3 calibration, added a matched-noise spatial
+  placebo fallback when `spatInfer` is unavailable, unified the
+  whimsical-assumptions script prefix to `wa_`, and clarified non-numeric
+  theory rows, hedged conclusion headlines, unprinted non-rejection wording,
+  deposit-feasible `INTERIM` vs `untested`, operator-waived `unverified-here`
+  sources, and `TRUSTWORTHY` separation from undeposited author material. (R610)
+- **Script bug fixes across the suite.** Fixed delimited-prefix `spec_id`
+  matching and multi-cell fallback in `build_challenge_packet.py` and
+  `check_manifest.py`, added alternate finding headings and clean
+  review-built and ledger-cited rows in `build_challenge_packet.py`, tightened
+  `boottest` F10 and CV3 string-literal parsing in `check_inference.py`,
+  supported `superseded`/`withdrawn` states and provisional audit re-entry
+  rows (blocked at `COMPLETE`) in `check_manifest.py` and `build_manifest.py`,
+  improved PDF reading-order, furniture, and hyphenation handling plus
+  path-verified image-confirmed quote rulings in `check_facts.py`, inherited
+  design-level severity in `check_ledger_coverage.py`, added folder and
+  log-inode exclusions in `build_manifest.py`, added source, page, and snippet
+  reporting in `check_coverage.py`, accepted `verified-selective` dispositions
+  in `check_generalizations.py`, and added ISO timestamp and optional-git
+  support to `check_spec_drift.py` and `check_suite_version.py`. (R611)
+
 ## 0.9.11 — 2026-12-12
 
 Fixes from the fixture and real-paper test runs.

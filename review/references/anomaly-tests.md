@@ -62,6 +62,20 @@ Compare distributions and residual patterns across known construction batches.
 Predeclare the seam or adjust for searching across many possible breakpoints.
 Link every detected break back to the chain map.
 
+## Seeded PRNG streams
+
+Screen every deposited data file and spreadsheet (including figure-only and
+"representative" sheets, plus any digitized vector-plot coordinates) with
+`python3 <review skill>/scripts/check_rng_streams.py <deposit>` (which also
+invokes an optional deep scanner if `RNG_SCANNER` is set in the environment).
+Reconcile every sheet's row count against figure and table captions; never
+waive figure-only sheets.
+
+A stream match identifies where the numbers came from, not intent. Before
+escalating, rule out disclosed simulations, seeded plot jitter, imputation
+noise, and documented synthetic placeholders. Once benign explanations are
+ruled out on purported empirical data, escalate to the full data audit.
+
 ## Reporting a flag
 
 Each flag must state:

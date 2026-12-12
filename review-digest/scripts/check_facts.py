@@ -85,6 +85,7 @@ import fnmatch
 import json
 import os
 import re
+import subprocess
 import sys
 
 # code extensions mirror audit-review/scripts/check_coverage.py CODE_EXTS
@@ -135,6 +136,129 @@ def norm(s):
     s = LINEBREAK_HYPHEN.sub("", s)   # "enrol-\nment" -> "enrolment"
     s = re.sub(r"[*_]", "", s)   # markdown emphasis / subscript conventions
     return re.sub(r"\s+", " ", s).strip()
+
+
+def norm_keep_hyphen(s):
+    """Variant of norm() that preserves compound hyphens across line breaks
+    (`second-\\ngeneration` -> `second-generation`)."""
+    s = s.translate(_TRANS)
+    s = LINEBREAK_HYPHEN.sub("-", s)
+    s = re.sub(r"[*_]", "", s)
+    return re.sub(r"\s+", " ", s).strip()
+
+
+_BARE_PAGENUM = re.compile(r"^\s*(?:page\s*)?\d{1,5}\s*$", re.I)
+
+
+def strip_page_furniture(text):
+    """Strip repeated page headers/footers and bare page numbers across `\\f`
+    page breaks so quotes spanning a page break still match verbatim."""
+    if "\f" not in text:
+        return text
+    pages = text.split("\f")
+    if len(pages) < 2:
+        return text
+
+    def _sig(line):
+        return re.sub(r"\s+", " ", re.sub(r"\d+", "#", line)).strip().casefold()
+
+    counts = {}
+    page_lines = []
+    for pg in pages:
+        ls = pg.splitlines()
+        page_lines.append(ls)
+        nonempty = [i for i, l in enumerate(ls) if l.strip()]
+        if not nonempty:
+            continue
+        edge_idx = set(nonempty[:2] + nonempty[-2:])
+        seen_pg = set()
+        for idx in edge_idx:
+            sg = _sig(ls[idx])
+            if sg and len(sg) <= 160 and sg not in seen_pg:
+                seen_pg.add(sg)
+                counts[sg] = counts.get(sg, 0) + 1
+
+    repeated = {sg for sg, n in counts.items() if n >= 2}
+    cleaned_pages = []
+    for ls in page_lines:
+        nonempty = [i for i, l in enumerate(ls) if l.strip()]
+        edge_idx = set(nonempty[:2] + nonempty[-2:]) if nonempty else set()
+        kept = []
+        for idx, l in enumerate(ls):
+            if idx in edge_idx:
+                if _BARE_PAGENUM.match(l) or _sig(l) in repeated:
+                    continue
+            kept.append(l)
+        cleaned_pages.append("\n".join(kept))
+    return "\n".join(cleaned_pages)
+
+
+def pdf_reading_order_texts(review_dir, accepted):
+    """Return [(rel_pdf, reading_order_text)] via `pdftotext -q <pdf> -` for
+    primary PDFs in review_dir so two-column layout dumps do not break quotes."""
+    pdfs = []
+    seen = set()
+    if accepted is not None:
+        for p in sorted(accepted.get("files", ())):
+            if p.lower().endswith(".pdf") and p not in seen:
+                full = os.path.join(review_dir, p)
+                if os.path.isfile(full):
+                    pdfs.append((p, full))
+                    seen.add(p)
+    else:
+        for name in sorted(os.listdir(review_dir)) if os.path.isdir(review_dir) else []:
+            if name.lower().endswith(".pdf") and name not in seen:
+                full = os.path.join(review_dir, name)
+                if os.path.isfile(full):
+                    pdfs.append((name, full))
+                    seen.add(name)
+    out = []
+    for rel, full in pdfs:
+        try:
+            res = subprocess.run(
+                ["pdftotext", "-q", full, "-"],
+                capture_output=True, text=True, timeout=60,
+            )
+            if res.returncode == 0 and res.stdout.strip():
+                out.append((rel, res.stdout))
+        except (FileNotFoundError, subprocess.TimeoutExpired, OSError):
+            break
+    return out
+
+
+_IMG_RULE_RE = re.compile(r"\b(?:image[- ]confirmed|page[- ]image|visual\s+check|confirmed\s+on\s+page\s+image)\b", re.I)
+_PATH_TOKEN_RE = re.compile(r"([A-Za-z0-9_./-]+\.(?:png|jpg|jpeg|webp|tif|tiff|pdf|svg))", re.I)
+
+
+def load_image_quote_rulings(ledger_path, review_dir):
+    """Parse image-confirmed quotation rulings from ISSUES.facts.md.
+
+    A ruling must name a backticked quote phrase (>=5 chars), carry an
+    image-confirmation marker (`image-confirmed` / `page-image`), and cite
+    an existing image or PDF file under review_dir.
+    """
+    path = os.path.join(os.path.dirname(ledger_path) or ".", "ISSUES.facts.md")
+    if not os.path.exists(path):
+        return []
+    out = []
+    for raw in open(path, encoding="utf-8", errors="replace"):
+        if not _IMG_RULE_RE.search(raw):
+            continue
+        phrases = [norm(m.group(1)).casefold()
+                   for m in re.finditer(r"`([^`]+)`", raw)
+                   if len(norm(m.group(1))) >= 5]
+        if not phrases:
+            continue
+        paths_found = []
+        for pm in _PATH_TOKEN_RE.finditer(raw):
+            cand = pm.group(1).lstrip("./")
+            full = os.path.join(review_dir, cand)
+            if os.path.isfile(full):
+                paths_found.append(cand)
+        if paths_found:
+            for ph in phrases:
+                out.append((ph, paths_found[0]))
+    return out
 
 
 def ledger_lines(path):
@@ -376,13 +500,42 @@ def main():
     # quotes resolve against primary sources only — never the review's
     # own prose; numbers (below) use the whole corpus
     qcorpus = [c for c in corpus if not is_review_prose(c[0])]
-    blob = norm("\n".join(raw for _, _, raw in qcorpus)).casefold()
-    ablob = (norm("\n".join(raw for rel, _, raw in qcorpus
-                           if acc_has(accepted, rel))).casefold()
-             if accepted is not None else None)
+    # Build per-file raw AND page-furniture-stripped blobs, plus reading-order
+    # PDF text (pdftotext without -layout) for multi-column PDFs.
+    by_qfile = {}
+    for rel, _, raw in qcorpus:
+        by_qfile.setdefault(rel, []).append(raw)
+    raw_chunks, acc_raw_chunks = [], []
+    for rel, flines in by_qfile.items():
+        joined = "\n".join(flines)
+        cleaned = strip_page_furniture(joined)
+        raw_chunks.append(joined)
+        if cleaned != joined:
+            raw_chunks.append(cleaned)
+        if accepted is not None and acc_has(accepted, rel):
+            acc_raw_chunks.append(joined)
+            if cleaned != joined:
+                acc_raw_chunks.append(cleaned)
+    for rel_pdf, pdf_txt in pdf_reading_order_texts(review_dir, accepted):
+        cleaned = strip_page_furniture(pdf_txt)
+        raw_chunks.append(pdf_txt)
+        if cleaned != pdf_txt:
+            raw_chunks.append(cleaned)
+        if accepted is not None and acc_has(accepted, rel_pdf):
+            acc_raw_chunks.append(pdf_txt)
+            if cleaned != pdf_txt:
+                acc_raw_chunks.append(cleaned)
+    joined_raw = "\n".join(raw_chunks)
+    blob = (norm(joined_raw) + "\n" + norm_keep_hyphen(joined_raw)).casefold()
+    if accepted is not None:
+        joined_acc = "\n".join(acc_raw_chunks)
+        ablob = (norm(joined_acc) + "\n" + norm_keep_hyphen(joined_acc)).casefold()
+    else:
+        ablob = None
     ncorpus = [(rel, i, norm(raw), raw.strip()) for rel, i, raw in corpus]
     nqcorpus = [c for c in ncorpus if not is_review_prose(c[0])]
     dispositions = load_disposition_lines(ledger)
+    image_rulings = load_image_quote_rulings(ledger, review_dir)
     elided = []
 
     # number index: value -> lines; (precision, rounded value) -> lines
@@ -450,12 +603,22 @@ def main():
                       "outside accepted inputs (rule in ISSUES.facts.md "
                       "or fix the ledger)")
         else:
-            fails.append(f'L{ln} quote "{label}" not found verbatim'
-                         + (f" (fragment: \"{missing[0][:50]}\")"
-                            if len(frags) > 1 else ""))
-            print(f"  FAIL  L{ln} \"{label}\" — no verbatim match"
-                  + (f" [missing fragment: \"{missing[0][:50]}\"]"
-                     if len(frags) > 1 else ""))
+            q_cf = q.casefold()
+            img_hit = next(
+                (p for ph, p in image_rulings if ph in q_cf or q_cf in ph),
+                None,
+            )
+            if img_hit:
+                n_ok += 1
+                print(f"  ok    L{ln} \"{label}\" — image-confirmed in "
+                      f"ISSUES.facts.md ({img_hit})")
+            else:
+                fails.append(f'L{ln} quote "{label}" not found verbatim'
+                             + (f" (fragment: \"{missing[0][:50]}\")"
+                                if len(frags) > 1 else ""))
+                print(f"  FAIL  L{ln} \"{label}\" — no verbatim match"
+                      + (f" [missing fragment: \"{missing[0][:50]}\"]"
+                         if len(frags) > 1 else ""))
     print(f"  ({n_ok} resolved)")
 
     # an elision can drop a negation or a qualifying clause while every

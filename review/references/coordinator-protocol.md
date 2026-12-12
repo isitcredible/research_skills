@@ -6,7 +6,7 @@ This file tells the review's coordinator (the agent that runs a review from star
 
 - If this skill is installed from a clone of `github.com/isitcredible/research_skills`, run `git fetch` in the clone before starting a new run. Never do it mid-run.
 - If `main` has moved on, tell the operator what the new `CHANGELOG.md` entries change, and pull with their go. Unattended, pull. Then re-read `../SKILL.md`.
-- A clone held at a tag stays put.
+- A clone held at a tag, or a read-only / non-clone synced copy, stays put; record the suite version in `00_INTAKE.md` and skip fetching.
 
 ## Intake
 
@@ -17,7 +17,7 @@ Rename the packet files at the job root so they sort first:
 02_online_appendix_<authors>_<year>.pdf
 03_working_paper_<authors>_<year>_<series>_v<n>_<yyyy-mm>.pdf   # every dated draft the paper stage's search finds
 04_replication_<authors>_<year>/                                # unzipped, never edited
-lit/<Author>_<Year>_<ShortTitle>.pdf                            # other papers and small standalone sources; record origins in lit/ACQUISITION.md
+lit/<Author>_<Year>_<ShortTitle>.pdf                            # other papers and small standalone sources (or subfolders under lit/); record exact paths and origins in lit/ACQUISITION.md
 ```
 
 **Protect primary sources outside the deposit.**
@@ -26,8 +26,8 @@ lit/<Author>_<Year>_<ShortTitle>.pdf                            # other papers a
 - Write every derived file (resized or OCR'd images, extracted tables, cleaned datasets, patches) as a new file under `work/` (for example `work/derived/`).
 - Never write outside the job's `work/` or `lit/` folders. Never pass an output path equal to an input path. Never run in-place transforms (such as ImageMagick `mogrify` or `sed -i`) on any deposit or source file.
 
-**Required: the published article and its online appendix**, whenever the paper has or cites one. Search for "online appendix", "supplemental materials", and A1/S1 tables missing from the main PDF.
-- A missing article or appendix stops the run. Tell the operator what is on disk.
+**Required: the published article and its online appendix**, whenever the paper has or cites one. Search for "online appendix", "supplemental materials", reporting summaries, and A1/S1 tables missing from the main PDF.
+- A missing article or main appendix stops the run. Tell the operator what is on disk. (Separately published supplementary tables referenced only by legend when the main appendix/SI is present do not stop the run: list them as absent from the packet.)
 - Unattended (no operator available to answer), write `BLOCKED — MISSING: <file>` in `00_INTAKE.md` and end.
 - An appendix the paper cites but never published (established by search) does not stop the run. Record it, and treat the results resting on it as unverifiable as published.
 
@@ -44,10 +44,9 @@ Classify each file by the content the script probes, never by its filename.
 
 **Write the job's own files.**
 - `AGENTS.md` at the job root: a heading, the objective, and the packet list.
-- `00_INTAKE.md`: the inventory, the deposit status, the version of record, `Suite version: <x>` copied from `../SKILL.md`'s `metadata.version`, and `Run started: <YYYY-MM-DD>`.
-  - These two lines let a later audit know which requirements the run was given.
-  - The version names the next public release and does not move while that release is in progress, so the date separates the requirement rows the run had from rows added later.
-- `review/extracts/`: the `pdftotext` dumps of the packet and of every `lit/` work the review quotes. Later quotation checks read only these.
+- `00_INTAKE.md`: the inventory, the deposit status, the version of record, `Suite version: <x>` copied from `../SKILL.md`'s `metadata.version`, and `Run started: <YYYY-MM-DDTHH:MMZ>` (or `<YYYY-MM-DD>`, plus optional `Suite commit: <sha>` when running from a git clone).
+  - These lines let a later audit know which requirements the run was given, including same-day edits while an unreleased version is in progress.
+- `review/extracts/`: `pdftotext` dumps of the packet and of every `lit/` work the review quotes (prefer reading-order extracts alongside or instead of `-layout` dumps for multi-column PDFs). Later quotation checks read these and any primary PDFs.
 
 ## Stages
 

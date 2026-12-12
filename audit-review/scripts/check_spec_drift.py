@@ -24,7 +24,9 @@ Exit 0 on PASS, 1 on FAIL.
 import argparse
 import csv
 import datetime as dt
+import io
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -48,13 +50,79 @@ def run_version(root):
     return m.group(1) if m else None
 
 
+def parse_stamp(raw):
+    """Parse `YYYY-MM-DD` or an ISO timestamp (`YYYY-MM-DDTHH:MM[:SS][Z|±HH:MM]`
+    or `YYYY-MM-DD HH:MM`) into (date, datetime_or_None_utc)."""
+    s = (raw or "").strip()
+    if not s:
+        return None, None
+    m = re.match(
+        r"^(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2}(?::\d{2})?)(Z|[+-]\d{2}:?\d{2})?)?$",
+        s,
+    )
+    if not m:
+        d = dt.date.fromisoformat(s[:10])
+        return d, None
+    d = dt.date.fromisoformat(m.group(1))
+    if not m.group(2):
+        return d, None
+    tz_raw = m.group(3) or "Z"
+    iso = f"{m.group(1)}T{m.group(2)}" + ("+00:00" if tz_raw == "Z" else tz_raw)
+    stamp = dt.datetime.fromisoformat(iso)
+    if stamp.tzinfo is not None:
+        stamp = stamp.astimezone(dt.timezone.utc)
+    else:
+        stamp = stamp.replace(tzinfo=dt.timezone.utc)
+    return d, stamp
+
+
 def run_started(root):
+    """Return (date, datetime_or_None) from `Run started:` in 00_INTAKE.md."""
+    intake = root / "00_INTAKE.md"
+    if not intake.exists():
+        return None, None
+    m = re.search(
+        r"Run started\**:\**\s*(\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2})?(?:Z|[+-]\d{2}:?\d{2})?)?)",
+        intake.read_text(encoding="utf-8", errors="replace"), re.I,
+    )
+    return parse_stamp(m.group(1)) if m else (None, None)
+
+
+def run_commit(root):
+    """Optional `Suite commit:` hash recorded in 00_INTAKE.md."""
     intake = root / "00_INTAKE.md"
     if not intake.exists():
         return None
-    m = re.search(r"Run started\**:\**\s*(\d{4}-\d{2}-\d{2})",
-                  intake.read_text(encoding="utf-8", errors="replace"), re.I)
-    return dt.date.fromisoformat(m.group(1)) if m else None
+    m = re.search(
+        r"Suite commit\**:\**\s*`?([0-9a-f]{7,40})`?",
+        intake.read_text(encoding="utf-8", errors="replace"), re.I,
+    )
+    return m.group(1) if m else None
+
+
+def ids_at_commit(review_dir, commit):
+    """Return set of spec-change IDs present in spec-changes.csv at `commit`, or None
+    when review_dir is not a readable git checkout containing that commit."""
+    if not commit:
+        return None
+    try:
+        top = subprocess.run(
+            ["git", "-C", str(review_dir), "rev-parse", "--show-toplevel"],
+            capture_output=True, text=True, timeout=10,
+        )
+        if top.returncode != 0:
+            return None
+        repo_root = Path(top.stdout.strip()).resolve()
+        rel_csv = (review_dir.resolve() / "spec-changes.csv").relative_to(repo_root).as_posix()
+        show = subprocess.run(
+            ["git", "-C", str(repo_root), "show", f"{commit}:{rel_csv}"],
+            capture_output=True, text=True, timeout=10,
+        )
+        if show.returncode != 0:
+            return None
+        return {r["id"] for r in csv.DictReader(io.StringIO(show.stdout)) if r.get("id")}
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return None
 
 
 def load_changes(path):
@@ -62,9 +130,19 @@ def load_changes(path):
         return list(csv.DictReader(f))
 
 
-def pending_items(changes, review_dir, version, run_date):
+def _row_is_after_start(row, run_date, run_dt, known_at_commit):
+    if known_at_commit is not None and row["id"] in known_at_commit:
+        return False
+    row_date, row_dt = parse_stamp(row["date"])
+    if run_dt is not None and row_dt is not None:
+        return row_dt >= run_dt
+    return row_date >= run_date
+
+
+def pending_items(changes, review_dir, version, run_date, run_dt=None, commit=None):
     baseline = [r for r in changes if r["kind"] == "baseline"]
-    if version is None and baseline and run_date < dt.date.fromisoformat(baseline[0]["date"]):
+    b_date, _ = parse_stamp(baseline[0]["date"]) if baseline else (None, None)
+    if version is None and baseline and run_date < b_date:
         b = baseline[0]
         scopes = [f"review:{s}" for s in STAGES]
         mods = review_dir / "modules"
@@ -76,14 +154,20 @@ def pending_items(changes, review_dir, version, run_date):
                  "requirement": f"Run predates the requirement history ({b['date']}): "
                                 f"walk the current {s} instructions in full against the run."}
                 for s in scopes]
+    known_at_commit = ids_at_commit(review_dir, commit) if commit else None
     if version is not None and run_date is not None:
         keep = lambda r: (vtuple(r["version"]) > vtuple(version)
                           or (vtuple(r["version"]) == vtuple(version)
-                              and dt.date.fromisoformat(r["date"]) >= run_date))
+                              and _row_is_after_start(r, run_date, run_dt, known_at_commit)))
     elif version is not None:
-        keep = lambda r: vtuple(r["version"]) > vtuple(version)
+        if known_at_commit is not None:
+            keep = lambda r: (vtuple(r["version"]) > vtuple(version)
+                              or (vtuple(r["version"]) == vtuple(version)
+                                  and r["id"] not in known_at_commit))
+        else:
+            keep = lambda r: vtuple(r["version"]) > vtuple(version)
     else:
-        keep = lambda r: dt.date.fromisoformat(r["date"]) >= run_date
+        keep = lambda r: _row_is_after_start(r, run_date, run_dt, known_at_commit)
     return [{k: r[k] for k in OUT_HEADER[:-1]}
             for r in changes
             if r["kind"] in ACTIVE and not r.get("removed")
@@ -116,26 +200,33 @@ def main():
     ap.add_argument("--review-skill",
                     default=str(Path(__file__).resolve().parents[2] / "review"),
                     help="path to the review skill (holds spec-changes.csv)")
-    ap.add_argument("--run-date", help="YYYY-MM-DD the run started (only when "
-                    "00_INTAKE.md records no 'Run started:')")
+    ap.add_argument("--run-date", help="YYYY-MM-DD or ISO timestamp the run started "
+                    "(only when 00_INTAKE.md records no 'Run started:')")
+    ap.add_argument("--run-commit", help="optional git commit hash of the skill tree when the run started")
     ap.add_argument("--write", action="store_true", help="create/refresh spec-drift.csv")
     a = ap.parse_args()
     root, review_dir = Path(a.root), Path(a.review_skill)
     changes = load_changes(review_dir / "spec-changes.csv")
 
     version = run_version(root)
-    run_date = run_started(root) or (dt.date.fromisoformat(a.run_date) if a.run_date else None)
+    run_date, run_dt = run_started(root)
+    if run_date is None and a.run_date:
+        run_date, run_dt = parse_stamp(a.run_date)
+    commit = run_commit(root) or a.run_commit
     if version is None and run_date is None:
         print("FAIL: 00_INTAKE.md records no 'Suite version:'; pass --run-date "
               "(the date the run's stages were executed, from its logs or CHANGELOG)")
         return 1
+    started_label = (run_dt.strftime("%Y-%m-%dT%H:%MZ") if run_dt else str(run_date)) if run_date else ""
     basis = " started ".join(x for x in (f"suite version {version}" if version else "",
-                                         str(run_date) if run_date else "") if x) \
+                                         started_label) if x) \
         or "?"
-    if version and run_date is None:
+    if commit:
+        basis += f" (commit {commit[:10]})"
+    if version and run_date is None and not commit:
         print(f"NOTE: no 'Run started:' date; every {version} row is taken as given "
               f"(pass --run-date if the run started while {version} was unreleased)")
-    items = pending_items(changes, review_dir, version, run_date)
+    items = pending_items(changes, review_dir, version, run_date, run_dt=run_dt, commit=commit)
 
     out = root / "spec-drift.csv"
     existing = read_worklist(out)

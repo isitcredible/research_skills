@@ -123,6 +123,44 @@ class SpecDriftTest(unittest.TestCase):
             rows = {r["id"]: r["disposition"] for r in csv.DictReader(f)}
         self.assertEqual(rows["R004"], "na: kept")
 
+    def test_same_day_timestamps_and_commit_hash_avoid_false_drift(self):
+        extra = (
+            "R010,0.6,2026-10-12T09:00Z,added,review,Morning rule.,x,,\n"
+            "R011,0.6,2026-10-12T15:30Z,added,review,Afternoon rule.,x,,\n"
+        )
+        (self.review / "spec-changes.csv").write_text(CHANGES + extra)
+        (self.job / "00_INTAKE.md").write_text(
+            "- **Suite version**: 0.6\n- **Run started**: 2026-10-12T11:46Z\n"
+        )
+        r = self.run_drift("--write")
+        self.assertEqual(r.returncode, 0, r.stdout)
+        # R010 (09:00Z) predates run start (11:46Z); only R011 (15:30Z) is pending
+        self.assertEqual(self.ids(), ["R011"])
+
+        # Git commit mode: commit containing R010 only -> R011 pending, R010 skipped
+        subprocess.run(["git", "init", "-q"], cwd=self.review, check=True)
+        subprocess.run(["git", "config", "user.email", "test@example.com"], cwd=self.review, check=True)
+        subprocess.run(["git", "config", "user.name", "Test"], cwd=self.review, check=True)
+        (self.review / "spec-changes.csv").write_text(
+            CHANGES + "R010,0.6,2026-10-12,added,review,Morning rule.,x,,\n"
+        )
+        subprocess.run(["git", "add", "spec-changes.csv"], cwd=self.review, check=True)
+        subprocess.run(["git", "commit", "-q", "-m", "morning"], cwd=self.review, check=True)
+        sha = subprocess.run(
+            ["git", "rev-parse", "HEAD"], cwd=self.review, capture_output=True, text=True, check=True
+        ).stdout.strip()
+        (self.review / "spec-changes.csv").write_text(
+            CHANGES
+            + "R010,0.6,2026-10-12,added,review,Morning rule.,x,,\n"
+            + "R011,0.6,2026-10-12,added,review,Afternoon rule.,x,,\n"
+        )
+        (self.job / "00_INTAKE.md").write_text(
+            f"- **Suite version**: 0.6\n- **Run started**: 2026-10-12\n- **Suite commit**: {sha}\n"
+        )
+        r2 = self.run_drift("--write")
+        self.assertEqual(r2.returncode, 0, r2.stdout)
+        self.assertEqual(self.ids(), ["R011"])
+
 
 if __name__ == "__main__":
     unittest.main()

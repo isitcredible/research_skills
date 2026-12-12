@@ -25,6 +25,7 @@ import hashlib
 import json
 import os
 import sys
+import xml.etree.ElementTree as ET
 import zipfile
 
 MAGIC = [
@@ -58,10 +59,10 @@ DOC_EXTS = {"pdf", "docx", "doc", "txt", "md", "rtf", "tex", "html",
 # data-bearing: a regression could `use` these — they need provenance before
 # any deposit-level "synthetic/genuine" characterization
 DATA_EXTS = {"dta", "tab", "dat", "raw", "dbf", "mat", "csv", "tsv",
-             "xlsx", "xls", "sav", "por", "rds", "rda", "rdata", "feather",
+             "xlsx", "xlsm", "xls", "sav", "por", "rds", "rda", "rdata", "feather",
              "parquet", "sqlite", "db", "sas7bdat", "xpt", "bin", "h5", "hdf5"}
 DATA_FORMATS = {"stata-dta-117+", "stata-dta-legacy", "sas7bdat",
-                "parquet", "sqlite", "rdata", "hdf5"}
+                "parquet", "sqlite", "rdata", "hdf5", "xlsx", "xlsm"}
 TEXT_FORMATS = {"text", "text-legacy", "empty"}   # provenance: not binary data
 OS_META_NAMES = {".ds_store", "thumbs.db", "desktop.ini", ".localized"}
 
@@ -89,8 +90,8 @@ def ext_match(ext, fmt):
     """Does the declared extension plausibly match the sniffed content?"""
     table = {
         "dta": {"stata-dta-117+", "stata-dta-legacy"},
-        "xlsx": {"zip-container"}, "docx": {"zip-container"},
-        "xlsm": {"zip-container"}, "pptx": {"zip-container"},
+        "xlsx": {"xlsx", "zip-container"}, "docx": {"zip-container"},
+        "xlsm": {"xlsm", "xlsx", "zip-container"}, "pptx": {"zip-container"},
         "zip": {"zip-container"}, "jar": {"zip-container"},
         "pdf": {"pdf"}, "rdata": RDATA_FORMATS, "rda": RDATA_FORMATS, "rds": RDATA_FORMATS,
         "bz2": {"bzip2"}, "xz": {"xz"},
@@ -143,6 +144,30 @@ def provisional_provenance(name, ext, fmt, path):
     if ext in ARCHIVE_EXTS or ext in DOC_EXTS or fmt in TEXT_FORMATS:
         return "not_data_or_text"
     return "unclassified_binary"
+
+
+def inspect_ooxml_workbook(path):
+    """Detect OOXML spreadsheets (.xlsx/.xlsm) inside a zip container and return
+    (format_name, [sheet_names]) or (None, None) if not a workbook."""
+    try:
+        with zipfile.ZipFile(path) as zf:
+            names = set(zf.namelist())
+            if "xl/workbook.xml" not in names:
+                return None, None
+            fmt = "xlsm" if "xl/vbaProject.bin" in names else "xlsx"
+            sheets = []
+            try:
+                root = ET.fromstring(zf.read("xl/workbook.xml"))
+                for elem in root.iter():
+                    if elem.tag.endswith("}sheet") or elem.tag == "sheet":
+                        sname = elem.attrib.get("name")
+                        if sname:
+                            sheets.append(sname)
+            except ET.ParseError:
+                pass
+            return fmt, sheets
+    except (zipfile.BadZipFile, OSError):
+        return None, None
 
 
 def inventory_zip_members(zpath, rel):
@@ -256,6 +281,12 @@ def main():
                 continue
             ext = ext_of(fn)
             fmt, _ = sniff(p)
+            sheets = None
+            if fmt == "zip-container" and ext in ("xlsx", "xlsm"):
+                wb_fmt, wb_sheets = inspect_ooxml_workbook(p)
+                if wb_fmt:
+                    fmt = wb_fmt
+                    sheets = wb_sheets
             row = {
                 "path": rel,
                 "bytes": st.st_size,
@@ -268,6 +299,8 @@ def main():
                 "name_hint": name_hint(fn),
                 "zero_bytes": st.st_size == 0,
             }
+            if sheets is not None:
+                row["sheets"] = sheets
             if os.path.islink(p):
                 row["symlink_target"] = os.readlink(p)
             rows.append(row)

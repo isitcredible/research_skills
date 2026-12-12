@@ -20,7 +20,11 @@ only the shock-level diagnostics can reveal.
 
 `NOT_APPLICABLE` when no target regressor has the exposure-weighted-sum
 structure — record that the structure was checked for, since the unlabelled
-case is the one that escapes.
+case is the one that escapes. Ordinary population-weighted country averages of
+sub-national groups without shared cross-unit shocks are not shift-share
+designs (if only a small overlap of shared groups exists, state that narrowly
+and rely on group leave-one-out / randomization rather than full shock-level
+asymptotics).
 
 The source-audited cribs behind this module:
 `../../references/methods/shift_share/gpss_2020_bartik_instrument.md`
@@ -201,7 +205,10 @@ below.
     do not. Report it beside them; it is not a replacement
     (`../../scripts/check_inference.py` F12 fails a shift-share report without
     a shock-level jackknife row or `Shock-level jackknife: not applicable —
-    <reason>`). A CV1→CV3 gap is itself the leverage finding (see
+    <reason>`). Where shocks far outnumber units ($K \gg N$) and each $S_k$
+    control absorbs only a handful of units, calibrate CV3 on placebo draws
+    before reading a CV1→CV3 gap as leverage; otherwise a CV1→CV3 gap is
+    itself the leverage finding (see
     `../../references/methods/mackinnon_nielsen_webb_2023_few_clusters.md`
     and `../../references/methods/hansen_2026_jackknife_se.md`).
 - **Unit-exclusion robustness** — run it, but NEVER report it as the answer

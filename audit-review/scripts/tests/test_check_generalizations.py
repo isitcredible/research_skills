@@ -171,6 +171,41 @@ class CheckGeneralizationsTest(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stdout)
         self.assertNotIn("contradicts signed table", proc.stdout)
 
+    def test_selective_directional_claim_beside_full_signed_table_accepts_selective_disposition(self):
+        (self.root / "SYNTHESIS.md").write_text(
+            "# Synthesis — Selective Claim\n\n"
+            "## Findings\n\n"
+            "### F1. Selective motility treatments\n"
+            "Every treatment that stops motility pushes engulfment downward.\n\n"
+            "| Treatment | Change |\n|---|---|\n"
+            "| CK-666 (stops motility) | -42% |\n"
+            "| Blebbistatin (stops motility) | -38% |\n"
+            "| SMIFH2 (non-motility control arm) | +12% |\n",
+            encoding="utf-8",
+        )
+        (self.root / "work/audit").mkdir(parents=True)
+        (self.root / "work/audit/table.log").write_text("ok\n")
+        # Plain verified without selective explanation still fails
+        proc = self.run_check("--write")
+        self.assertEqual(proc.returncode, 1, proc.stdout)
+        disp_csv = self.root / "work/audit/generalizations.csv"
+        rows = list(csv.DictReader(disp_csv.open()))
+        rows[0]["disposition"] = "verified: work/audit/table.log"
+        with disp_csv.open("w", newline="") as fh:
+            w = csv.DictWriter(fh, fieldnames=list(rows[0].keys()))
+            w.writeheader(); w.writerows(rows)
+        self.assertEqual(self.run_check().returncode, 1)
+        # Explicit selective-table disposition with real path and rationale passes
+        rows[0]["disposition"] = (
+            "verified-selective: work/audit/table.log; "
+            "SMIFH2 (+12%) is a non-selected control arm not in the motility-stopping subset"
+        )
+        with disp_csv.open("w", newline="") as fh:
+            w = csv.DictWriter(fh, fieldnames=list(rows[0].keys()))
+            w.writeheader(); w.writerows(rows)
+        proc2 = self.run_check()
+        self.assertEqual(proc2.returncode, 0, proc2.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

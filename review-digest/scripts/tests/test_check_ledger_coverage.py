@@ -467,3 +467,38 @@ def test_a_number_in_a_trailing_note_is_not_a_target(tmp_path):
     assert rulings[4][2] == [(3, "A"), (5, "B")]
     assert rulings[5][2] == [(3, "A"), (5, "B")]
     assert rulings[6][2] == [(1, "X"), (4, "Y")]
+
+
+def test_design_level_finding_inherits_default_severity_from_direct_claims(tmp_path):
+    syn = (
+        "# Synthesis — Test\n\n"
+        "## Design-level findings\n\n"
+        "### D5. Unclustered cross-country ancestry regressions inflate significance\n"
+        "bears on: CL01, CL02\n"
+        "evidence: work/logs/d5.log\n\n"
+        "Standard errors ignore linguistic-family dependence.\n\n"
+        "## Claim ledger\n"
+        "| Claim (page) | Centrality | Holds | Ground | Kernel | Not established | Strongest defence | Status |\n"
+        "|---|---|---|---|---|---|---|---|\n"
+        "| Headline folklore effect on trust (p. 1; CL01) | headline | not established | reach | none | fails | none | settled |\n"
+        "| Peripheral note on rater training (p. 10; CL02) | peripheral | narrower | reach | limited | full | none | settled |\n"
+    )
+    iss_md = ledger(
+        issue(1, "Headline trust effect", "High", "Headline folklore effect on trust fails."),
+        issue(2, "Ancestry clustering failure", "Low",
+              "Unclustered cross-country ancestry regressions inflate significance on peripheral note on rater training."),
+    )
+    cov_md = (
+        '`Headline folklore effect on trust` → issue 1 ("Headline trust effect")\n'
+        '`Peripheral note on rater training` → issue 2 ("Ancestry clustering failure")\n'
+        '`D5. Unclustered cross-country ancestry regressions` → issue 2 ("Ancestry clustering failure")\n'
+    )
+    rc, out = cov(tmp_path, {
+        "SYNTHESIS.md": syn,
+        "ISSUES.md": iss_md,
+        "ISSUES.coverage.md": cov_md,
+    })
+    # Issue 2 carries D5 (bears on CL01: headline not established -> default High),
+    # so assigning severity Low without a severity-reason must FAIL.
+    assert rc == 1, out
+    assert "issue #2 severity low departs from its default high" in out, out

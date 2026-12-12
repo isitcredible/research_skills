@@ -81,7 +81,12 @@ Preserve the paper's exact sample, transforms, deterministic terms, break dates,
 and lag conventions before touching anything. Plot every series and the levels
 residual. **Record irregular spacing and missing years** — annual unit-root
 methods require a genuinely consecutive series, not benchmark observations
-treated as adjacent (a common economic-history failure).
+treated as adjacent (a common economic-history failure). For a single-series or
+irregular-date trajectory fitted directly on time (for example, broken-stick
+versus smooth trends or cumulative-record curves), mark unit-root and
+cointegration tests `NOT_APPLICABLE` and instead test break-versus-smooth
+alternatives under dependent or continuous-time errors, calibrated for
+record-selection bias if the window ends at an extremum.
 
 1. **Integration order — opposite nulls.** ADF and Phillips–Perron (H0: unit
    root) *and* KPSS (H0: stationarity), on each series in levels and first

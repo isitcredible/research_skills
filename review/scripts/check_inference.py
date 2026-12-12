@@ -31,8 +31,12 @@ Checks (FAIL exits 1):
       AR set comes from the transformed outcome y - b0*endog, tested at zero over a grid;
   F9  every Stata `boottest` call with `jk` carries `noci`: boottest prints a confidence set by default for one
       hypothesis, and with `jk` that set inverts nonzero nulls where `jk` is not WCR-S;
-  F10 every Stata `boottest` call is followed within six lines by `assert !missing(r(p))` (or `assert r(p) < .`):
-      a refused model exits with rc 0 and a missing r(p);
+  F10 every Stata `boottest` call is followed within six lines (before the next `boottest` or estimation command)
+      by an unconditional `assert !missing(r(p))` (or `assert r(p) < .`): a refused model exits with rc 0 and a
+      missing r(p), and wrapping the assert inside `if _rc == 0` after `capture boottest` swallows failures;
+  F15 every Stata `jackknife …, cluster(…): reghdfe` (or `ivreghdfe`/`ppmlhdfe`) call is followed by an assertion
+      that completed replications (`e(N_reps)`) equal the cluster count: `reghdfe`'s singleton dropping can silently
+      discard leave-one-cluster replications while exiting with rc 0;
   F11 a Stata do-file that runs `honestdid` runs every `csdid` in it with `long2` (universal base; `long` reverses
       the pre-period signs, the default base varies), and passes `pre()`/`post()` as positions in e(b), never
       negative event times; an R file that runs HonestDiD on `did::att_gt` sets `base_period = "universal"`;
@@ -113,6 +117,17 @@ P_ASSERT = re.compile(
     r"|\.(?!\d)\s*(?:>|!=|~=|~=)\s*r\(p\)"
     r")"
 )
+STATA_EST_BOUNDARY = re.compile(
+    PREFIX + r"(?:boottest|reg(?:ress)?|reghdfe|ivreghdfe|ivreg2|ivregress|"
+    r"areg|xtreg|ppmlhdfe|logit|probit|glm|qreg|summclust|jackknife|jknife)\b"
+)
+CAPTURE_PREFIX = re.compile(r"^\s*(?:qui(?:e|et|etl|etly)?\s+|n(?:o|oi|ois|oisi|oisil|oisily)?\s+)*cap(?:t|tu|tur|ture)?\b")
+RC_GUARD = re.compile(r"\bif\s*(?:\(\s*)?(?:!\s*_rc|_rc\s*==\s*0|0\s*==\s*_rc)\b")
+JK_CLUSTER_OPT = re.compile(r"\bcl(?:u(?:s(?:t(?:e(?:r)?)?)?)?)?\s*\(")
+JK_HDFE_CMD = re.compile(r":\s*" + PREFIX + r"(?:reghdfe|ivreghdfe|ppmlhdfe)\b")
+N_REPS_ASSERT = re.compile(
+    PREFIX + r"assert\b.*(?:\be\s*\(\s*N_reps\s*\)\s*==|==\s*e\s*\(\s*N_reps\s*\))"
+)
 
 
 def strip_stata_comments(line):
@@ -122,8 +137,68 @@ def strip_stata_comments(line):
     return re.sub(r"(^|\s)//.*$", "", s).strip()
 
 
-def has_p_assert(after_lines):
-    return any(P_ASSERT.match(strip_stata_comments(l)) for l in after_lines)
+def has_p_assert(after_lines, captured=False):
+    """True when an unconditional `assert !missing(r(p))` follows before the next
+    `boottest` or estimation command. Under `capture boottest`, an assert guarded
+    by `if _rc == 0` swallows failures and does not count."""
+    rc_brace_depth = 0
+    for l in after_lines:
+        s = strip_stata_comments(l)
+        if not s:
+            continue
+        if STATA_EST_BOUNDARY.match(s):
+            return False
+        if captured and rc_brace_depth > 0:
+            rc_brace_depth += s.count("{") - s.count("}")
+            continue
+        if captured and RC_GUARD.search(s):
+            if "{" in s:
+                rc_brace_depth = max(1, s.count("{") - s.count("}"))
+            continue
+        if P_ASSERT.match(s):
+            return True
+    return False
+
+
+def has_nreps_assert(after_lines):
+    """True when `assert e(N_reps) == <clusters>` follows before the next estimation command."""
+    for l in after_lines:
+        s = strip_stata_comments(l)
+        if not s:
+            continue
+        if STATA_EST_BOUNDARY.match(s):
+            return False
+        if N_REPS_ASSERT.match(s):
+            return True
+    return False
+
+
+def strip_string_literals(code):
+    """Blank single- and double-quoted string contents while preserving newlines."""
+    out, i, n, quote = [], 0, len(code), None
+    while i < n:
+        ch = code[i]
+        if quote:
+            if ch == "\\" and i + 1 < n:
+                out.append("  ")
+                i += 2
+                continue
+            if ch == quote:
+                quote = None
+                out.append(ch)
+            elif ch == "\n":
+                out.append("\n")
+            else:
+                out.append(" ")
+            i += 1
+        elif ch in ("'", '"'):
+            quote = ch
+            out.append(ch)
+            i += 1
+        else:
+            out.append(ch)
+            i += 1
+    return "".join(out)
 
 
 def extract_section(text, title_re):
@@ -341,16 +416,29 @@ def main():
         text = p.read_text(errors="ignore"); lines = text.splitlines(); rel = p.relative_to(root)
         for ln, last, call in cmd_calls(text, "boottest"):
             o = options(call)
+            captured = bool(CAPTURE_PREFIX.match(strip_stata_comments(call)))
             if AR_OPT.search(o) and not AR_TAG.search(call):
                 fails.append(f"F8 {rel}:{ln}: boottest `ar` (bootstrap DGP not null-imposed) without `AR-boottest-robustness`: {call.strip()[:120]}")
             if JK_OPT.search(o) and not re.search(r"\bnoci\b", o):
                 fails.append(f"F9 {rel}:{ln}: boottest `jk` without `noci` (its default confidence set is not WCR-S): {call.strip()[:120]}")
-            if not has_p_assert(lines[last + 1: last + 7]):
-                fails.append(f"F10 {rel}:{ln}: boottest not followed by `assert !missing(r(p))` (a refusal returns rc 0, r(p) missing): {call.strip()[:120]}")
+            if not has_p_assert(lines[last + 1: last + 7], captured=captured):
+                fails.append(f"F10 {rel}:{ln}: boottest not followed by unconditional `assert !missing(r(p))` before next command (a refusal returns rc 0, r(p) missing; `capture ... if _rc==0` swallows failures): {call.strip()[:120]}")
             if ROBUST_TAG.search(call) or (AR_OPT.search(o) and AR_TAG.search(call)):
                 continue
             if not JK_OPT.search(o):
                 fails.append(f"F1 {rel}:{ln}: boottest without `jk` (WCR-C default): {call.strip()[:120]}")
+
+        for ln, last, call in cmd_calls(text, "(?:jackknife|jknife)"):
+            stripped = strip_stata_comments(call)
+            if ":" in stripped:
+                head_jk, _ = stripped.split(":", 1)
+                if JK_CLUSTER_OPT.search(head_jk) and JK_HDFE_CMD.search(stripped):
+                    if not has_nreps_assert(lines[last + 1: last + 13]):
+                        fails.append(
+                            f"F15 {rel}:{ln}: jackknife, cluster(): reghdfe/ivreghdfe/ppmlhdfe without "
+                            f"`assert e(N_reps) == <clusters>` (singleton drops silently omit leave-out replications): "
+                            f"{call.strip()[:120]}"
+                        )
 
         for ln, call in vtf_calls(text):
             if not VTF_TAG.search(call):
@@ -399,9 +487,10 @@ def main():
                 and not re.search(r"\.urcval\b", code):
             warns.append(f"WARN {rel}: ur.df() in a cointegration file without urca:::.urcval() (ur.df prints raw unit-root critical values, not MacKinnon cointegration response surfaces)")
         if re.search(r"\b(cv3|cluster[._ -]?jackknif|leave[._ -]?one[._ -]?cluster)", t, re.I):
-            for lp in re.finditer(r"^\s*for\b", code, re.M):
-                if re.search(r"demean|within_transform|resid\(|feols|reghdfe", code[:lp.start()], re.I) \
-                        and not re.search(r"feols|plm|lfe::felm|Absorb|C\(|factor\(", code[lp.start():]):
+            code_clean = strip_string_literals(code)
+            for lp in re.finditer(r"^\s*for\b", code_clean, re.M):
+                if re.search(r"demean|within_transform|resid\(|feols|reghdfe", code_clean[:lp.start()], re.I) \
+                        and not re.search(r"feols|plm|lfe::felm|Absorb|C\(|factor\(|lstsq", code_clean[lp.start():]):
                     warns.append(f"WARN {rel}: hand-written CV3/jackknife loop partials or demeans before `for` without re-estimating fixed effects inside the loop")
                     break
         if p.suffix.lower() == ".r":

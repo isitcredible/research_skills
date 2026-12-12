@@ -7,7 +7,7 @@ description: >-
   context, and records what the evidence establishes claim by claim. Use when asked
   to review a paper, audit a draft, or start a replication.
 metadata:
-  version: "0.9.11"
+  version: "0.9.12"
 ---
 
 # Review
@@ -43,9 +43,9 @@ The review records what the evidence supports and rates nothing. Each claim is r
 5. **A blocked stage still reads the print.** A result that cannot be re-estimated still has its printed cells checked. A printed null under the paper's preferred estimator is a finding that needs no code.
 
 6. **A calculation the review builds itself is unvalidated until checked.** That covers a corrected variant, a new control, a split, a recode, or a resample.
-   - **Build from the shipped code.** Where code ships, build the calculation as a copy of the shipped code with only the defective lines changed. Re-deriving from raw inputs silently drops the shipped sample rules.
+   - **Build from the shipped code.** Where code ships, build the calculation as a copy of the shipped code with only the defective lines changed (where no code shipped, write the analysis in `work/scripts/` without a shipped-code patch). Re-deriving from raw inputs silently drops the shipped sample rules.
    - **Repair shipped data the same way.** Copy the shipped tree, change only the defective cells, run the shipped code unmodified, and save the data diff as the variant's patch.
-   - **Save a moments file.** It holds the mean, standard deviation, minimum, maximum, and N of the corrected object and the outcome, before and after, as JSON in the layout of `assets/moments.json`. `check_manifest.py` reads its `baseline` and `variant` `outcome_mean` and `outcome_sd` to flag a variant that moves the outcome implausibly far.
+   - **Save a moments file.** It holds the mean, standard deviation, minimum, maximum, and N of the corrected object and the outcome, before and after, as JSON in the layout of `assets/moments.json`. `check_manifest.py` reads its `baseline` and `variant` `outcome_mean` and `outcome_sd` to flag a variant that moves the outcome implausibly far. Only a pure added-control or component-split check whose sample and outcome are unchanged is exempt from writing a redundant identical moments file.
    - **Name the consumers.** When a variant is shared, list every result family that uses it (its `consumers:` line; see `code-and-data/SKILL.md`).
    - **A repair made only to get the authors' code to run is held to the same rule.**
      - Run the unmodified code first and diff every output it produces.
@@ -56,7 +56,7 @@ The review records what the evidence supports and rates nothing. Each claim is r
    - `COMPLETE`: every applicable check ran and its output was inspected.
    - `INTERIM`: required work the review can still do is unfinished, and it is named. That includes a stage the harness cannot start and a source awaiting the operator's access.
    - **Undeposited materials:** work whose materials the authors never deposited is recorded *unverifiable as published*. That is a finding, not an `INTERIM` gap.
-   - **Unobtainable sources:** a cited source still unobtainable after every acquisition route, the operator's access included, is recorded `unverified-here`. That is a limit on the review, not a finding against the paper.
+   - **Unobtainable or operator-waived sources:** a cited source still unobtainable after every acquisition route, or explicitly waived by the operator (such as a registration-gated third-party survey the operator chooses not to fetch), is recorded `unverified-here`. That is a limit on the review (placed in Caveats), not a finding against the paper and not an `INTERIM` gap once waived.
    - `BLOCKED`: nothing can be anchored; give the exact evidence.
    - **Status rolls up.** One `INTERIM` check makes its stage `INTERIM`, and one `INTERIM` stage report or claim-ledger row makes the run `INTERIM`.
 

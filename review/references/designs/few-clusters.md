@@ -12,7 +12,7 @@ Core:
 ## Few-cluster implementation record
 
 Do not reduce "wild bootstrap" to a command name. Record:
-- nominal cluster count G AND partial-leverage effective count G* (Carter et al. 2017; $\rho = 0$ when the spec carries cluster fixed effects; $\rho = 1$ as the worst-case choice when cluster fixed effects are absent), plus cluster-size distribution and top-leverage clusters;
+- nominal cluster count G AND partial-leverage effective count G* (Carter et al. 2017; $\rho = 0$ when the spec carries cluster fixed effects; without cluster FEs, report both $\rho = 0$ and $\rho = 1$ and take the smaller as the worst case), plus cluster-size distribution and top-leverage clusters;
 - statistic and null hypothesis;
 - bootstrap variant: WCR-S (`boottest …, jk noci` + `assert !missing(r(p))`; R/Python `bootstrap_type = "31"`) is the only primary bootstrap; WCR-C (plain `boottest`, tagged `WCR-C-robustness`) is always reported beside it, never alone; WCU (unrestricted, tagged `WCU-robustness`) is a robustness row; the bootstrap ranks below CV3 and below randomization inference when treated clusters or effective shocks are few (`../../SKILL.md` Rule 9; `../../modules/small-n-diagnostics/SKILL.md`);
 - weight distribution, repetitions or exact enumeration, random seed, finite-sample adjustment, p-value and interval construction, software and version, and validation against a test case or independent implementation.

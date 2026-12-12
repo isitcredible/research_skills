@@ -56,8 +56,12 @@ intra-cluster correlation of the disturbances under an equi-correlated model:
 
 - **ρ = 0 is the right choice when the regression contains cluster fixed
   effects** — cluster FEs already absorb intra-cluster correlation, and ρ ≠ 0
-  with cluster FEs can produce numerical instability. **ρ = 1 is the
-  worst-case choice** appropriate when there are no cluster FEs.
+  with cluster FEs can produce numerical instability. **Without cluster FEs,
+  report both ρ = 0 and ρ = 1 and take min(G*(0), G*(1)) as the worst case**:
+  because $1/\sqrt{G^*(\rho)}$ is quasiconvex on $\rho \in [0, 1]$, the
+  minimum over $[0, 1]$ always sits at an endpoint, and $G^*(0)$ can be
+  strictly smaller than $G^*(1)$ when cluster sizes and within-cluster
+  leverages negatively covary.
 - At ρ = 0, G*_j(0) is a monotone-decreasing function of the squared
   coefficient of variation of the partial leverages — equivalently the
   inverse Herfindahl, G*(0) = G / (1 + CV²(L_•j)) = 1/Σ_g L_gj².

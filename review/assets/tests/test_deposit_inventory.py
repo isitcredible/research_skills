@@ -158,3 +158,39 @@ def test_symlinks_recorded(tmp_path):
     assert "linkdir/a.csv" not in rows          # not descended
     assert rows["dangling.csv"]["sniffed_format"] == "broken-symlink"
     assert rows["dangling.csv"]["provenance"] == "unknown"
+
+
+def test_ooxml_xlsx_and_xlsm_recognized_with_sheet_names(tmp_path):
+    import io
+    import zipfile
+
+    def make_wb(sheets, macro=False):
+        buf = io.BytesIO()
+        wb_xml = (
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+            "<sheets>"
+            + "".join(f'<sheet name="{s}" sheetId="{i}"/>' for i, s in enumerate(sheets, 1))
+            + "</sheets></workbook>"
+        )
+        with zipfile.ZipFile(buf, "w") as zf:
+            zf.writestr("xl/workbook.xml", wb_xml)
+            if macro:
+                zf.writestr("xl/vbaProject.bin", b"VBA")
+        return buf.getvalue()
+
+    rows, summary = inventory(tmp_path, {
+        "source_data.xlsx": make_wb(["Fig 1a", "Fig 1b", "ED Fig 2"]),
+        "macro_book.xlsm": make_wb(["Raw"], macro=True),
+    })
+    r1 = rows["source_data.xlsx"]
+    assert r1["sniffed_format"] == "xlsx"
+    assert r1["ext_matches_content"] is True
+    assert r1["sheets"] == ["Fig 1a", "Fig 1b", "ED Fig 2"]
+    assert r1["provenance"] == "unknown"
+    r2 = rows["macro_book.xlsm"]
+    assert r2["sniffed_format"] == "xlsm"
+    assert r2["ext_matches_content"] is True
+    assert r2["sheets"] == ["Raw"]
+    assert "source_data.xlsx" not in summary["ext_mismatches"]
+    assert "macro_book.xlsm" not in summary["ext_mismatches"]

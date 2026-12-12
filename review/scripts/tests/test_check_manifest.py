@@ -976,5 +976,94 @@ class ClaimIdTest(unittest.TestCase):
         self.assertEqual(cm._extract_claim_id("Claim with no id (p. 2)", ids), "")
 
 
+class v0912RegressionTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        write_completeness(self.root)
+        (self.root / "work").mkdir()
+        (self.root / "work/out.txt").write_text("ok\n")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def run_manifest(self):
+        return subprocess.run(
+            [sys.executable, str(SCRIPT), "--root", str(self.root)],
+            capture_output=True, text=True)
+
+    def test_ledger_heading_with_trailing_period_and_superseded_state(self):
+        cd = self.root / "analysis/code-and-data"
+        (cd / "construction-ledger.md").write_text("### L2. Sample filter\nconsumers: F1\n")
+        (cd / "battery-manifest.csv").write_text(
+            "id,family,hypothesis,spec,artifact,seed,state,validity,row_role,ledger_item,consumer,"
+            "variant_class,stacked_from,causal_timing,perturbation_group\n"
+            "c1,F1,h1,s1,work/out.txt,NA,done,clean,verdict-bearing,L2,F1,baseline,,na,\n"
+            "c_old,F1,h1,old placeholder,NA,NA,superseded,clean,rebuttal,L2,F1,single_change,,na,\n"
+            "c_wd,F1,h1,withdrawn row,work/out.txt,NA,withdrawn,clean,rebuttal,,,single_change,,na,\n"
+        )
+        (cd / "results.csv").write_text("spec_id,artifact,estimate,std_error\nc1,work/out.txt,1.0,0.1\n")
+        proc = self.run_manifest()
+        self.assertEqual(proc.returncode, 0, proc.stdout)
+        self.assertIn("PASS — 0 fail(s), 0 warn(s)", proc.stdout)
+
+    def test_check5_ignores_robustness_variants_and_check13_matches_prefixed_spec(self):
+        cd = self.root / "analysis/code-and-data"
+        (cd / "construction-ledger.md").write_text("# ledger\n")
+        (cd / "battery-manifest.csv").write_text(
+            "id,family,hypothesis,spec,artifact,seed,state,validity,row_role,"
+            "variant_class,stacked_from,causal_timing,perturbation_group\n"
+            "B1,F1,base,baseline,work/out.txt,NA,done,clean,verdict-bearing,baseline,,na,\n"
+            "CL-T1,F1,rob,+ control,work/out.txt,NA,done,clean,verdict-bearing,single_change,,pre_treatment,\n"
+            "CL-T1b,F1,rob2,+ alt control,work/out.txt,NA,done,clean,verdict-bearing,single_change,,pre_treatment,\n"
+        )
+        (cd / "results.csv").write_text(
+            "spec_id,estimand_id,artifact,estimate,std_error,p_value,published_estimate,published_se\n"
+            "B1,E1,work/out.txt,10.0,1.0,0.001,10.0,1.0\n"
+            "CL-T1:wvs,E1,work/out.txt,1.0,0.2,0.001,10.0,1.0\n"
+            "CL-T1b:gps,E1,work/out.txt,9.5,1.0,0.001,10.0,1.0\n"
+        )
+        proc = self.run_manifest()
+        self.assertEqual(proc.returncode, 0, proc.stdout)
+        # Robustness variants sharing E1 should NOT trigger Check 5 "defective variant" WARNs
+        self.assertNotIn("defective variant", proc.stdout)
+        # Prefixed spec_id matched properly (not falling back to B1)
+        self.assertNotIn("Check 13 (CL-T1)", proc.stdout)
+
+    def test_provisional_claim_row_warns_before_verdict_and_fails_when_complete(self):
+        cd = self.root / "analysis/code-and-data"
+        cl = self.root / "analysis/claims"; cl.mkdir(parents=True, exist_ok=True)
+        (cd / "construction-ledger.md").write_text("# ledger\n")
+        (cd / "battery-manifest.csv").write_text(
+            "id,family,hypothesis,spec,artifact,seed,state,validity,row_role,"
+            "variant_class,stacked_from,causal_timing,perturbation_group\n"
+            "c1,F1,h1,s1,work/out.txt,NA,done,clean,verdict-bearing,baseline,,na,\n"
+        )
+        (cd / "results.csv").write_text("spec_id,artifact,estimate,std_error\nc1,work/out.txt,1.0,0.1\n")
+        (cl / "chain-map.md").write_text("# Chain map\nStatus: NOT_APPLICABLE — single equation\n")
+        (cl / "claim-ledger.csv").write_text(
+            "claim_id,claim,centrality,holds,ground,status\n"
+            "CL01,Main claim,headline,holds,none,settled\n"
+            "CL02,Added audit row,headline,narrower,reach,provisional\n"
+        )
+        (self.root / "SYNTHESIS.md").write_text(
+            "# Synthesis\n\n"
+            "Replication: OPEN · Headline: 0 error (0 not established, 0 narrower) · "
+            "0 reach (0 not established, 0 narrower) · 1 hold\n\n"
+            "## Status\nINTERIM\n\n"
+            "## Claim ledger\n\n"
+            "| Claim | Centrality | Holds | Ground |\n|---|---|---|---|\n"
+            "| Main claim (p. 1; CL01) | headline | holds | none |\n"
+        )
+        proc = self.run_manifest()
+        self.assertEqual(proc.returncode, 0, proc.stdout)
+        self.assertIn("provisional row 'CL02' awaiting verdict re-run", proc.stdout)
+        # Once HANDOFF.md says COMPLETE, a lingering provisional row MUST fail
+        (self.root / "HANDOFF.md").write_text("status: COMPLETE\naudit: 2026-12-12\n")
+        proc2 = self.run_manifest()
+        self.assertEqual(proc2.returncode, 1, proc2.stdout)
+        self.assertIn("provisional row(s) CL02 cannot remain while HANDOFF.md status is COMPLETE", proc2.stdout)
+
+
 if __name__ == "__main__":
     unittest.main()

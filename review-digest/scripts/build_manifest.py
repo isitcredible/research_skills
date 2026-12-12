@@ -88,6 +88,7 @@ import hashlib
 import json
 import os
 import re
+import stat
 import sys
 sys.dont_write_bytecode = True  # never leave __pycache__ in the skill folder
 import time
@@ -126,10 +127,23 @@ def dir_listing_sha256(path):
     return h.hexdigest(), len(names)
 
 
-def dir_files(review_dir, rel):
+def redirected_log_inodes():
+    """Return {(st_dev, st_ino)} for stdout/stderr when redirected to a regular file,
+    so redirecting `build_manifest.py` into an input folder never hashes its own empty log."""
+    out = set()
+    for fd in (1, 2):
+        try:
+            st = os.fstat(fd)
+            if stat.S_ISREG(st.st_mode):
+                out.add((st.st_dev, st.st_ino))
+        except OSError:
+            pass
+    return out
+
+
+def dir_files(review_dir, rel, skip_inodes=None):
     """Every file under a declared input directory, as review-relative
-    paths, skipping dotfiles and __pycache__: each is bound by its own
-    sha256, exactly as if it had its own bullet."""
+    paths, skipping dotfiles, __pycache__, and the script's own redirected log."""
     out = set()
     base = os.path.join(review_dir, rel)
     for root, dirs, files in os.walk(base):
@@ -138,8 +152,15 @@ def dir_files(review_dir, rel):
         for fn in files:
             if fn.startswith("."):
                 continue
-            out.add(os.path.relpath(os.path.join(root, fn),
-                                    review_dir).replace(os.sep, "/"))
+            fp = os.path.join(root, fn)
+            if skip_inodes:
+                try:
+                    st = os.stat(fp)
+                    if (st.st_dev, st.st_ino) in skip_inodes:
+                        continue
+                except OSError:
+                    pass
+            out.add(os.path.relpath(fp, review_dir).replace(os.sep, "/"))
     return out
 
 
@@ -239,7 +260,7 @@ def report_exclusion_errors(excluded, in_set):
 
 
 def interim_claims(review_dir):
-    """Refuse COMPLETE over a claim ledger that still carries INTERIM rows."""
+    """Refuse COMPLETE over a claim ledger that still carries INTERIM or provisional rows."""
     path = os.path.join(review_dir, CLAIM_LEDGER)
     if not os.path.isfile(path):
         return
@@ -251,12 +272,19 @@ def interim_claims(review_dir):
             print(f"build_manifest: WARN {CLAIM_LEDGER} has no status column — "
                   "cannot confirm no claim is INTERIM", file=sys.stderr)
             return
-        interim = [str(i) for i, row in enumerate(rd, 2)
+        rows_list = list(rd)
+        interim = [str(i) for i, row in enumerate(rows_list, 2)
                    if (row.get(col) or "").strip().lower() == "interim"]
+        provisional = [str(i) for i, row in enumerate(rows_list, 2)
+                       if (row.get(col) or "").strip().lower() == "provisional"]
     if interim:
         die(f"status is COMPLETE but {CLAIM_LEDGER} carries INTERIM "
             f"claim(s) at row(s) {', '.join(interim)} — settle them or "
             "lower the status")
+    if provisional:
+        die(f"status is COMPLETE but {CLAIM_LEDGER} carries provisional "
+            f"claim(s) at row(s) {', '.join(provisional)} — run the verdict "
+            "re-run and settle them or lower the status")
 
 
 def main():
@@ -277,20 +305,32 @@ def main():
     raw_in = {p.split("§")[0].split("#")[0].strip() for p in inputs}
     pr_set = {p.split("§")[0].split("#")[0].strip() for p in primaries}
     ex_set = {e["path"] for e in excluded}
+    ex_files = set()
+    ex_dirs = []
+    for ep in ex_set:
+        full_ep = os.path.join(review_dir, ep)
+        if os.path.isdir(full_ep):
+            ex_dirs.append(ep.rstrip("/"))
+            ex_files |= dir_files(review_dir, ep)
+        else:
+            ex_files.add(ep)
+    own_inodes = redirected_log_inodes()
     in_set = set()
     for p in raw_in:
         if os.path.isdir(os.path.join(review_dir, p)):
-            files = dir_files(review_dir, p)
+            files = dir_files(review_dir, p, skip_inodes=own_inodes)
             if not files:
                 die(f"declared input directory {p} holds no files")
-            in_set |= files - ex_set   # an explicit exclusion wins
+            in_set |= files - ex_files   # an explicit file or folder exclusion wins
         else:
             in_set.add(p)
     both = {p for p in raw_in
-            if not os.path.isdir(os.path.join(review_dir, p))} & ex_set
+            if not os.path.isdir(os.path.join(review_dir, p))} & ex_files
     if both:
         die(f"path(s) declared both input and excluded: {sorted(both)}")
-    both_pr = pr_set & ex_set
+    both_pr = {p for p in pr_set
+               if p in ex_set or p in ex_files
+               or any(p.startswith(d + "/") for d in ex_dirs)}
     if both_pr:
         die(f"primary path(s) also declared excluded: {sorted(both_pr)}")
 
@@ -299,7 +339,16 @@ def main():
     if bad_excl:
         die(f"excluded path(s) with unknown disposition "
             f"{sorted(DISPOSITIONS)}: {bad_excl}")
-    bad_reports = report_exclusion_errors(excluded, in_set)
+    # Check report exclusion rules on excluded files AND reports inside excluded folders
+    expanded_excl = []
+    for e in excluded:
+        full_ep = os.path.join(review_dir, e["path"])
+        if os.path.isdir(full_ep):
+            for fp in sorted(dir_files(review_dir, e["path"])):
+                expanded_excl.append({**e, "path": fp})
+        else:
+            expanded_excl.append(e)
+    bad_reports = report_exclusion_errors(expanded_excl, in_set)
     if bad_reports:
         die("excluded report(s) without a declared replacement:\n  "
             + "\n  ".join(bad_reports))
@@ -328,11 +377,10 @@ def main():
             f"{missing_pr} — a primary names the article, appendix, "
             "working papers, or deposit the findings rest on")
     missing_ex = [e["path"] for e in excluded
-                  if not os.path.isfile(os.path.join(review_dir,
-                                                     e["path"]))]
+                  if not os.path.exists(os.path.join(review_dir, e["path"]))]
     if missing_ex:
         die(f"excluded path(s) not found (an exclusion must name the "
-            f"file it retires): {missing_ex}")
+            f"file or folder it retires): {missing_ex}")
 
     input_recs = {p: {"sha256": sha256(os.path.join(review_dir, p))}
                   for p in sorted(in_set)}

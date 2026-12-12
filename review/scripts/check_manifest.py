@@ -135,8 +135,11 @@ OPEN = {"not_run", "not_computable", "blocked", "queued"}  # resolved-open state
 
 # Canonical enums (code-and-data SKILL.md, Manifest). Matched
 # case-insensitively; legacy aliases pass with a WARN.
-STATES = ("done", "NONREPRODUCED", "PROXY", "BLOCKED", "NOT_RUN", "NOT_APPLICABLE")
+STATES = ("done", "NONREPRODUCED", "PROXY", "BLOCKED", "NOT_RUN", "NOT_APPLICABLE",
+          "superseded", "withdrawn")
 STATE_ALIASES = {"executed": "done", "not_computable": "BLOCKED", "queued": "NOT_RUN"}
+SPEC_SPLIT = re.compile(r"[:\s/(\[]")
+ROBUSTNESS_CLASSES = {"single_change", "stacked", "subsample", "external_data"}
 VALIDITY = ("clean", "unvalidated", "invalid")
 ROW_ROLES = ("verdict-bearing", "rebuttal")
 REQUIRED_COLS = ("id", "family", "hypothesis", "spec", "artifact", "seed",
@@ -232,7 +235,7 @@ def ledger_consumers(path):
     for line in path.read_text(errors="replace").splitlines():
         m = re.match(r"^(#{1,4}\s+|-\s*item:\s*)(\S+)", line.strip(), re.I)
         if m:
-            item = m.group(2).rstrip(":")
+            item = m.group(2).rstrip(":.")
             if item not in seen:
                 seen[item] = None
                 order.append(item)
@@ -655,12 +658,14 @@ def claim_ledger_sync_check(root, fails, warns):
     holds_key = col_map["holds"]
     cent_key = col_map.get("centrality")
     ground_key = col_map.get("ground")
+    status_key = col_map.get("status")
     has_ground = ground_key is not None
     if not has_ground:
         warns.append(f"{CLAIM_LEDGER}: legacy schema without 'ground' column — "
                      "add ground in {error, reach, none}")
 
     csv_rows = {}
+    provisional_ids = set()
     for i, r in enumerate(rows, 2):
         cid = (r.get(id_key) or "").strip() if id_key else ""
         if not cid:
@@ -669,6 +674,8 @@ def claim_ledger_sync_check(root, fails, warns):
         if cid in csv_rows:
             fails.append(f"{CLAIM_LEDGER}: duplicate claim_id '{cid}'")
             continue
+        if status_key and (r.get(status_key) or "").strip().lower() == "provisional":
+            provisional_ids.add(cid)
         cval_norm = None
         if cent_key:
             cval = (r.get(cent_key) or "").strip()
@@ -706,16 +713,36 @@ def claim_ledger_sync_check(root, fails, warns):
     if not has_syn:
         return
 
+    handoff_complete = False
+    hp = root / "HANDOFF.md"
+    if hp.is_file():
+        hm = re.search(r"(?mi)^\s*status\s*:\s*`?(COMPLETE|INTERIM|BLOCKED)\b",
+                       hp.read_text(encoding="utf-8", errors="replace"))
+        handoff_complete = bool(hm and hm.group(1).upper() == "COMPLETE")
+    if provisional_ids and handoff_complete:
+        fails.append(
+            f"{CLAIM_LEDGER}: provisional row(s) {', '.join(sorted(provisional_ids))} "
+            "cannot remain while HANDOFF.md status is COMPLETE"
+        )
+
     syn_text = syn_path.read_text(encoding="utf-8", errors="replace")
     syn_rows, syn_has_ground, syn_has_cent, parse_errs = _parse_synthesis_ledger(syn_text, set(csv_rows))
     fails.extend(parse_errs)
 
+    pending_provisional = set()
     if syn_rows is not None:
         if has_ground and not syn_has_ground:
             fails.append(f"{SYNTHESIS}: '## Claim ledger' table omits 'Ground' column present in {CLAIM_LEDGER}")
         for cid, (cc, ch, cg) in csv_rows.items():
             if cid not in syn_rows:
-                fails.append(f"{SYNTHESIS} vs {CLAIM_LEDGER}: row '{cid}' in CSV missing from SYNTHESIS table")
+                if cid in provisional_ids and not handoff_complete:
+                    pending_provisional.add(cid)
+                    warns.append(
+                        f"{SYNTHESIS} vs {CLAIM_LEDGER}: provisional row '{cid}' "
+                        "awaiting verdict re-run"
+                    )
+                else:
+                    fails.append(f"{SYNTHESIS} vs {CLAIM_LEDGER}: row '{cid}' in CSV missing from SYNTHESIS table")
                 continue
             sc, sh, sg = syn_rows[cid]
             if cent_key and syn_has_cent and cc and sc != cc:
@@ -732,6 +759,8 @@ def claim_ledger_sync_check(root, fails, warns):
         for cid in syn_rows:
             if cid not in csv_rows:
                 fails.append(f"{SYNTHESIS} vs {CLAIM_LEDGER}: row '{cid}' in SYNTHESIS table missing from CSV")
+
+    counted_csv_rows = {cid: v for cid, v in csv_rows.items() if cid not in pending_provisional}
 
     header_line = ""
     for ln in syn_text.splitlines()[:15]:
@@ -765,7 +794,7 @@ def claim_ledger_sync_check(root, fails, warns):
             fails.append(f"{SYNTHESIS} header: error total {e_tot} != {e_ne} + {e_nar}")
         if r_tot != r_ne + r_nar:
             fails.append(f"{SYNTHESIS} header: reach total {r_tot} != {r_ne} + {r_nar}")
-        hl_items = [v for v in csv_rows.values() if v[0] == "headline"]
+        hl_items = [v for v in counted_csv_rows.values() if v[0] == "headline"]
         exp_ne, exp_nar, exp_h, exp_err_ne, exp_err_nar, exp_rch_ne, exp_rch_nar = _bucket_counts(hl_items)
         if has_ground:
             got = (e_ne, e_nar, r_ne, r_nar, h_tot)
@@ -790,7 +819,7 @@ def claim_ledger_sync_check(root, fails, warns):
             fails.append(f"{SYNTHESIS} header: error total {e_tot} != {e_ne} + {e_nar}")
         if r_tot != r_ne + r_nar:
             fails.append(f"{SYNTHESIS} header: reach total {r_tot} != {r_ne} + {r_nar}")
-        exp_ne, exp_nar, exp_h, exp_err_ne, exp_err_nar, exp_rch_ne, exp_rch_nar = _bucket_counts(csv_rows.values())
+        exp_ne, exp_nar, exp_h, exp_err_ne, exp_err_nar, exp_rch_ne, exp_rch_nar = _bucket_counts(counted_csv_rows.values())
         if has_ground:
             got = (e_ne, e_nar, r_ne, r_nar, h_tot)
             exp = (exp_err_ne, exp_err_nar, exp_rch_ne, exp_rch_nar, exp_h)
@@ -809,7 +838,7 @@ def claim_ledger_sync_check(root, fails, warns):
                 )
     elif m_old:
         ne, nar, h_tot = (int(x) for x in m_old.groups())
-        exp_ne, exp_nar, exp_h, _, _, _, _ = _bucket_counts(csv_rows.values())
+        exp_ne, exp_nar, exp_h, _, _, _, _ = _bucket_counts(counted_csv_rows.values())
         if has_ground:
             warns.append(f"{SYNTHESIS} header uses legacy format without error/reach split")
         if (ne, nar, h_tot) != (exp_ne, exp_nar, exp_h):
@@ -919,13 +948,35 @@ def _split_ids(val):
             if x.strip() and x.strip().lower() != NA]
 
 
-def _match_result_row(row, by_spec, by_art):
+def _build_result_index(rrows):
+    """Exact spec_id, delimited-prefix spec_id, and unique-only artifact indices."""
+    by_spec = {}
+    by_spec_prefix = {}
+    art_rows = {}
+    for r in rrows:
+        sid = field(r, "spec_id")
+        if sid:
+            if sid not in by_spec:
+                by_spec[sid] = r
+            pref = SPEC_SPLIT.split(sid, 1)[0].strip()
+            if pref and pref != sid and pref not in by_spec_prefix:
+                by_spec_prefix[pref] = r
+        art = field(r, "artifact")
+        if art:
+            art_rows.setdefault(art, []).append(r)
+    unique_by_art = {art: rows[0] for art, rows in art_rows.items() if len(rows) == 1}
+    return by_spec, by_spec_prefix, unique_by_art
+
+
+def _match_result_row(row, by_spec, by_spec_prefix, unique_by_art):
     rid = field(row, "id", "check_id")
     if rid and rid in by_spec:
         return by_spec[rid]
+    if rid and rid in by_spec_prefix:
+        return by_spec_prefix[rid]
     for ap in paths(row, "artifact"):
-        if ap in by_art:
-            return by_art[ap]
+        if ap in unique_by_art:
+            return unique_by_art[ap]
     return None
 
 
@@ -995,22 +1046,14 @@ def sensitivity_discipline_check(mcols, mrows, rrows, fails, warns):
         rid = field(r, "id", "check_id") or f"row {i}"
         by_id[rid] = r
 
-    by_spec = {}
-    by_art = {}
-    for r in rrows:
-        sid = field(r, "spec_id")
-        if sid and sid not in by_spec:
-            by_spec[sid] = r
-        art = field(r, "artifact")
-        if art and art not in by_art:
-            by_art[art] = r
+    by_spec, by_spec_prefix, unique_by_art = _build_result_index(rrows)
 
     # Family-level baseline fallback for published_estimate / published_se
     base_by_fam = {}
     for r in mrows:
         if field(r, "variant_class").lower() == "baseline":
             fam = field(r, "family")
-            rr = _match_result_row(r, by_spec, by_art)
+            rr = _match_result_row(r, by_spec, by_spec_prefix, unique_by_art)
             if fam and rr and fam not in base_by_fam:
                 b0 = _to_float(rr.get("published_estimate"))
                 if b0 is None:
@@ -1070,7 +1113,7 @@ def sensitivity_discipline_check(mcols, mrows, rrows, fails, warns):
                 )
             for pid in sf_ids:
                 if pid in by_id:
-                    pr = _match_result_row(by_id[pid], by_spec, by_art)
+                    pr = _match_result_row(by_id[pid], by_spec, by_spec_prefix, unique_by_art)
                     if pr is None:
                         fails.append(
                             f"{rid}: stacked_from parent '{pid}' has no matching row in results.csv"
@@ -1103,7 +1146,7 @@ def sensitivity_discipline_check(mcols, mrows, rrows, fails, warns):
 
         # Numeric precision-loss and CI-cover diagnostics on results.csv
         if st in DONE and vc:
-            rrow = _match_result_row(row, by_spec, by_art)
+            rrow = _match_result_row(row, by_spec, by_spec_prefix, unique_by_art)
             for fl in _row_numeric_flags(row, rrow, vc, base_by_fam):
                 warns.append(f"Check 13 ({rid}): {fl}")
 
@@ -1184,6 +1227,10 @@ def main():
 
     res_artifacts = {field(r, "artifact") for r in rrows if field(r, "artifact")}
     res_specs = {field(r, "spec_id") for r in rrows if field(r, "spec_id")}
+    res_spec_prefixes = {
+        SPEC_SPLIT.split(s, 1)[0].strip() for s in res_specs
+        if SPEC_SPLIT.search(s)
+    }
 
     for i, row in enumerate(mrows, 2):
         rid = field(row, "id", "check_id") or f"row {i}"
@@ -1199,8 +1246,10 @@ def main():
                     p = (root / ap_).resolve()
                     if not p.is_file() or p.stat().st_size == 0:
                         fails.append(f"{rid}: artifact '{ap_}' missing or empty")
-        # 2 — artifact ⇒ results row (any of the joined paths counts)
-        if art and not set(paths(row, "artifact")) & res_artifacts and rid not in res_specs:
+        # 2 — artifact ⇒ results row (any of the joined paths counts; skipped for superseded/withdrawn)
+        if (art and state not in ("superseded", "withdrawn")
+                and not set(paths(row, "artifact")) & res_artifacts
+                and rid not in res_specs and rid not in res_spec_prefixes):
             fails.append(f"{rid}: artifact '{art}' has no results.csv row")
         # 4 — variant rows ⇒ patch + moments (each ';'-joined file real when done)
         if field(row, "variant_of") and state in DONE:
@@ -1242,16 +1291,37 @@ def main():
             if cons not in declared[li]:
                 fails.append(f"{rid}: consumer '{cons or '∅'}' not in ledger {li} consumers: {declared[li]}")
 
-    # 5 — same-estimand disagreement (within-run consensus)
+    # 5 — same-estimand disagreement (within-run consensus).
+    # Skip intentional robustness variants (single_change/stacked/subsample/external_data)
+    # and superseded/withdrawn rows so sensitivity variants sharing an estimand_id do not
+    # trigger false "defective variant" warnings.
+    manifest_meta_by_id = {
+        field(r, "id", "check_id"): (
+            field(r, "variant_class").lower(),
+            field(r, "state", "status").lower(),
+        )
+        for r in mrows if field(r, "id", "check_id")
+    }
     groups = {}
     for r in rrows:
         eid = field(r, "estimand_id")
+        sid = field(r, "spec_id")
+        if sid:
+            meta = manifest_meta_by_id.get(sid) or manifest_meta_by_id.get(
+                SPEC_SPLIT.split(sid, 1)[0].strip()
+            )
+            if meta:
+                vc_, st_ = meta
+                if vc_ in ROBUSTNESS_CLASSES or st_ in ("superseded", "withdrawn"):
+                    continue
+        if (r.get("state") or r.get("status") or "").strip().lower() in ("superseded", "withdrawn"):
+            continue
         try:
             est, se = float(field(r, "estimate")), float(field(r, "std_error"))
         except ValueError:
             continue
         if eid:
-            groups.setdefault(eid, []).append((est, se, field(r, "spec_id")))
+            groups.setdefault(eid, []).append((est, se, sid))
     for eid, rows in groups.items():
         for i in range(len(rows)):
             for j in range(i + 1, len(rows)):

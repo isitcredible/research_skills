@@ -97,7 +97,11 @@ manufactured failure is a failed check.
   matches them *by construction* — that is not evidence. Its test is the moments
   it did **not** target: list the calibration targets, then report the model's
   fit against untargeted moments the data can supply. A model that nails its
-  targets and misses everything else is over-fit, not validated.
+  targets and misses everything else is over-fit, not validated. Where a paper
+  presents an uncalibrated illustrative model (chosen parameters without a
+  formal fit), anchor free parameters against external or internal moments the
+  data do supply and check whether plausible ranges overturn the qualitative
+  claim.
 - **Mechanism attribution.** Decompose the headline number into the channels or
   parameters that drive it (shut each mechanism off in turn; report how much of
   the result each accounts for). This is the model analog of the variance-share
@@ -105,7 +109,10 @@ manufactured failure is a failed check.
   disagrees with the paper's narrative about *why* the number is what it is.
   In nonlinear models the shut-off shares need not sum: report the sum and
   the interaction residual — a "60% channel A" from a decomposition that does
-  not reconcile is not a share. And check the headline is falsifiable by the
+  not reconcile is not a share. When shutting off a mechanism in a fitted
+  model, state explicitly whether the remaining parameters are held fixed or
+  re-fitted, and report the accompanying change in model fit alongside the
+  counterfactual change. And check the headline is falsifiable by the
   model at all: a structural decomposition that is an accounting identity
   cannot fail, and reporting it as a model success promotes an unfalsifiable
   statistic — record in the inventory whether the headline is an identity or

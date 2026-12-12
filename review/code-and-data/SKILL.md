@@ -36,6 +36,7 @@ Any of them that is read through a model also has its premises tested (`../modul
   - That rebuilt analysis is the anchor for those results. Reproduce the printed numbers from it first, then run every check you would run on shipped code.
   - Where the printed methods leave a choice open, take the reading that reproduces the print, and record the choice and the alternatives.
   - Record the missing code (`Deposit: partial`), but it is never a reason to stop. A result is blocked only when the data it needs are not deposited either.
+- **No deposit (plotted-only or equation-only papers).** Where neither code nor data ship (`Deposit: none`), exact vector-PDF coordinate extraction (marker paths calibrated to printed axes, validated against printed tables or duplicate panels within a stated error budget) is eligible for numerical reanalysis; raster digitization stays diagnostic unless digitization error is propagated. Rebuild models from printed equations in `work/scripts/`, omit shipped-code patches where nothing shipped (Rule 6), and record `review_rebuild` and `rebuild_result` beside `no-code` in `formula-map.csv`.
 - **A blocked check needs proof:** the exact file, command, error, and attempted repair.
 - **Verification is not reanalysis.** Keep "deposited code does not produce the printed cell" separate from "a different defensible specification disagrees" (`../references/methods/clemens_2017_failed_replications.md`).
 
@@ -140,6 +141,7 @@ Reproduction proves you ran the authors' file, not that the file is right. Guard
   Record `construct_composition`, `coverage_weighting_design`, and `identifying_margin` in `analysis/code-and-data/source-coverage.csv` and in the data-audit section of the report.
 - **File forensics.**
   - Check workbook `docProps`/`calcChain`, `.dta` timestamps, hidden sheets, names, and links, and zip dates.
+  - Run `python3 <review skill>/scripts/check_rng_streams.py <deposit>` (and any digitized vector-plot data) to screen every numeric column for seeded PRNG streams and emit per-sheet numeric summaries; reconcile every deposited sheet's sample size against figure and table captions. Never waive figure-only or "representative" sheets from forensics or caption-count checks.
   - Check for duplicates, impossible values, excess similarity, and seam or batch breaks, and run digit and heaping tests (`../references/anomaly-tests.md`).
   - Recompute aggregates from subgroup cells. An unexplained residual is a finding.
 - **Second records.** Match any second copy of the observations (the author's site, a later pooled dataset, an earlier deposit; `../references/source-protocol.md`) row by row. Diff the matched cells, list the unmatched rows, and re-run the headlines on each version.
@@ -147,7 +149,7 @@ Reproduction proves you ran the authors' file, not that the file is right. Guard
 **Escalate to the full audit** when any of these holds:
 
 - a load-bearing variable is imputed or reconstructed;
-- an anomaly or construction concern survives;
+- an anomaly or construction concern survives (including a confirmed PRNG match on purported empirical data once disclosed simulation, plot jitter, or placeholder data are ruled out);
 - missingness is material;
 - the data are the paper's contribution.
 
@@ -204,7 +206,7 @@ The battery tests each result against defensible alternatives. It is recorded in
 
 Keep choices the text justifies, with their justification beside them, and test whether an alternative is as defensible. Re-run each alternative in every column it enters. List the users of a shared object on a `consumers: F1, F2` line.
 
-**Manifest** (`analysis/code-and-data/battery-manifest.csv`, header in `../assets/battery-manifest.csv`). It has one row per check, including checks that could not be run. The columns are `id | family | hypothesis | spec | artifact | seed | state | validity | row_role`, plus `variant_of | patch | moments | ledger_item | consumer` and the sensitivity-discipline columns `variant_class | stacked_from | causal_timing | perturbation_group`, where applicable. Keep `variant_of` for Rule 6 repairs of code or data (see `../references/construction-validity.md` and `check_manifest.py --help`, Check 13).
+**Manifest** (`analysis/code-and-data/battery-manifest.csv`, header in `../assets/battery-manifest.csv`). It has one row per check, including checks that could not be run. The columns are `id | family | hypothesis | spec | artifact | seed | state | validity | row_role`, plus `variant_of | patch | moments | ledger_item | consumer` and the sensitivity-discipline columns `variant_class | stacked_from | causal_timing | perturbation_group`, where applicable. Allowed values: `variant_class` ∈ {`baseline`, `correction`, `inference`, `single_change`, `stacked`, `subsample`, `external_data`}; `causal_timing` ∈ {`pre_treatment`, `contemporaneous`, `post_treatment`, `na`}. Keep `variant_of` for Rule 6 repairs of code or data (see `../references/construction-validity.md` and `check_manifest.py --help`, Check 13).
 
 - `state`:
   - `done`: executed and inspected;
@@ -212,7 +214,8 @@ Keep choices the text justifies, with their justification beside them, and test 
   - `PROXY`: name the substitute and its limits;
   - `BLOCKED`;
   - `NOT_RUN`;
-  - `NOT_APPLICABLE`.
+  - `NOT_APPLICABLE`;
+  - `superseded` / `withdrawn`: retired placeholder or superseded row (no artifact or `results.csv` row required).
 - `validity`:
   - `clean`;
   - `unvalidated`: a review-built calculation awaiting its `patch` and its `moments` JSON (per `../assets/moments.json`). Once both are present it is `clean` here, and `challenge` later rebuilds it against its requirements;
@@ -233,7 +236,7 @@ Keep choices the text justifies, with their justification beside them, and test 
 2. **Significance** appropriate to the design.
 3. **The Shapley/LMG share of the outcome's TOTAL variance:** raw Shapley $\div$ total SS, at the individual level for cell regressions.
    - Never $\div R^2$, and never a share of explained variance, even when labelled as such.
-   - Never partial $R^2$, nested $\Delta R^2$, or $\eta^2$.
+   - Never partial $R^2$, nested $\Delta R^2$, or $\eta^2$ (for a single-factor group contrast without other regressors, Shapley/LMG equals $\text{SS}_{\text{between}}/\text{SS}_{\text{total}}$, which coincides algebraically with $\eta^2$; report it as the single-factor Shapley share of total variance).
    - Record `NOT_APPLICABLE` if no $R^2$-style decomposition exists, and `NOT_RUN` if it is infeasible.
 
 **The checks:**

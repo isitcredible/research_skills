@@ -76,6 +76,13 @@ version pending.
     estimate and any non-null claim, not the null test. Not when the
     treatment also causes Z (Model 17, X → Z ← Y): there the null test is
     biased too.
+  - **Undeposited unselected units and vintage or frontier sample cuts.** When a
+    design selects or gates on the outcome and the unselected or failed units
+    are not deposited, bound selection bias using per-arm floor/ceiling counts,
+    existence checks, and break-even shares of missing observations needed to
+    overturn the headline sign. On a single time series, test whether
+    record-frontier or data-vintage cut-offs drive the result by varying the
+    endpoint or censoring threshold across available vintages.
 
   The 18-model classification behind these rows — including the
   counterexamples to "pre-treatment = safe" (M-bias, bias amplification)

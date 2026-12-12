@@ -40,10 +40,12 @@ a ratio over a weak denominator in the outcome or a load-bearing regressor.
   against its prediction (≈ extensive-margin effect × log a; the headline t
   converges to the extensive-margin t as the scale factor grows): movement
   equal to the prediction is the *expected* behavior of a nonzero extensive
-  margin — the estimand conflates margins — and the prescription is Lee
-  bounds on the intensive-margin effect under monotonicity (tight when the
-  extensive margin is small, judged by its interval, not its p-value), not
-  acceptance of the transform; drop zeros and take the ATE in logs only if
+  margin — the estimand conflates margins — and the prescription for binary
+  treatments is Lee bounds on the intensive-margin effect under monotonicity
+  (tight when the extensive margin is small, judged by its interval, not its
+  p-value), not acceptance of the transform (for continuous regressors, Lee
+  bounds are `NOT_APPLICABLE`; report the within-positives slope and PPML
+  instead); drop zeros and take the ATE in logs only if
   the extensive effect is zero for every unit (Chen–Roth Remark 7).
   Reserve "the transform is doing the work" for movement that changes the substantive answer (calibrate against the crib's Table I
   magnitudes; the claim's own CI is the tolerance). For a transformed
@@ -106,7 +108,11 @@ a ratio over a weak denominator in the outcome or a load-bearing regressor.
   log-population as an exposure offset in PPML (the per-capita percentage
   effect without the ratio's denominator instability) beside the per-capita
   spec — and report side by side: the spec the claim needs is
-  verdict-bearing, the other is the rebuttal. Where a ratio or composite index
+  verdict-bearing, the other is the rebuttal. For a per-unit proportion or
+  percentage share (especially when only percentage summaries were deposited),
+  recover unit denominators where possible and check whether weighted
+  pooled counts, quasi-binomial/GLMM fits, and unweighted unit means of
+  ratios agree. Where a ratio or composite index
   bridges two links of the paper's causal chain, also separate numerator from
   denominator movement (or test component-weight sensitivity) and pass that
   construct check to the chain map (`../../references/chain-map-protocol.md`).

@@ -42,9 +42,10 @@ description: >-
 
 1. **YOU MAY READ THE REVIEW'S SCRIPTS AND LOGS TO SEE WHAT IT DID. YOU MAY NEVER RUN ITS SCRIPTS, OR CITE ITS `results.csv`, LOGS, OR DERIVED DATA AS EVIDENCE.**
    - Re-running a flawed regression reproduces the flaw.
-   - Rebuild every number from the pristine deposit and the printed page.
+   - Rebuild every number from the pristine deposit and the printed page. Raw third-party downloads whose hashes are verified against `lit/ACQUISITION.md` count as raw inputs, not derived data; for a no-deposit paper whose only data are vector-PDF digitizations, verify the digitization independently against printed values before rebuilding models on it. An audit add-on challenge may reuse validated code from an earlier challenge group only after re-reproducing its anchor and disclosing the import in the report header.
    - Reproduce the paper's anchor cell before any variant.
    - Run shipped code only on a copy under `work/challenge/`, never inside the deposit: scripts that write beside themselves would alter it.
+   - Write re-runnable challenge scripts: accept the output directory as an argument, save every input-conversion step, and log the exact command line beside each script log so the re-run check needs no path edits.
 2. **A finding you did not rebuild stays in force.**
    - A ruling may weaken a row only on evidence you rebuilt.
    - List every finding you did not rebuild, on each row, under (d) of the report, in both directions.

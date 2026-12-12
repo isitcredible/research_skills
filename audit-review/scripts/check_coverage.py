@@ -183,30 +183,38 @@ def handoff_excluded(root):
 
 
 def paper_text(root, pdfs):
+    """Yield (rel_path, source_kind, text) for each readable PDF."""
     for rel in pdfs:
         p = root / rel
         if not p.is_file():
             continue
+        base = os.path.basename(rel)
+        skind = "appendix" if base.startswith("02_") or "appendix" in base.lower() else "main"
         try:
             out = subprocess.run(["pdftotext", "-q", str(p), "-"],
                                  capture_output=True, text=True, timeout=120)
             if out.stdout.strip():
-                yield out.stdout
+                yield rel, skind, out.stdout
         except (FileNotFoundError, subprocess.TimeoutExpired):
-            yield ""
+            continue
 
 
 def extract_text(root, extdir):
     """All files under the extracts dir — prefer the published `01_*`/`02_*`
     dumps when they exist so working-paper extracts don't inflate the
-    surface; returns (texts, used_published_only)."""
+    surface; returns ([(rel, source_kind, text)], used_published_only)."""
     d = root / extdir
     if not d.is_dir():
         return [], False
     files = [f for f in sorted(d.rglob("*")) if f.is_file()]
     published = [f for f in files if f.name.startswith(("01_", "02_"))]
     use = published or files
-    return [f.read_text(errors="replace") for f in use], bool(published)
+    out = []
+    for f in use:
+        rel = str(f.relative_to(root))
+        skind = "appendix" if f.name.startswith("02_") or "appendix" in f.name.lower() else "main"
+        out.append((rel, skind, f.read_text(errors="replace")))
+    return out, bool(published)
 
 
 def norm(ref):
@@ -332,36 +340,55 @@ def main():
         return rel in excluded or any(rel.startswith(e.rstrip("/") + "/") for e in excluded)
 
     # --- printed surface -----------------------------------------------------
-    pdfs = expand_pdfs(root, a.paper, "01_*.pdf") + expand_pdfs(root, a.appendix, "02_*.pdf")
-    texts = list(paper_text(root, pdfs)) if pdfs else []
-    texts = [t for t in texts if t]
-    if not texts:
-        texts, published_only = extract_text(root, a.extracts)
-        if texts and not published_only:
+    paper_pdfs = expand_pdfs(root, a.paper, "01_*.pdf")
+    app_pdfs = expand_pdfs(root, a.appendix, "02_*.pdf")
+    sources = []
+    for rel in paper_pdfs:
+        for item in paper_text(root, [rel]):
+            sources.append((item[0], "main", item[2]))
+    for rel in app_pdfs:
+        for item in paper_text(root, [rel]):
+            sources.append((item[0], "appendix", item[2]))
+    if not sources:
+        sources, published_only = extract_text(root, a.extracts)
+        if sources and not published_only:
             warns.append("surface includes non-published extracts — no 01_/02_ dump; "
                          "working papers inflate the ref set")
-    if not texts:
+    if not sources:
         fails.append("no printed-surface source (no readable PDF text, no extracts) — "
                      "the surface cannot be enumerated, so nothing is shown covered")
-    surface = "\n".join(texts)
 
-    # ref -> (kind, match token). Equations match on the bare tag ("A.9",
+    # ref -> (kind, match token, provenance_str). Equations match on the bare tag ("A.9",
     # "3"); displays on the printed phrase ("Table III").
     refs = {}
-    for m in EQ.finditer(surface):
-        refs.setdefault("eq " + m.group(1), ("equation", m.group(1)))
-    # a numbered tag is an equation number only in a math context — its line
-    # or one of the two above must carry a math symbol, else "(600)" in a
-    # table header would mint a ref
-    surface_lines = surface.splitlines()
-    for i, line in enumerate(surface_lines):
-        m = EQ_NUM.search(line)
-        if m and MATH_CHARS.intersection("\n".join(surface_lines[max(0, i - 2):i + 1])):
-            refs.setdefault("eq " + m.group(1), ("equation", m.group(1)))
-    for m in DISPLAY.finditer(surface):
-        word = line_word = surface[m.start():m.end()].split()[0].title()
-        ref = word + " " + m.group(1).upper()
-        refs.setdefault(ref, ("display", ref))
+    for src_rel, src_kind, txt in sources:
+        # Split strictly on \r\n or \n (not str.splitlines(), which splits on \f)
+        # so line numbers match editor lines while \f increments the page count.
+        src_lines = re.split(r"\r\n|\n", txt)
+        page_num = 1
+        line_pages = []
+        for l in src_lines:
+            lead_ff = len(l) - len(l.lstrip("\f"))
+            page_num += lead_ff
+            line_pages.append(page_num)
+            page_num += l[lead_ff:].count("\f")
+        for i, line in enumerate(src_lines):
+            pg = line_pages[i]
+            ln = i + 1
+            snip = re.sub(r"\s+", " ", line.replace("\f", " ")).strip()[:90]
+            prov = f"{src_kind}: {src_rel} p.{pg} L{ln}: {snip!r}"
+            for m in EQ.finditer(line):
+                refs.setdefault("eq " + m.group(1), ("equation", m.group(1), prov))
+            # a numbered tag is an equation number only in a math context — its line
+            # or one of the two above must carry a math symbol, else "(600)" in a
+            # table header would mint a ref
+            m_num = EQ_NUM.search(line)
+            if m_num and MATH_CHARS.intersection("\n".join(src_lines[max(0, i - 2):i + 1])):
+                refs.setdefault("eq " + m_num.group(1), ("equation", m_num.group(1), prov))
+            for m in DISPLAY.finditer(line):
+                word = line[m.start():m.end()].split()[0].title()
+                ref = word + " " + m.group(1).upper()
+                refs.setdefault(ref, ("display", ref, prov))
 
     ledger_specs = a.ledger or default_ledgers(root)
     ledgers = []
@@ -394,7 +421,7 @@ def main():
     report_num_eqs = num_eq_tags(report_blob, False)
 
     for ref in sorted(refs):
-        kind, token = refs[ref]
+        kind, token, prov = refs[ref]
         if kind == "equation" and token[0].isdigit():
             carriers = [lp for lp, t, tags, ntags in ledger_tags if token in ntags]
             weak = not carriers and token in report_num_eqs
@@ -413,11 +440,11 @@ def main():
                         for r, st in ledger_records(lp, t) if pat.search(r)}
             if "unchecked" in statuses and "resolved" not in statuses:
                 rows.append({"ref": ref, "kind": kind, "carrier": ";".join(carriers),
-                             "status": "unchecked"})
+                             "status": "unchecked", "_prov": prov})
                 continue
         status = "covered" if carriers else ("weak" if weak else "open")
         rows.append({"ref": ref, "kind": kind, "carrier": ";".join(carriers),
-                     "status": status})
+                     "status": status, "_prov": prov})
 
     # --- deposit coverage ------------------------------------------------------
     deposit = a.deposit
@@ -522,20 +549,21 @@ def main():
         if status in ("covered", "n/a"):
             continue
         weak = status == "weak"
+        prov_s = f" [{row['_prov']}]" if row.get("_prov") else ""
         if kind == "equation":
             # the formula map is a per-equation mandate — a prose mention is
             # not a row
             fails.append(f"printed ref '{ref}' has no formula-map row"
-                         + (" (prose mention only)" if weak else ""))
+                         + (" (prose mention only)" if weak else "") + prov_s)
         elif kind == "display" and status == "unchecked":
             fails.append(f"printed ref '{ref}' is logged but never checked (a ledger row "
                          "names it as unexamined and none gives it an end state) — reproduce it, record "
-                         "BLOCKED with its evidence, or rule it n/a with a reason")
+                         f"BLOCKED with its evidence, or rule it n/a with a reason{prov_s}")
         elif kind == "display":
             if weak:
-                warns.append(f"printed ref '{ref}' carried by prose only — confirm a row exists")
+                warns.append(f"printed ref '{ref}' carried by prose only — confirm a row exists{prov_s}")
             else:
-                fails.append(f"printed ref '{ref}' has no row or mention — an unaudited object")
+                fails.append(f"printed ref '{ref}' has no row or mention — an unaudited object{prov_s}")
         elif kind == "deposit":
             if row.get("_class") == "code":
                 fails.append(f"deposit file '{ref}' never read or run")

@@ -2,7 +2,7 @@
 name: audit-review
 description: "Mechanical audit-and-fix pass over a completed `review` run: checks that every stage ran and every printed equation, table, figure, claim, and script was covered, and that numbers re-run, match print, and trace to logs. Rates no claim; a correction a verdict rests on goes back to the review. Use after a review, to add new evidence to a finished review, or to bring an old run up to the current spec."
 metadata:
-  version: "0.9.11"
+  version: "0.9.12"
 ---
 
 # Audit a review
@@ -46,9 +46,9 @@ Before starting, check for updates as described in the `review` skill's `referen
   - The coordinator stays thin. It holds this skill, `PROGRESS.md`, `CHANGELOG.md`, the check results, and the workers' reports.
   - Re-runs, print and row checks, re-reading claims, instance hunts, and scripts go to workers.
   - Any mismatch a worker reports is confirmed against the source by a second worker (on the stronger model where the routing splits them), never by the coordinator opening the page or log itself.
-- **Back up with git, never with copies.** Commit the review folder before editing (`git init` locally if needed).
-- **Re-run in place and read the drift with `git diff`.** Never re-run in place a script that appends to a shared ledger. Run it in a copy, or rebuild the ledger from its builder script, and say which. Use the copy when later stages appended rows the builder does not make: a rebuild would drop them.
-- **Run unattended.** Settle every pause by rule, keep the evidence, log the call, and continue. If another session's live process is bound to the review, the audit is `INTERIM` (not `BLOCKED`): audit what exists and defer the rest. Processes this audit starts itself do not count. Run long ones in the background and collect them before the handoff, or report the measured runtime and the command that completes them.
+- **Back up with git, never with copies.** Commit the review's own files before editing (`git init` locally if needed, keeping licensed data, packet PDFs, and deposits gitignored).
+- **Re-run in place and read the drift with `git diff`.** Where logs live in a gitignored folder, archive or copy the prior logs before re-running (or re-run in a clean `git archive` copy) so drift is diffed directly. Never re-run in place a script that appends to a shared ledger. Run it in a copy, or rebuild the ledger from its builder script, and say which. Use the copy when later stages appended rows the builder does not make: a rebuild would drop them.
+- **Run unattended.** Settle every pause by rule, keep the evidence, log the call, and continue. If another session's live process is bound to the review, the audit is `INTERIM` (not `BLOCKED`): audit what exists and defer the rest. Processes this audit starts itself do not count (an orphaned process from a dead or rate-limited worker with no log progress may be classified as hung and stopped). Run long ones in the background and collect them before the handoff, or report the measured runtime and the command that completes them.
 
 ## 1. Completeness: was everything covered?
 
@@ -69,7 +69,7 @@ Each gap is fixed by doing the missing work (deriving the row, running the check
 - **The printed paper and the deposit.** Run `python3 <audit-review skill>/scripts/check_coverage.py --root <job>`; `--help` lists its checks.
   - Remedy each failure in one of three ways: derive the row; record the check as blocked, with evidence; or enter a reasoned ruling or an operator waiver in `coverage-na.csv` (`ref,reason`). An infeasibility warning is not a coverage row: record your ruling on whether its evidence suffices in `work/audit/`, not in `coverage-na.csv`.
   - Two things the script cannot do. Check untagged display equations against the formula map by hand. Confirm that each table or figure it warns is carried only in prose actually has a ledger row.
-- **Challenge additions.** Apply every `ADD` ruling from the challenge that corrects a stage ledger (a wrong value in `results.csv`, say) as an item in step 3; no earlier stage edits the ledgers after the challenge.
+- **Challenge additions and corrections.** Apply every `ADD`, `WRONG`, or `STANDS WITH CHANGES` ruling from the challenge that corrects a stage ledger (a wrong value still sitting in `results.csv` or a stage report, say) as an item in step 3; no earlier stage edits the ledgers after the challenge.
 - **Claims.** A worker re-reads the abstract, introduction, and conclusion in the printed article (or, where it has none of these, every section). Every distinct load-bearing claim maps to a claim-ledger row. A restatement adds its page to the existing row (keeping the strongest wording and the highest centrality); it does not get a row of its own. Add any claim genuinely missing.
 - **Gaps.** Everything marked `BLOCKED`, `NOT_RUN`, infeasible, or "not in the deposit" carries concrete evidence: the exact file, the command and its error, or a `listing:` path. Run any feasible gap that bears on a verdict now. A diagnosis without an attempt is a failure.
 - **Version.** The critique rests on the published article, unless a working paper is the version of record. Rows about version drift are exempt. A finding that uses a working paper's number in place of the published one is void.
@@ -111,7 +111,7 @@ g. **Check overclaiming verbs.** Run `python3 <audit-review skill>/scripts/check
 `CHANGELOG.md` gets one item per failure: `file · location · old → new`, with the new text in final wording. Items are mechanical: a number, a quotation, a page, a path, a log row, or a missing artifact.
 
 - **Mark each item.**
-  - `EVIDENCE`: produce the number or artifact in this audit.
+  - `EVIDENCE`: produce the number or artifact in this audit (confirm new `EVIDENCE` items after they are produced, just like any other worker mismatch).
   - `TEXT`: apply it in step 5.
   - Also mark `→ VERDICT` when an item could change a claim row's `holds` or kernel, a design-level finding, or the bottom line. Items that leave all of those alone are `TEXT` only, even in `SYNTHESIS.md`.
 - **Order** items by consequence.
@@ -134,7 +134,7 @@ Further rules:
 - Run it unscoped only when step 1 added missing stages or claim rows, and re-apply any text fixes its new text leaves out.
 - A verdict re-run that cannot start in a fresh context leaves the audit `INTERIM`, with the routed items open: write `status: INTERIM  # no independent context` in `HANDOFF.md`, say so in `CHANGELOG.md`, and leave the replication word `OPEN`.
 - Record the rows that moved, and why, in `CHANGELOG.md`.
-- Corrected rows go straight to `verdict`, never back through `challenge`. Claim rows that step 1 found genuinely missing are drafted by `claims` and tested once by `challenge` before the verdict re-run.
+- Corrected rows go straight to `verdict`, never back through `challenge`. Claim rows that step 1 found genuinely missing are drafted by `claims` (marked `provisional` until the verdict re-run) and tested once by `challenge`, with `check_inference.py` passing on the challenge add-on before the verdict re-run.
 - Classify errata sent back from `review-digest` by step 3's own test (`TEXT` or `→ VERDICT`), not by their `finding-bearing` flag.
 
 ## 5. Apply
@@ -153,9 +153,9 @@ Apply every `TEXT` item, with its instance hunt. Never infer: anything outside t
 
   `Replication: TRUSTWORTHY | OPEN | UNSOUND · Headline: <e> error (<e_ne> not established, <e_nar> narrower) · <r> reach (<r_ne> not established, <r_nar> narrower) · <h> hold`
 
-  - `TRUSTWORTHY`: every result the findings rest on re-ran clean in this audit and matches the reports and the print.
+  - `TRUSTWORTHY`: every result the review's findings rest on re-ran clean in this audit and matches the reports and the print. Undeposited author materials (*unverifiable as published*) are findings against the paper, not unchecked review evidence, and do not keep a clean review from `TRUSTWORTHY`.
   - `UNSOUND`: such a result still fails or disagrees after the corrections.
-  - `OPEN`: anything else (a blocked or unrun check that bears on a finding, open items, or an `INTERIM` run).
+  - `OPEN`: anything else (a blocked or unrun check of the review's own evidence, a pending operator call, or an `INTERIM` run).
 
   It rates the review's own evidence, never the paper.
 - **Set the status.** `SYNTHESIS.md`'s `## Status` must say the same as `HANDOFF.md`'s `status:`, so the run has one answer to whether it is finished. `check_manifest.py` fails if they differ.
@@ -175,7 +175,7 @@ Then write `HANDOFF.md` at the review root, once per audit (later errata rounds 
 - `audit:` the date of this audit's `CHANGELOG.md` entry;
 - `## inputs`: every artifact the findings rest on (the stage reports, every fired module report, the chain map where there is one, the ledgers, the logs), one path per bullet, relative to the review root; a `§locator` or `# note` may follow. A folder (`work/logs/`) covers every file beneath it, minus anything listed in `## excluded`;
 - `## primaries`: the published article and appendix, `review/extracts/`, any working papers relied on, and the deposited code and data;
-- `## excluded`: anything the digest must not cite, as `path | disposition | evidence`, where the disposition is `superseded`, `withdrawn`, `exploratory`, `unresolved` (which bars `COMPLETE`), or `not-evidence`. A report not mentioned anywhere is not an error; the digest prints a note and the coverage check still reads it;
+- `## excluded`: anything the digest must not cite, as `path | disposition | evidence` (a folder path excludes every file beneath it), where the disposition is `superseded`, `withdrawn`, `exploratory`, `unresolved` (which bars `COMPLETE`), or `not-evidence`. A report not mentioned anywhere is not an error; the digest prints a note and the coverage check still reads it;
 - `## conflicts`: finding-bearing conflicts only.
 
 If `ERRATA.md` has open items sent back by the digest, resolve each one before rebuilding the manifest: carry `finding-bearing: no` mechanical slips upstream as `TEXT` items in `CHANGELOG.md` and the affected files, and resolve `FOR-AUDIT-REVIEW` items that bear on a finding (sending each to the verdict stage where step 3 requires; `render_digest.py --finalize` refuses while a finding-bearing item is open). Mark every resolved item `status: closed` with `resolution: <CHANGELOG.md entry>`. Then run `python3 build_manifest.py HANDOFF.md` from the `review-digest` skill's `scripts/`.

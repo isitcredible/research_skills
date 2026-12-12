@@ -323,6 +323,28 @@ _FILE_EXTS = frozenset({
 })
 
 
+_SELECTIVE_TABLE_RE = re.compile(
+    r"^\s*verified-selective\s*:"
+    r"|\bselective[- ]table\s*:\s*\S",
+    re.I,
+)
+
+
+def _is_selective_table_disposition(root, disp):
+    """True when a verified disposition explicitly accounts for non-selected rows
+    in a full signed table carrying the opposite sign (`verified-selective: <path>; <reason>`
+    or `verified: <path>; selective-table: <reason>`)."""
+    d = (disp or "").strip()
+    if not _SELECTIVE_TABLE_RE.search(d):
+        return False
+    norm_d = re.sub(r"^\s*verified-selective\s*:", "verified:", d, flags=re.I)
+    if check_disposition(root, norm_d) is not None:
+        return False
+    # Require an explicit rationale beyond just the path
+    parts = [p.strip() for p in norm_d[9:].split(";") if p.strip()]
+    return len(parts) >= 2 and any(len(p) >= 12 for p in parts[1:])
+
+
 def check_disposition(root, disp):
     d = (disp or "").strip()
     if not d:
@@ -334,8 +356,9 @@ def check_disposition(root, disp):
         # sentence is fixed and re-disposed as verified.
         return ("contradicted — fix the sentence in SYNTHESIS.md, then dispose it "
                 f"'verified: <path>' ({d[13:].strip()[:60]})")
-    if d.startswith("verified:"):
-        raw = [p.strip() for p in d[9:].split(";") if p.strip()]
+    if d.startswith(("verified:", "verified-selective:")):
+        body = d.split(":", 1)[1]
+        raw = [p.strip() for p in body.split(";") if p.strip()]
         if not raw:
             return "verified: needs a table/log path (or SYNTHESIS.md locator)"
         found, missing = 0, []
@@ -390,7 +413,8 @@ def main():
         disp = existing.get(it["id"], "")
         if it["table_issue"]:
             if "contradicts signed table" in it["table_issue"]:
-                fails.append(f"{loc}: {it['table_issue']} — \"{it['sentence']}\"")
+                if not _is_selective_table_disposition(root, disp):
+                    fails.append(f"{loc}: {it['table_issue']} — \"{it['sentence']}\"")
                 continue
             # Missing table beside directional claim: allow explicit na: (false-positive wording)
             if not disp.startswith("na:") or not disp[3:].strip():

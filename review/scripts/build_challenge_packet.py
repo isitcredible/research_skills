@@ -49,6 +49,50 @@ NA_STUB = re.compile(r"^[ \t>#*_`]*Status[*_`]*[ \t]*:[ \t*_`]*NOT_APPLICABLE"
                      r"[*_`]*[ \t]*[—–:-]+[ \t]*\w", re.M)
 FIELD = re.compile(r"^\s*(bears on|evidence)\s*:", re.I)
 SENS_COLS = ("variant_class", "stacked_from", "causal_timing", "perturbation_group")
+SPEC_SPLIT = re.compile(r"[:\s/(\[]")
+ALT_FINDINGS_H2 = re.compile(r"^##\s+(?:what\b.*\bfound|checks?\b.*\bfound|results?)\b", re.I)
+BOILERPLATE_H2 = re.compile(
+    r"^##\s+(?:status|leads|coverage|summary|scope|overview|notes?|methods?|"
+    r"not\s+applicable|battery|data|introduction|references?|execution|timings?|"
+    r"software|provenance|inventory)\b", re.I
+)
+FINDING_ID_HEAD = re.compile(r"^([A-Z]{1,4}\d+[A-Za-z0-9._-]*)(?:[\s.:—–-]|$)")
+NON_ACTIVE_STATES = {"superseded", "withdrawn", "not_applicable"}
+
+
+def _build_result_index(rrows):
+    """Build exact, delimited-prefix, and unique-only artifact indices over results.csv."""
+    by_spec = {}
+    by_spec_prefix = {}
+    art_rows = {}
+    for r in rrows:
+        sid = (r.get("spec_id") or "").strip()
+        if sid:
+            if sid not in by_spec:
+                by_spec[sid] = r
+            pref = SPEC_SPLIT.split(sid, 1)[0].strip()
+            if pref and pref != sid and pref not in by_spec_prefix:
+                by_spec_prefix[pref] = r
+        art = (r.get("artifact") or "").strip()
+        if art:
+            art_rows.setdefault(art, []).append(r)
+    unique_by_art = {art: rows[0] for art, rows in art_rows.items() if len(rows) == 1}
+    return by_spec, by_spec_prefix, unique_by_art
+
+
+def _match_result(m, idx):
+    """Match a manifest row to its results.csv row without falling back across multi-cell artifacts."""
+    by_spec, by_spec_prefix, unique_by_art = idx
+    rid = (m.get("id") or m.get("check_id") or "").strip()
+    if rid in by_spec:
+        return by_spec[rid]
+    if rid in by_spec_prefix:
+        return by_spec_prefix[rid]
+    for ap in (m.get("artifact") or "").split(";"):
+        ap = ap.strip()
+        if ap and ap in unique_by_art:
+            return unique_by_art[ap]
+    return None
 
 
 def _f(val):
@@ -77,36 +121,23 @@ def _fmt_res(rrow):
     return ", ".join(parts) if parts else "(unparsed)"
 
 
-def _sensitivity_section(recs, rrows):
+def _sensitivity_section(recs, rrows, all_recs=None):
     """Build Section 3b (sensitivity discipline & perturbation-group summary) if metadata exists."""
-    if not recs:
+    pool = all_recs if all_recs is not None else recs
+    if not recs or not pool:
         return []
-    cols = set(recs[0].keys())
+    cols = set(pool[0].keys())
     if not (cols & set(SENS_COLS)):
         return []
 
-    by_id = {(r.get("id") or r.get("check_id") or "").strip(): r for r in recs}
-    by_spec, by_art = {}, {}
-    for r in rrows:
-        sid = (r.get("spec_id") or "").strip()
-        if sid and sid not in by_spec:
-            by_spec[sid] = r
-        art = (r.get("artifact") or "").strip()
-        if art and art not in by_art:
-            by_art[art] = r
+    by_id = {(r.get("id") or r.get("check_id") or "").strip(): r for r in pool}
+    ridx = _build_result_index(rrows)
 
     def match_r(m):
-        rid = (m.get("id") or m.get("check_id") or "").strip()
-        if rid in by_spec:
-            return by_spec[rid]
-        for ap in (m.get("artifact") or "").split(";"):
-            ap = ap.strip()
-            if ap and ap in by_art:
-                return by_art[ap]
-        return None
+        return _match_result(m, ridx)
 
     base_by_fam = {}
-    for r in recs:
+    for r in pool:
         if (r.get("variant_class") or "").strip().lower() == "baseline":
             fam = (r.get("family") or "").strip()
             rr = match_r(r)
@@ -167,6 +198,7 @@ def _sensitivity_section(recs, rrows):
 
     sens_rows = []
     pg_map = {}
+    pg_seen = set()
     for r in recs:
         rid = (r.get("id") or r.get("check_id") or "").strip()
         vc = (r.get("variant_class") or "").strip().lower()
@@ -176,7 +208,7 @@ def _sensitivity_section(recs, rrows):
             pg = ""
         rr = match_r(r)
         if pg and vc != "baseline":
-            pg_map.setdefault(pg, []).append((rid, r, rr))
+            pg_seen.add(pg)
         fl = row_flags(r, rr, vc)
         is_sens = (
             (role == "verdict-bearing" and vc in ("single_change", "stacked", "subsample", "external_data"))
@@ -201,6 +233,15 @@ def _sensitivity_section(recs, rrows):
             parent_str,
             "; ".join(fl) if fl else "—",
         ))
+    # Populate full perturbation-group denominators from pool for every group touched
+    for r in pool:
+        rid = (r.get("id") or r.get("check_id") or "").strip()
+        vc = (r.get("variant_class") or "").strip().lower()
+        pg = (r.get("perturbation_group") or "").strip()
+        if pg.lower() == "na":
+            pg = ""
+        if pg and pg in pg_seen and vc != "baseline":
+            pg_map.setdefault(pg, []).append((rid, r, match_r(r)))
 
     if not sens_rows and not pg_map:
         return []
@@ -271,22 +312,88 @@ def section_body(text, heading_re):
 
 
 def findings(path):
-    """(line, heading, [field lines]) for each ### block under ## Findings."""
+    """(line, heading, [field lines]) for each ### block under ## Findings.
+
+    When a report uses a heading other than literal `## Findings` (such as
+    `## What the checks found`), fall back to `### ` blocks under alternate
+    finding/result headings or ID/field-tagged `### ` blocks outside boilerplate.
+    """
+    raw_lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    has_findings_h2 = any(
+        line.startswith("## ") and re.match(r"##\s+.*\bfindings?\b", line, re.I)
+        for line in raw_lines
+    )
     out, inside, cur = [], False, None
-    for n, line in enumerate(path.read_text(encoding="utf-8",
-                                            errors="replace").splitlines(), 1):
+    cur_h2 = ""
+    for n, line in enumerate(raw_lines, 1):
         if line.startswith("## "):
-            inside = bool(re.match(r"##\s+.*\bfindings?\b", line, re.I))
+            cur_h2 = line
+            if has_findings_h2:
+                inside = bool(re.match(r"##\s+.*\bfindings?\b", line, re.I))
+            else:
+                inside = not bool(BOILERPLATE_H2.match(line))
             cur = None
             continue
         if not inside:
             continue
         if line.startswith("### "):
-            cur = (n, line[4:].strip(), [])
-            out.append(cur)
+            head = line[4:].strip()
+            if has_findings_h2 or ALT_FINDINGS_H2.match(cur_h2):
+                cur = (n, head, [])
+                out.append(cur)
+            else:
+                # Non-Findings section fallback: keep only ID-prefixed or field-bearing blocks
+                cur = (n, head, [], bool(FINDING_ID_HEAD.match(head)))
+                out.append(cur)
         elif cur and FIELD.match(line):
             cur[2].append(line.strip())
-    return out
+    if has_findings_h2:
+        return out
+    cleaned = []
+    for item in out:
+        if len(item) == 3:
+            cleaned.append(item)
+        else:
+            n, head, fields, has_id = item
+            if has_id or fields:
+                cleaned.append((n, head, fields))
+    return cleaned
+
+
+def _id_regex(token):
+    return re.compile(r"(?<![A-Za-z0-9_-])" + re.escape(token) + r"(?![A-Za-z0-9_-])", re.I)
+
+
+def _extract_tokens(text, candidates):
+    return {c for c in candidates if _id_regex(c).search(text)}
+
+
+def _is_review_built(r, ridx, cited_manifest_ids):
+    """True for every review-built calculation (variants, unvalidated, chain,
+    verdict-bearing non-baseline rows, or manifest rows cited in the claim ledger)."""
+    st = (r.get("state") or r.get("status") or "").strip().lower()
+    if st in NON_ACTIVE_STATES:
+        return False
+    rid = (r.get("id") or r.get("check_id") or "").strip()
+    if rid and rid in cited_manifest_ids:
+        return True
+    if any((r.get(c) or "").strip() for c in ("variant_of", "patch", "moments")):
+        return True
+    if (r.get("validity") or "").strip().lower() == "unvalidated":
+        return True
+    if (r.get("family") or "").strip().lower().startswith("chain"):
+        return True
+    role = (r.get("row_role") or "").strip().lower()
+    vc = (r.get("variant_class") or "").strip().lower()
+    if role == "verdict-bearing":
+        if vc == "baseline":
+            return False
+        if not vc:
+            rr = _match_result(r, ridx)
+            if rr and (rr.get("published_estimate") or "").strip():
+                return False
+        return True
+    return False
 
 
 def main():
@@ -296,6 +403,9 @@ def main():
     ap.add_argument("--ledger", default="analysis/claims/claim-ledger.csv")
     ap.add_argument("--rows", default="",
                     help="comma-separated claim ids for one challenge group")
+    ap.add_argument("--no-unassigned", action="store_true",
+                    help="when --rows partitions the packet, omit findings/calculations "
+                         "not linked to any claim row")
     a = ap.parse_args()
     root = Path(a.root)
     ledger = root / a.ledger
@@ -306,21 +416,41 @@ def main():
     rows = list(csv.reader(io.StringIO(text)))
     if len(rows) < 2:
         sys.exit(f"FAIL: {a.ledger} has no rows to challenge")
+    hdr_low = [h.strip().lower() for h in rows[0]]
+    ev_idx = hdr_low.index("evidence") if "evidence" in hdr_low else None
+    all_claim_ids = [r[0].strip() for r in rows[1:] if r and r[0].strip()]
+    all_claim_set = set(all_claim_ids)
     want = [r.strip() for r in a.rows.split(",") if r.strip()]
+    want_set = set(want)
     if want:
-        have = {r[0] for r in rows[1:] if r}
-        absent = [r for r in want if r not in have]
+        absent = [r for r in want if r not in all_claim_set]
         if absent:
             sys.exit(f"FAIL: rows not in {a.ledger}: {', '.join(absent)}")
         buf = io.StringIO()
         w = csv.writer(buf, lineterminator="\n")
         w.writerow(rows[0])
+        sel_rows = []
+        other_rows = []
         for r in rows[1:]:
-            if r and r[0] in want:
+            if not r:
+                continue
+            if r[0].strip() in want_set:
                 w.writerow(r)
+                sel_rows.append(r)
+            else:
+                other_rows.append(r)
         ledger_block = buf.getvalue()
     else:
+        sel_rows = [r for r in rows[1:] if r]
+        other_rows = []
         ledger_block = text if text.endswith("\n") else text + "\n"
+
+    sel_text = "\n".join(" ".join(r) for r in sel_rows)
+    other_text = "\n".join(" ".join(r) for r in other_rows)
+    sel_ev_text = "\n".join(
+        (r[ev_idx] if ev_idx is not None and ev_idx < len(r) else " ".join(r))
+        for r in sel_rows
+    )
 
     parts = ["# Evidence under test",
              "",
@@ -334,6 +464,9 @@ def main():
     reports = [root / p for p in STAGE_REPORTS]
     reports += sorted((root / MODULE_DIR).glob("*-REPORT.md"))
     nfind = 0
+    owned_finding_blobs = []
+    other_finding_blobs = []
+    unassigned_findings = []
     for p in reports:
         rel = p.relative_to(root).as_posix()
         if not p.is_file():
@@ -342,11 +475,51 @@ def main():
         if NA_STUB.search(p.read_text(encoding="utf-8", errors="replace")):
             continue
         fs = findings(p)
-        parts += [f"### {rel}", ""]
-        if not fs:
-            parts += ["(no `### ` finding under a Findings section)", ""]
+        if not want:
+            parts += [f"### {rel}", ""]
+            if not fs:
+                parts += ["(no `### ` finding under a Findings section)", ""]
+                continue
+            for n, head, fields in fs:
+                parts.append(f"- {rel}:{n} — {head}")
+                parts += [f"  - {f}" for f in fields]
+                nfind += 1
+            parts.append("")
             continue
+        kept_fs = []
         for n, head, fields in fs:
+            bears_txt = " ".join(f for f in fields if f.lower().startswith("bears on"))
+            bears_ids = _extract_tokens(bears_txt, all_claim_set)
+            fid_m = FINDING_ID_HEAD.match(head)
+            fid = fid_m.group(1) if fid_m else ""
+            in_sel = bool(bears_ids & want_set) or (
+                bool(fid) and bool(_id_regex(fid).search(sel_text))
+            )
+            in_other = bool(bears_ids - want_set) or (
+                bool(fid) and bool(_id_regex(fid).search(other_text))
+            )
+            blob = head + "\n" + "\n".join(fields)
+            if in_sel:
+                kept_fs.append((n, head, fields))
+                owned_finding_blobs.append(blob)
+            elif in_other:
+                other_finding_blobs.append(blob)
+            else:
+                unassigned_findings.append((rel, n, head, fields))
+        if kept_fs:
+            parts += [f"### {rel}", ""]
+            for n, head, fields in kept_fs:
+                parts.append(f"- {rel}:{n} — {head}")
+                parts += [f"  - {f}" for f in fields]
+                nfind += 1
+            parts.append("")
+
+    if want and unassigned_findings and not a.no_unassigned:
+        parts += [
+            "### Unassigned findings (not linked to any claim row; assign one group to own)",
+            "",
+        ]
+        for rel, n, head, fields in unassigned_findings:
             parts.append(f"- {rel}:{n} — {head}")
             parts += [f"  - {f}" for f in fields]
             nfind += 1
@@ -359,16 +532,70 @@ def main():
     if res_p.is_file():
         with res_p.open(encoding="utf-8", newline="") as fh:
             rrows = list(csv.DictReader(fh))
+    ridx = _build_result_index(rrows)
     nbuilt = 0
     recs = []
+    sens_recs = []
     if man.is_file():
         with man.open(encoding="utf-8", newline="") as fh:
             recs = list(csv.DictReader(fh))
-        keep = [r for r in recs
-                if any((r.get(c) or "").strip() for c in
-                       ("variant_of", "patch", "moments"))
-                or (r.get("validity") or "").strip() == "unvalidated"
-                or (r.get("family") or "").strip().lower().startswith("chain")]
+        all_mids = {(r.get("id") or r.get("check_id") or "").strip()
+                    for r in recs if (r.get("id") or r.get("check_id") or "").strip()}
+        cited_sel_mids = _extract_tokens(sel_ev_text, all_mids)
+        all_keep = [r for r in recs if _is_review_built(r, ridx, cited_sel_mids)]
+        if want:
+            owned_blob = sel_text + "\n" + "\n".join(owned_finding_blobs)
+            other_blob = other_text + "\n" + "\n".join(other_finding_blobs)
+            keep, unassigned_calc = [], []
+            by_id_all = {(r.get("id") or r.get("check_id") or "").strip(): r for r in recs}
+
+            def _row_matches_blob(r, blob):
+                rid = (r.get("id") or r.get("check_id") or "").strip()
+                if rid and _id_regex(rid).search(blob):
+                    return True
+                for ap in (r.get("artifact") or "").split(";"):
+                    ap = ap.strip()
+                    if ap and ap.lower() != "na" and ap in blob:
+                        return True
+                return False
+
+            owned_fams = set()
+            other_fams = set()
+            for r in all_keep:
+                fam = (r.get("family") or "").strip()
+                if _row_matches_blob(r, owned_blob):
+                    if fam:
+                        owned_fams.add(fam)
+                elif _row_matches_blob(r, other_blob):
+                    if fam:
+                        other_fams.add(fam)
+            for r in all_keep:
+                fam = (r.get("family") or "").strip()
+                direct_own = _row_matches_blob(r, owned_blob)
+                direct_oth = _row_matches_blob(r, other_blob)
+                if direct_own:
+                    keep.append(r)
+                elif direct_oth:
+                    continue
+                elif fam and fam in owned_fams:
+                    keep.append(r)
+                elif fam and fam in other_fams:
+                    continue
+                else:
+                    unassigned_calc.append(r)
+            # Pull in stacked_from parents so Section 3b parent summaries stay complete
+            keep_ids = {(r.get("id") or r.get("check_id") or "").strip() for r in keep}
+            for r in list(keep):
+                for pid in (r.get("stacked_from") or "").split(";"):
+                    pid = pid.strip()
+                    if pid and pid in by_id_all and pid not in keep_ids:
+                        keep.append(by_id_all[pid])
+                        keep_ids.add(pid)
+            sens_recs = keep + ([] if a.no_unassigned else unassigned_calc)
+        else:
+            keep = all_keep
+            unassigned_calc = []
+            sens_recs = recs
         cols = ("id", "family", "spec", "variant_of", "artifact", "patch",
                 "moments", "state", "validity")
         if keep:
@@ -379,12 +606,21 @@ def main():
                          for c in cols]
                 parts.append("| " + " | ".join(cells) + " |")
             nbuilt = len(keep)
-        else:
+        elif not unassigned_calc or a.no_unassigned:
             parts.append("(none in the battery manifest)")
+        if want and unassigned_calc and not a.no_unassigned:
+            parts += ["", "#### Unassigned review-built calculations (not linked to any claim row)", ""]
+            parts += ["| " + " | ".join(cols) + " |",
+                      "|" + "---|" * len(cols)]
+            for r in unassigned_calc:
+                cells = [(r.get(c) or "").replace("|", "\\|").replace("\n", " ")
+                         for c in cols]
+                parts.append("| " + " | ".join(cells) + " |")
+            nbuilt += len(unassigned_calc)
     else:
         parts.append(f"({MANIFEST} missing)")
     parts.append("")
-    parts += _sensitivity_section(recs, rrows)
+    parts += _sensitivity_section(sens_recs, rrows, all_recs=recs)
 
     parts += [f"## 4. Chain map ({CHAIN_MAP})", ""]
     nchain = 0

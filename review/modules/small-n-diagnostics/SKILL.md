@@ -52,8 +52,10 @@ module, as below.
   specification shows what the data alone support.
 - **Effective number of clusters, not nominal.** For every clustered
   target compute the partial-leverage effective count G* (Carter et al.
-  2017; $\rho = 0$ when the spec carries cluster FEs; $\rho = 1$ as the
-  worst-case choice when cluster FEs are absent) —
+  2017; $\rho = 0$ when the spec carries cluster FEs; without cluster FEs,
+  report both $\rho = 0$ and $\rho = 1$ and take the smaller as the worst
+  case, since $G^*(1)$ can exceed $G^*(0)$ when cluster sizes and
+  within-cluster leverages negatively covary) —
   see `../../references/methods/mackinnon_nielsen_webb_2023_few_clusters.md`.
   The prior question — *whether and at what level* clustering is owed —
   is a design question, not a residual-correlation test: it is answered
@@ -85,7 +87,10 @@ module, as below.
      uses multi-way FEs or weights), re-estimate the absorbed FEs and controls inside
      every leave-one-cluster-out iteration — never demean or partial out non-cluster
      FEs once on the full sample before the loop, which leaks the omitted cluster into
-     the fixed effects and corrupts the leave-out variance. The jackknife emits a
+     the fixed effects and corrupts the leave-out variance. In Stata, never rely
+     on `jackknife …, cluster(…): reghdfe` without `assert e(N_reps) == <clusters>`
+     (`check_inference.py` F15): `reghdfe` singleton dropping can silently discard
+     leave-out replications while returning `_rc = 0`. The jackknife emits a
      *variance*, which the battery carries downstream: SE ratios against the paper's
      CV1, VtF/tF inputs, the quantify-inference rule. Its β̂^(g) leave-out distribution
      shows which cluster carries the estimate. The CV1→CV3 gap is the leverage finding.
@@ -142,6 +147,17 @@ module, as below.
   FWL-partial by OLS before an L1 fit (the Frisch–Waugh–Lovell theorem
   holds for L2/OLS, not L1/quantile regression). Never quote a full-design
   quantile-reg t at small N without an independent-implementation check.
+- **Deposited data without cluster identifiers.** When only unit- or
+  cell-level observations are deposited without specimen, litter, or batch IDs,
+  do not take unit-level SEs at face value: bound sensitivity by searching
+  plausible contiguous or equal-size partitions over the unknown membership,
+  and compute the exact randomization p-value floor implied by the caption's
+  stated cluster counts.
+- **Unclustered small-$n$ nonlinear fits.** Where small-$n$ curves or
+  nonlinear parameters are fitted on unclustered points or time averages,
+  replace asymptotic normal SEs and inconsistent delete-1 jackknifes (especially
+  on non-smooth shares or thresholds) with profile-likelihood intervals and a
+  parametric residual bootstrap rather than a cluster-inference ladder.
 
 ## Report back
 

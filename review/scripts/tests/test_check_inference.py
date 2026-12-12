@@ -280,5 +280,54 @@ class InferenceGateTest(unittest.TestCase):
         f.write_text("fit <- feols(y ~ x | state, d)\npw <- spatial_prewhiten(d$y, d$x, d[c('X', 'Y')], fe = d['state'])\n")
         code, out = run(self.root); self.assertEqual(code, 0, out); self.assertNotIn("spatial_prewhiten()", out)
 
+    def test_boottest_f10_stops_at_next_command_and_catches_rc_guard(self):
+        f = self.root / "work/scripts/bt_window.do"
+        # First call lacks assert; second call's assert within 6 lines must NOT rescue first call
+        f.write_text(
+            "boottest x, reps(9999) // WCR-C-robustness\n"
+            "boottest x, jk noci reps(9999)\n"
+            "assert !missing(r(p))\n"
+        )
+        code, out = run(self.root)
+        self.assertEqual(code, 1, out); self.assertIn("F10", out); self.assertIn(":1:", out)
+        # capture noisily boottest followed by `if _rc == 0 { assert !missing(r(p)) }` swallows errors
+        f.write_text(
+            "capture noisily boottest x, jk noci reps(9999)\n"
+            "if _rc == 0 {\n"
+            "    assert !missing(r(p))\n"
+            "}\n"
+        )
+        code, out = run(self.root)
+        self.assertEqual(code, 1, out); self.assertIn("F10", out)
+        # Unconditional assert after capture noisily boottest still passes
+        f.write_text(
+            "capture noisily boottest x, jk noci reps(9999)\n"
+            "assert !missing(r(p))\n"
+        )
+        code, out = run(self.root)
+        self.assertEqual(code, 0, out)
+
+    def test_stata_jackknife_cluster_reghdfe_requires_nreps_assert(self):
+        f = self.root / "work/scripts/jk_hdfe.do"
+        f.write_text("jackknife, cluster(state) mse: reghdfe y x, absorb(fe1 fe2)\n")
+        code, out = run(self.root)
+        self.assertEqual(code, 1, out); self.assertIn("F15", out)
+        f.write_text(
+            "jackknife, cluster(state) mse: reghdfe y x, absorb(fe1 fe2)\n"
+            "assert e(N_reps) == `n_clusters'\n"
+        )
+        code, out = run(self.root)
+        self.assertEqual(code, 0, out)
+
+    def test_cv3_warn_ignores_string_literals_in_ledger_writers(self):
+        (self.root / "work/scripts/sn_write_ledgers.py").write_text(
+            'rows = [{"note": "CV3 jackknife vs reghdfe resid(e)"}]\n'
+            'for r in rows:\n'
+            '    print(r["note"])\n'
+        )
+        code, out = run(self.root)
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("CV3/jackknife loop", out)
+
 if __name__ == "__main__":
     unittest.main()

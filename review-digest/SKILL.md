@@ -6,7 +6,7 @@ description: >-
   human evaluators. Use when asked to "make the reviewer digest", "write the issues
   file", "render the review", or produce an evaluator-facing version of a review.
 metadata:
-  version: "0.9.11"
+  version: "0.9.12"
 ---
 
 # Review digest
@@ -26,7 +26,7 @@ metadata:
 
 - **The paper is the subject, never the review.** No rendered sentence says what was suspected, checked, re-run, corrected, or discarded, or who or what read the pages. Review files, ledgers, logs, scripts, row or finding IDs, internal section references, AI model or vendor names, and decisions about the workflow never render. Provenance goes in each issue's `sources:` field, which does not render. Deposited files and files the paper names may be cited as evidence. The fixed line under the title already says the digest was produced by AI; do not repeat it in the text. Name a section of the paper by its substance, with any locator in parentheses after it: "the wage simulation (Section 3.6, p. 48)", never "§3.6".
 - **It extracts; it does not re-decide.** Whether a claim holds, what survives, and the findings all come from `SYNTHESIS.md` and the stage reports as they stand. Nothing is silently promoted, merged, or dropped. A slip upstream goes to `ERRATA.md` (below).
-- **Only failures are news.** A check that succeeded is the baseline and is never reported ("the estimate reproduces exactly"). State the facts, and state checks that failed. A claim that was never tested, or whose materials were never deposited, is a failed check and is always stated. A source the review could not obtain (`unverified-here` in the ledger) is a limit on the review: it goes in Caveats, never in an issue against the paper. An issue about missing materials may state its bound as a fact ("the column's estimate follows from the deposited data"), without describing the re-run.
+- **Only failures are news.** A check that succeeded is the baseline and is never reported ("the estimate reproduces exactly"). State the facts, and state checks that failed. A claim that was never tested, or whose materials were never deposited, is a failed check and is always stated. A source the review could not obtain (`unverified-here` in the ledger) is a limit on the review: it goes in Caveats, never in an issue against the paper. Caveats may state what the evidence base lacks without narrating review process ("rests on specialist literature, not on a direct test in these data"). An issue about missing materials may state its bound as a fact ("the column's estimate follows from the deposited data"), without describing the re-run.
 - **No scorecards.** Never count claims by grade ("Of the 39 claims assessed, 6 hold …"). Say in words which central claims stand, which stand only in a narrower form, and which the evidence does not deliver.
 - **Short.** The target is 1,500 to 3,500 rendered words, excluding References, and typically five to twelve issues. `render_digest.py --finalize` refuses a digest over 4,000 words. Merge tightly coupled findings into one sharper issue (a construction error and its effect on an estimate are one issue). State each fact and number once and point to it from elsewhere ("see issue 3"). Leave the full sensitivity tables in `SYNTHESIS.md`. The word budgets below for each section and issue are guidance, not limits.
 - **Severity is a reading aid**, set here from the claim ledger by the default table below, with a stated reason for any departure.
@@ -51,7 +51,7 @@ Run commands from the review folder, where `SYNTHESIS.md` and `HANDOFF.md` sit. 
 Compile it in the format below from `SYNTHESIS.md`, the stage and module reports, and the claim ledger. Numbers and claims about the paper come from the reports, never paraphrased fresh from the paper.
 
 - **The Summary** orients a reader in a few sentences, then lists the paper's headline claims one line each, saying in words how each fares.
-- **Each issue** has a one-line `summary:`. The first sentence of its body says what the issue means for the paper's claim, in words an economist outside the field can follow. Then come the decisive numbers and the authors' main defence or exception, in a sentence.
+- **Each issue** has a one-line `summary:`. The first sentence of its body says what the issue means for the paper's claim, in words a reader outside the paper's field can follow. Then come the decisive numbers and the authors' main defence or exception, in a sentence.
 - **The Assessment** says what the issues add up to, without walking through them again.
 
 ### 2. Run the four checks and work their lists
@@ -67,7 +67,7 @@ Without a passage scanner, the fairness check cannot scan and the prose check ru
   - It also prints plain-language NOTES: IDs, record labels, talk about checks or stages, and claim-count scorecards. Notes do not affect the exit code and need no keep. Rewrite them in words about the paper.
 - **Facts** — `python3 scripts/check_facts.py ISSUES.md` matches every quotation against the primary sources (the packet extracts, the deposit, and the cited works, never the review's own prose) and every number against the files the audit accepted.
   - For each quotation shortened with an ellipsis, add a line to `ISSUES.facts.md` that contains the quotation's first 30 characters and confirms that nothing dropped was a negation or a qualifying clause.
-  - A match found only outside the accepted files, or a derived number that appears nowhere in the corpus, needs fixing or a ruling in `ISSUES.facts.md`: a backticked phrase from the line and the reason it is legitimate (for a derived number, its inputs and the arithmetic, with the inputs resolving inside the accepted files).
+  - A match found only outside the accepted files, or a derived number that appears nowhere in the corpus, needs fixing or a ruling in `ISSUES.facts.md`: a backticked phrase from the line and the reason it is legitimate (for a derived number, its inputs and the arithmetic, with the inputs resolving inside the accepted files). For a quotation broken by PDF glyphs or multi-column layout even in reading-order extracts, record an `image-confirmed` ruling naming the backticked phrase and an existing page-image or PDF path.
   - The script checks values and quotations, not inferences. Whether a specification is attributed correctly, whether a ratio is written as a bound, and whether a mechanism claim is the paper's are judged in the reader check.
   - Large data files are left out of the corpus by default and listed in a NOTE. A digest number should resolve in a log, a results table, or a report.
 - **Coverage** — `python3 scripts/check_ledger_coverage.py ISSUES.md` lists every finding the review declares: every claim that does not hold in full, every design-level finding, every finding block in `SYNTHESIS.md` and the reports, and every untested or unverifiable claim. Each must reach the digest or be set aside with a reason, one line each in `ISSUES.coverage.md`:

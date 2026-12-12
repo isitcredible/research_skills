@@ -220,3 +220,42 @@ def test_quote_hit_prefers_accepted_source_and_preserves_line_order(tmp_path):
     # Accepted source beats alphabetically earlier excluded 00_draft.txt,
     # and line 20 beats line 100 (encounter order, not lexicographical).
     assert "→ review/extracts/01_paper.txt:20:" in out, out
+
+
+def test_quote_across_page_break_strips_repeated_headers_and_footers(tmp_path):
+    extract = (
+        "THE QUARTERLY JOURNAL OF ECONOMICS\n"
+        "Page 1994\n"
+        "These patterns hold across groups, countries, and second-\n"
+        "Downloaded from academic.oup.com\n"
+        "1994\n"
+        "\f"
+        "THE QUARTERLY JOURNAL OF ECONOMICS\n"
+        "Page 1995\n"
+        "generation immigrants in all waves.\n"
+        "Downloaded from academic.oup.com\n"
+        "1995\n"
+    )
+    quote = "These patterns hold across groups, countries, and second-generation immigrants"
+    rc, out = facts(tmp_path, f'The abstract states "{quote}".',
+                    {"review/extracts/01_paper.txt": extract})
+    assert rc == 0, out
+
+
+def test_image_confirmed_quote_ruling_requires_existing_file_path(tmp_path):
+    quote = "Arp2/3 but not Formin drives engulfment"
+    files = {
+        "review/extracts/01_paper.txt": "Arp2/3    other col\nbut not   other col\n",
+        "work/pages/p620.png": b"\x89PNG\r\n\x1a\n",
+    }
+    # Without ruling -> fails
+    rc, out = facts(tmp_path, f'The text states "{quote}".', files)
+    assert rc == 1 and "not found verbatim" in out
+    # Ruling without an existing image path -> still fails
+    files["ISSUES.facts.md"] = f'- `{quote}` — image-confirmed on p. 620 (missing.png)\n'
+    rc, out = facts(tmp_path, f'The text states "{quote}".', files)
+    assert rc == 1
+    # Ruling with existing page-image path -> passes
+    files["ISSUES.facts.md"] = f'- `{quote}` — image-confirmed on work/pages/p620.png (two-column interleave)\n'
+    rc, out = facts(tmp_path, f'The text states "{quote}".', files)
+    assert rc == 0 and "image-confirmed" in out, out

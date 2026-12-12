@@ -62,6 +62,18 @@ def frontmatter_version(skill_md):
     return v.group(1) if v else None
 
 
+def _parse_date(val):
+    """Accept YYYY-MM-DD or an ISO timestamp (YYYY-MM-DDTHH:MM[:SS][Z|±HH:MM])."""
+    s = (val or "").strip()
+    m = re.match(
+        r"^(\d{4}-\d{2}-\d{2})(?:[T ]\d{2}:\d{2}(?::\d{2})?(?:Z|[+-]\d{2}:?\d{2})?)?$",
+        s,
+    )
+    if not m:
+        raise ValueError(f"bad date: {val!r}")
+    return dt.date.fromisoformat(m.group(1))
+
+
 def check_changes(path, version, fails):
     if not path.exists():
         fails.append(f"missing {path.name}")
@@ -89,24 +101,22 @@ def check_changes(path, version, fails):
             fails.append(f"{path.name}:{n}: row version {r['version']} is newer "
                          f"than the suite version {version}")
         try:
-            dt.date.fromisoformat(r["date"])
+            added_d = _parse_date(r["date"])
         except ValueError:
-            fails.append(f"{path.name}:{n}: date '{r['date']}' is not YYYY-MM-DD")
+            added_d = None
+            fails.append(f"{path.name}:{n}: date '{r['date']}' is not YYYY-MM-DD or ISO timestamp")
         if r["kind"] not in KINDS:
             fails.append(f"{path.name}:{n}: kind '{r['kind']}' not in {sorted(KINDS)}")
         if not r["requirement"].strip():
             fails.append(f"{path.name}:{n}: empty requirement")
         if r["removed"]:
             try:
-                removed = dt.date.fromisoformat(r["removed"])
+                removed = _parse_date(r["removed"])
             except ValueError:
-                fails.append(f"{path.name}:{n}: removed '{r['removed']}' is not YYYY-MM-DD")
+                fails.append(f"{path.name}:{n}: removed '{r['removed']}' is not YYYY-MM-DD or ISO timestamp")
             else:
-                try:
-                    if removed < dt.date.fromisoformat(r["date"]):
-                        fails.append(f"{path.name}:{n}: removed before it was added")
-                except ValueError:
-                    pass  # bad `date` already reported
+                if added_d is not None and removed < added_d:
+                    fails.append(f"{path.name}:{n}: removed before it was added")
 
 
 def git(root, *args):
