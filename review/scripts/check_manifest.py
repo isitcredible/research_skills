@@ -36,7 +36,8 @@ Checks (FAIL = exit 1):
 8. Module walk (`analysis/code-and-data/module-walk.md`) exists. Every module
    it marks fired has a non-empty report: a backticked `.md` path on its row
    that resolves, or `analysis/code-and-data/<module>-REPORT.md`. Every
-   module ruled not applicable has its stub. A fired module whose report is
+   module ruled not applicable gives its reason on its walk row (three words
+   or more in its reason/evidence column), or has a stub. A fired module whose report is
    a not-applicable stub (a line `Status: NOT_APPLICABLE — <reason>`) FAILs.
    A missing report is unfinished work, never an open item.
 9. Robustness-claims ledger (`analysis/paper/robustness-claims.csv`) exists,
@@ -272,29 +273,59 @@ ROBUSTNESS = "analysis/paper/robustness-claims.csv"
 NA_STUB = re.compile(r"^[ \t>#*_`]*Status[*_`]*[ \t]*:[ \t*_`]*NOT_APPLICABLE[*_`]*[ \t]*[—–:-]+[ \t]*\w", re.M)
 
 
+_REASON_HDR = re.compile(
+    r"\b(reason|evidence|rationale|justification|basis|why|notes?|explanation)\b", re.I
+)
+_NON_REASON_HDR = re.compile(
+    r"\b(module|family|result\s*family|status|fired|applicable|condition|trigger|"
+    r"feature|design\s*feature|report|artifact|file|path|stub)\b", re.I
+)
+_MD_SEP_CELL = re.compile(r"^:?-{2,}:?$")
+
+
 def module_walk_check(root, fails):
-    """Check 8: fired modules have reports; not-applicable modules have stubs."""
+    """Check 8: fired modules have reports; a module not fired has its reason
+    on its walk row (or a not-applicable stub)."""
     walk = root / MODULE_WALK
     if not walk.is_file():
         fails.append(f"{MODULE_WALK} missing — the module-dispatch walk is a required artifact")
         return set()
     seen = 0
     fired_mods = set()
+    header = None
+    reason_cols = None
     for line in walk.read_text(errors="replace").splitlines():
         if not line.lstrip().startswith("|"):
+            header = None
+            reason_cols = None
             continue
-        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        cells = _split_md_row(line)
+        if cells and all(_MD_SEP_CELL.match(c.replace(" ", "")) for c in cells if c):
+            continue
         mods = [m.lower() for c in cells for m in re.findall(r"\b([a-z][a-z-]*-diagnostics)\b", c, re.I)]
-        if not mods:
+        flags = [re.sub(r"[*_`]", "", c).strip().lower() for c in cells]
+        not_fired_idx = next(
+            (i for i, f in enumerate(flags)
+             if f in ("no", "not fired", "not applicable", "na", "n/a")),
+            None,
+        )
+        fired_idx = next(
+            (i for i, f in enumerate(flags)
+             if f in ("yes", "gap") or ("fire" in f and not f.startswith("not"))),
+            None,
+        )
+        if not_fired_idx is not None:
+            flag_idx, fired = not_fired_idx, False
+        elif fired_idx is not None:
+            flag_idx, fired = fired_idx, True   # "fired", "should fire", "gap": all owe a report
+        else:
+            flag_idx, fired = None, None
+        if not mods or fired is None:
+            if header is None and cells:
+                header = [re.sub(r"[*_`]", "", c).strip().lower() for c in cells]
+                reason_cols = [i for i, h in enumerate(header) if _REASON_HDR.search(h)]
             continue
         mod = mods[0]
-        flags = [re.sub(r"[*_`]", "", c).strip().lower() for c in cells]
-        if any(f in ("no", "not fired", "not applicable", "na", "n/a") for f in flags):
-            fired = False
-        elif any(f in ("yes", "gap") or ("fire" in f and not f.startswith("not")) for f in flags):
-            fired = True          # "fired", "should fire", "gap": all owe a report
-        else:
-            continue
         seen += 1
         if fired:
             fired_mods.add(mod)
@@ -303,12 +334,39 @@ def module_walk_check(root, fails):
                           f"analysis/code-and-data/{mod.replace('-diagnostics', '')}-REPORT.md"]
         found = [root / c for c in cands if (root / c).is_file() and (root / c).stat().st_size > 0]
         ok = bool(found)
+        if not fired and not ok:
+            # Check the table's reason/evidence column(s) rather than arbitrary
+            # cells (so a 3-word Family/Condition column cannot satisfy Check 8,
+            # and a valid reason naming the module itself is accepted).
+            if reason_cols:
+                check_idxs = [i for i in reason_cols if i < len(cells)]
+            else:
+                mod_idx = next(
+                    (i for i, c in enumerate(cells)
+                     if re.search(r"\b[a-z][a-z-]*-diagnostics\b", c, re.I)),
+                    None,
+                )
+                after = [i for i in range(flag_idx + 1, len(cells))
+                         if i != mod_idx
+                         and not (header and i < len(header) and _NON_REASON_HDR.search(header[i]))]
+                if after:
+                    check_idxs = after
+                else:
+                    check_idxs = [i for i in range(len(cells))
+                                  if i != flag_idx and i != mod_idx
+                                  and not (header and i < len(header) and _NON_REASON_HDR.search(header[i]))]
+            ok = any(
+                len(re.sub(r"[*_`|]", " ", re.sub(r"`[^`]+\.md`", " ", cells[i])).split()) >= 3
+                for i in check_idxs
+            )
         if fired and any(NA_STUB.search(f.read_text(errors="replace")) for f in found):
             fails.append(f"module {mod}: fired but its report is a not-applicable stub — run the module")
         if not ok:
-            kind = "report" if fired else "not-applicable stub"
-            fails.append(f"module {mod}: {'fired' if fired else 'not fired'} but no {kind} found "
-                         f"({', '.join(listed) or 'no path on its walk row'})")
+            if fired:
+                fails.append(f"module {mod}: fired but no report found "
+                             f"({', '.join(listed) or 'no path on its walk row'})")
+            else:
+                fails.append(f"module {mod}: not fired, but its walk row gives no reason")
     if not seen:
         fails.append(f"{MODULE_WALK}: no module rows with a fired/not-fired value")
     return fired_mods
@@ -500,10 +558,18 @@ def _split_md_row(line):
 
 
 def _extract_claim_id(claim_cell, known_ids):
-    """Extract a claim ID like CL01 or CL04b from the trailing parenthetical."""
-    m = re.search(r"\(([^()]*)\)\s*$", claim_cell.strip())
-    if m:
-        inside = m.group(1)
+    """Extract a claim ID like CL01 or CL04b from the trailing parenthetical,
+    which may itself hold parentheses ("(p. 1 (Abstract); CL01)")."""
+    cell = claim_cell.strip()
+    inside = None
+    if cell.endswith(")"):
+        depth = 0
+        for i in range(len(cell) - 1, -1, -1):
+            depth += {")": 1, "(": -1}.get(cell[i], 0)
+            if depth == 0:
+                inside = re.sub(r"\([^()]*\)", " ", cell[i + 1:-1])
+                break
+    if inside is not None:
         for cid in sorted(known_ids, key=len, reverse=True):
             if re.search(rf"(?<![A-Za-z0-9_]){re.escape(cid)}(?![A-Za-z0-9_])", inside):
                 return cid

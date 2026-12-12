@@ -7,7 +7,7 @@ description: >-
   context, and records what the evidence establishes claim by claim. Use when asked
   to review a paper, audit a draft, or start a replication.
 metadata:
-  version: "0.9.10"
+  version: "0.9.11"
 ---
 
 # Review
@@ -18,7 +18,7 @@ metadata:
 
 **What you get back.** `SYNTHESIS.md`, which states what the paper establishes and what it does not, together with the stage reports and ledgers behind it. `audit-review` then checks the run, and `review-digest` turns it into a short digest.
 
-**What you will be told.** A short note after each stage on what the review now knows about the paper, and at the end a plain account of what the evidence shows, how far to trust it, and anything that needs you. No IDs, status words, or lists of checks (`references/reporting-to-the-operator.md`).
+**What you will be told.** A short note after each stage on what the review now knows about the paper, and at the end a plain account of what the evidence shows, what the review could not check, and anything that needs you. No IDs, status words, or lists of checks (`references/reporting-to-the-operator.md`).
 
 **The stance.** The strongest form the critique takes is *"the data and analysis do not provide good evidence for the claim"*. Assert the gap in the evidence, never the opposite claim: asserting the negation is the same overclaim the review exists to catch. A full investigation that finds no fault is a valid outcome, reported as survival.
 
@@ -72,7 +72,7 @@ The review records what the evidence supports and rates nothing. Each claim is r
      - **When a null shows an effect is negligible.** Only inside a threshold set before the results, a break-even point, or an external benchmark (`references/methods/fitzgerald_2026_equivalence_testing.md`, `references/claim-grading-cases.md`). Otherwise state the outer bound in the outcome's units.
      - **An unbounded weak-identification-robust set measures no magnitude.** When it is unbounded on both sides, or the first stage is insignificant at the deciding inference level, it establishes no causal sign either. At most the reduced-form association remains. Say what the data cannot show, with the numbers; never a double negative or "not refuted".
      - **Corrections of the paper's own estimate are exempt.** That covers its own estimand under the inference it requires, its printed method as written, and a fix to a code or transcription bug that leaves its sample, controls, and estimand unchanged. Each keeps only the support the corrected estimate gives, whatever its power.
-     - **Charges about inference.** Quantify them with the re-estimated ratio of standard errors and whether significance flips, never from reading the code alone. Without deposited data, state the design error and the cluster count from the print, and give a design effect only at a stated intra-cluster correlation, labelled unquantified.
+     - **Charges about inference.** Quantify them with the re-estimated ratio of standard errors and whether significance flips, never from reading the code alone. The `paper` stage, which runs no code, states the design error and a design effect at a stated intra-cluster correlation, labelled unquantified, and passes the re-estimate to `code-and-data` as a lead. Without deposited data, state the design error and the cluster count from the print, and give a design effect only at a stated intra-cluster correlation, labelled unquantified.
      - **What an interval leaves out.** A tight standard error covers sampling error only. Where measurement or specification error dominates, name what the interval leaves out.
    - **The specification the design's literature requires.** For example, a shift-share shock leave-out keeps the recomputed exposure-sum control; with complete shares, that is the dropped shock's share (`modules/shift-share-diagnostics/SKILL.md`). A mis-specified test is the review's error, whatever it returns. Depart from convention only when a construction shows its premise fails here, and report the conventional version beside it.
    - **What the paper already did.**

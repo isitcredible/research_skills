@@ -24,8 +24,8 @@ and these skills find out what the paper's evidence actually supports.
 ## What you get
 
 During a review, the agent sends a short note after each stage on what it now knows
-about the paper. At the end it tells you, in plain words, what the evidence shows, how
-far to trust that, and anything that needs your decision. For example, for an invented
+about the paper. At the end it tells you, in plain words, what the evidence shows, what
+the review could not check, and anything that needs your decision. For example, for an invented
 paper:
 
 > The paper's evidence supports a smaller claim than it makes. Canal parishes did see

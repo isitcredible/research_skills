@@ -26,8 +26,13 @@ SKIP_DIRS = frozenset({"_versions", "bin", "tmp", "work", "lit", "_skill", "_bul
 SKIP_DIR_PREFIXES = ("04_replication_",)
 
 
-def is_apparatus(name):
-    return name.lower() in APPARATUS_FILES
+def is_apparatus(path):
+    """True for a top-level review apparatus file (never a file with the
+    same basename inside a subdirectory, such as a deposit's README.md)."""
+    norm = str(path).replace("\\", "/")
+    while norm.startswith("./"):
+        norm = norm[2:]
+    return "/" not in norm and norm.lower() in APPARATUS_FILES
 
 
 def skip_dir(name):

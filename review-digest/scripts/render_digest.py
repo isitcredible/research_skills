@@ -309,7 +309,7 @@ sys.path.insert(0, HERE)
 # at the review root is report-class and must be declared by the handoff
 # (input or excluded-with-disposition): exclusion is a declared act. The
 # list is shared with check_ledger_coverage.py (corpus_rules.py).
-from corpus_rules import APPARATUS_FILES, errata_field, skip_dir  # noqa: E402
+from corpus_rules import APPARATUS_FILES, errata_field, is_apparatus, skip_dir  # noqa: E402
 
 
 def report_class_files(review_dir):
@@ -323,7 +323,7 @@ def report_class_files(review_dir):
             low = name.lower()
             if name.startswith(".") or not low.endswith(".md"):
                 continue
-            if low in APPARATUS_FILES:
+            if at_root and is_apparatus(name):
                 continue
             if at_root or low.endswith("-report.md"):
                 out.append(os.path.relpath(os.path.join(root, name),
@@ -579,7 +579,13 @@ def finalize_checks(src, review_dir, issues, manifest_path,
             elif not os.path.isfile(p):
                 refusals.append(f"accepted input missing: {rel}")
             elif sha256_file(p) != rec.get("sha256"):
-                notes.append(f"{rel} changed since the handoff")
+                # Top-level review apparatus (CHANGELOG.md, ERRATA.md, ...) is
+                # never evidence, so a line added to it cannot change what the
+                # digest says. Declared primaries and files in subdirectories
+                # (such as 04_replication_pkg/README.md) are never apparatus.
+                is_primary = isinstance(rec, dict) and rec.get("primary")
+                if is_primary or not is_apparatus(rel):
+                    notes.append(f"{rel} changed since the handoff")
         inputs = set(man.get("inputs", {}))
         excluded = set(man.get("excluded", {}))
         dir_inputs = tuple(rel.rstrip("/") + "/" for rel, rec
@@ -645,8 +651,8 @@ def stale_check(src, out, review_dir):
             problems.append("manifest changed since this render")
     # Structural staleness — reuse finalization's handoff checks: the
     # HANDOFF↔manifest binding, open conflicts, open finding-bearing ERRATA,
-    # and (here, though finalize only notes it) any accepted input that
-    # changed since the handoff. CURRENT does not re-run the four check
+    # and (here, though finalize only notes it) any accepted input other
+    # than apparatus that changed since the handoff. CURRENT does not re-run the four check
     # scripts or the word ceiling; --finalize does.
     try:
         _, stale_issues, _ = parse(src)

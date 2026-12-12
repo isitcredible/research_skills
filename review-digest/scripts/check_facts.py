@@ -427,9 +427,12 @@ def main():
         if not missing and not outside:
             n_ok += 1
             print(f"  ok    L{ln} \"{label}\"")
-            hit = next((f"{rel}:{i}: {raw[:110]}"
-                        for rel, i, nrm, raw in nqcorpus
-                        if frags[0].strip().casefold() in nrm.casefold()), "")
+            # show the accepted source first, never an excluded file; preserve
+            # corpus encounter order within each tier
+            hits = [(not acc_has(accepted, rel), idx, f"{rel}:{i}: {raw[:110]}")
+                    for idx, (rel, i, nrm, raw) in enumerate(nqcorpus)
+                    if frags[0].strip().casefold() in nrm.casefold()]
+            hit = min(hits)[2] if hits else ""
             if hit:
                 print(f"          → {hit}")
         elif not missing:

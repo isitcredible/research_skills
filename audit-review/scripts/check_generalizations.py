@@ -20,8 +20,10 @@ Two checks:
    - `--write` creates or refreshes `work/audit/generalizations.csv`, preserving
      existing dispositions for unchanged sentences.
    - Default mode checks that every flagged sentence has a valid disposition:
-     `verified: <path>[; <path>...]` (each path exists under `--root`, optional
-     `#locator` or `:line` suffix stripped before checking) or `na: <reason>`.
+     `verified: <path>[; <path or note>...]` (at least one path, and every
+     path-like token, exists under `--root`; an optional `#locator` or `:line`
+     suffix is stripped before checking; other text is a note), `na: <reason>`,
+     or `contradicted: <path> <what>`, which FAILs until the sentence is fixed.
 
 Usage:
     python3 check_generalizations.py --root <job> [--synthesis SYNTHESIS.md]
@@ -310,29 +312,49 @@ def write_dispositions(path, items, existing):
             })
 
 
+_PATH_DIRS = ("work", "analysis", "review", "lit")
+_FILE_EXTS = frozenset({
+    "md", "txt", "log", "out", "err", "csv", "tsv", "tab", "dat",
+    "json", "jsonl", "yml", "yaml", "xml", "html", "htm", "tex", "pdf",
+    "py", "r", "rmd", "qmd", "do", "ado", "m", "jl", "sas", "sps",
+    "sh", "sql", "ipynb", "dta", "rds", "rdata", "xls", "xlsx",
+    "parquet", "feather", "h5", "png", "jpg", "jpeg", "svg", "eps",
+    "diff", "patch",
+})
+
+
 def check_disposition(root, disp):
     d = (disp or "").strip()
     if not d:
         return "blank disposition — verify against table/log ('verified: <path>') or rule 'na: <reason>'"
     if d.startswith("na:"):
         return None if d[3:].strip() else "na: needs a reason"
+    if d.startswith("contradicted:"):
+        # A statement the table or log contradicts stays a failure until the
+        # sentence is fixed and re-disposed as verified.
+        return ("contradicted — fix the sentence in SYNTHESIS.md, then dispose it "
+                f"'verified: <path>' ({d[13:].strip()[:60]})")
     if d.startswith("verified:"):
         raw = [p.strip() for p in d[9:].split(";") if p.strip()]
         if not raw:
             return "verified: needs a table/log path (or SYNTHESIS.md locator)"
-        missing = []
+        found, missing = 0, []
         for entry in raw:
             # Strip trailing section/line locators like '#F4', ':42', or ' §F4'
             base = re.split(r"[#:§\s]", entry, maxsplit=1)[0].strip()
-            if not base:
-                missing.append(entry)
-                continue
-            if not (root / base).exists():
-                missing.append(base)
+            ext_m = re.fullmatch(r"[A-Za-z0-9_./-]+\.([A-Za-z0-9]{1,8})", base)
+            if base and not Path(base).is_absolute() and (root / base).is_file():
+                found += 1
+            elif (("/" in base and base.split("/")[0] in _PATH_DIRS)
+                  or (ext_m and ext_m.group(1).lower() in _FILE_EXTS)):
+                missing.append(base)   # looks like a path but is not there
+            # anything else is explanatory text
         if missing:
             return f"verified: path(s) not found under job root: {', '.join(missing)}"
+        if not found:
+            return "verified: needs at least one existing table/log path"
         return None
-    return f"disposition must start 'verified:' or 'na:', got '{d[:40]}'"
+    return f"disposition must start 'verified:', 'contradicted:', or 'na:', got '{d[:40]}'"
 
 
 def main():

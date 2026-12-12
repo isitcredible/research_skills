@@ -174,3 +174,33 @@ class CheckGeneralizationsTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_disposition_grammar(tmp_path):
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "cg", Path(__file__).resolve().parents[1] / "check_generalizations.py")
+    cg = importlib.util.module_from_spec(spec); spec.loader.exec_module(cg)
+    (tmp_path / "work").mkdir(); (tmp_path / "work/t.log").write_text("x")
+    (tmp_path / "analysis").mkdir()
+    ok = cg.check_disposition
+    assert ok(tmp_path, "verified: work/t.log; CV1/conventional both agree") is None
+    assert ok(tmp_path, "verified: work/t.log; work/gone.log") is not None
+    assert ok(tmp_path, "verified: work/t.log; missing.csv") is not None
+    assert ok(tmp_path, "verified: work/t.log; tables/t1.tex") is not None
+    assert ok(tmp_path, "verified: work/t.log; both methods agree") is None
+    assert ok(tmp_path, "verified: both methods agree") is not None
+    assert "contradicted" in ok(tmp_path, "contradicted: work/t.log the 14 per cent is 19")
+    # Directories must never pass as verified files
+    assert ok(tmp_path, "verified: analysis confirms every sign") is not None
+    assert ok(tmp_path, "verified: work shows all positive") is not None
+    assert ok(tmp_path, "verified: .") is not None
+    assert ok(tmp_path, "verified: work/t.log; work/") is not None
+    # Explanatory notes starting with folder names, decimals, or abbreviations pass
+    assert ok(tmp_path, "verified: work/t.log; analysis confirms every sign") is None
+    assert ok(tmp_path, "verified: work/t.log; 0.05 across all models") is None
+    assert ok(tmp_path, "verified: work/t.log; p=0.031 in all cols") is None
+    assert ok(tmp_path, "verified: work/t.log; p.12 confirms all signs") is None
+    assert ok(tmp_path, "verified: work/t.log; Fig.2 confirms") is None
+    assert ok(tmp_path, "verified: work/t.log; Fig.S1 confirms") is None
+    assert ok(tmp_path, "verified: work/t.log; Table.A1 confirms") is None

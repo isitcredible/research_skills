@@ -31,7 +31,7 @@ If no validated implementation is available, mark the check `NOT_RUN` and the mo
 summclust y treatment controls, cluster(state) fevar(year) jackknife gstar table
 ```
 
-3. **Restricted wild bootstrap, second, led by WCR-S** (always run WCR-C beside it tagged `WCR-C-robustness`; tag WCU as `WCU-robustness`; cite the variant, weights, B ≥ 9,999, and seed every time — "WCR-S p .03", never bare "WCR p .03"):
+3. **Restricted wild bootstrap, second, led by WCR-S** (always run WCR-C beside it tagged `WCR-C-robustness`; tag WCU as `WCU-robustness`; cite the variant, weights, B ≥ 9,999 (or full enumeration where the weights allow fewer distinct draws, such as 2^G Rademacher draws with G = 12, reported with Webb weights at B ≥ 9,999 beside it), and seed every time — "WCR-S p .03", never bare "WCR p .03"):
 
 ```stata
 boottest treatment = 0, jk noci weight(webb) reps(9999) seed(20260723)   // WCR-S

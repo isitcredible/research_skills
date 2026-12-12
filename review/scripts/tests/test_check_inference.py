@@ -24,6 +24,11 @@ class InferenceGateTest(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
+    def test_copied_skill_folder_is_skipped(self):
+        d = self.root / "_skill/review/scripts/tests"; d.mkdir(parents=True)
+        (d / "fixture.do").write_text("boottest x, weight(webb) reps(9999)\n")
+        code, out = run(self.root); self.assertEqual(code, 0, out)
+
     def test_plain_boottest_fails(self):
         (self.root / "work/scripts/a.do").write_text("reg y x, cluster(s)\nboottest x, weight(webb) reps(9999)\n")
         code, out = run(self.root); self.assertEqual(code, 1); self.assertIn("F1", out)

@@ -1,6 +1,6 @@
 # Reporting to the operator
 
-The operator is the person who asked for the review, the audit, or the digest. They want to know what the paper's evidence shows, how far to trust that, and whether anything needs them. They do not want to watch the machinery. Every message to them follows this file. It applies to `review`, `audit-review`, and `review-digest` alike.
+The operator is the person who asked for the review, the audit, or the digest. They want to know what the paper's evidence shows, what the review could not check, and whether anything needs them. They do not want to watch the machinery. Every message to them follows this file. It applies to `review`, `audit-review`, and `review-digest` alike.
 
 ## What the operator never sees
 
@@ -17,7 +17,7 @@ If a sentence would mean nothing to a reader who knows the paper but has never o
 
 ## During a review: progress notes
 
-After each stage, send a progress note of two to four sentences. Then carry on without waiting for a reply. A note says what the review now knows about the paper, and anything that has gone wrong that changes how far the result can be trusted.
+After each stage, send a progress note of two to four sentences. Then carry on without waiting for a reply. A note says what the review now knows about the paper, and anything that has gone wrong that limits what the review can check.
 
 > The replication package runs and reproduces the paper's main tables. The instrument looks weak once the standard errors allow for spatial correlation, which the code-and-data stage is now testing properly.
 
@@ -32,7 +32,7 @@ Each skill ends with one message. Lead with substance, in plain sentences, and k
 **After a review:**
 
 1. What the paper's evidence establishes and what it does not, led by what matters most. Name the claims in words.
-2. How far to trust that: what the review could not check, and why, stated once.
+2. What the review could not check, and why, stated once. That the code runs and the printed numbers reproduce is the baseline, not a finding: never offer it as a verdict on the paper or say "no error was found".
 3. Anything the operator must decide (see below).
 4. The one file to open, which is `SYNTHESIS.md`.
 

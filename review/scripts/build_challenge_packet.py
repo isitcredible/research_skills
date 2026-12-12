@@ -215,10 +215,10 @@ def _sensitivity_section(recs, rrows):
 
     if pg_map:
         out += ["#### Perturbation-group survival summary", "",
-                "| perturbation_group | total (m) | weakened | surviving (p<=0.05) | strengthened | member rows |",
-                "|---|---|---|---|---|---|"]
+                "| perturbation_group | total (m) | weakened | surviving (p<=0.05) | strengthened | no p, CI, or SE | member rows |",
+                "|---|---|---|---|---|---|---|"]
         for pg, items in sorted(pg_map.items()):
-            weak = surv = streng = 0
+            weak = surv = streng = unknown = 0
             descs = []
             for rid, m, rr in items:
                 b1 = _f(rr.get("estimate")) if rr else None
@@ -233,6 +233,11 @@ def _sensitivity_section(recs, rrows):
                     (lo is not None and hi is not None and not (lo <= 0 <= hi))
                     if (lo is not None and hi is not None) else None
                 )
+                se = _f(rr.get("std_error")) if rr else None
+                if is_sig is None and b1 is not None and se:
+                    is_sig = abs(b1 / se) > 1.96
+                if is_sig is None:
+                    unknown += 1
                 if is_sig is True:
                     if b0 is not None and b1 is not None and (b1 * b0 > 0) and abs(b1) > abs(b0):
                         streng += 1
@@ -242,7 +247,7 @@ def _sensitivity_section(recs, rrows):
                     weak += 1
                 descs.append(f"{rid}: {_fmt_res(rr)}")
             out.append(
-                f"| {pg} | {len(items)} | {weak} | {surv} | {streng} | "
+                f"| {pg} | {len(items)} | {weak} | {surv} | {streng} | {unknown} | "
                 + "; ".join(descs).replace("|", "\\|") + " |"
             )
         out.append("")

@@ -152,7 +152,15 @@ class PacketTest(unittest.TestCase):
         self.assertIn("wide CI (2331 =", p)
         self.assertIn("#### Perturbation-group survival summary", p)
         # ess_stack has 3 rows: ST1 weakened, ST3 surviving, ST2 strengthened (6.65 > 5.12)
-        self.assertIn("| ess_stack | 3 | 1 | 1 | 1 |", p)
+        self.assertIn("| ess_stack | 3 | 1 | 1 | 1 | 0 |", p)
+        # A member with no p-value or interval is judged from its SE, and one with
+        # nothing at all is counted apart, never as weakened or not surviving.
+        res2 = res.replace("ST3,st3.log,2.40,1.15,0.037,0.15,4.65", "ST3,st3.log,2.40,1.15,,,") \
+                  .replace("ST1,st1.log,1.08,1.39,0.438,-1.64,3.80", "ST1,st1.log,1.08,,,,")
+        (self.root / "analysis/code-and-data/results.csv").write_text(res2)
+        code, out = run(self.root)
+        self.assertEqual(code, 0, out)
+        self.assertIn("| ess_stack | 3 | 0 | 1 | 1 | 1 |", self.packet())
 
 
 if __name__ == "__main__":

@@ -538,3 +538,60 @@ def test_stale_check_flags_an_accepted_input_changed_since_the_handoff(tmp_path,
     assert exc.value.code == 1
     out = capsys.readouterr().out
     assert "STALE" in out and "SYNTHESIS.md changed since the handoff" in out
+
+
+def test_a_changelog_line_added_after_the_handoff_keeps_the_digest_current(tmp_path, monkeypatch, capsys):
+    """A slip logged after the handoff must not send the digest back to the audit."""
+    _complete_job(tmp_path, 200)
+    write(tmp_path, {"CHANGELOG.md": "- 2026-12-01 audit\n",
+                     "ERRATA.md": "# Errata\n"})
+    man = json.loads((tmp_path / "HANDOFF.manifest.json").read_text())
+    man["inputs"]["CHANGELOG.md"] = {"sha256": rd.sha256_file(str(tmp_path / "CHANGELOG.md"))}
+    man["inputs"]["ERRATA.md"] = {"sha256": rd.sha256_file(str(tmp_path / "ERRATA.md"))}
+    write(tmp_path, {"HANDOFF.manifest.json": json.dumps(man)})
+    monkeypatch.setattr(rd, "HERE", str(fake_checks(tmp_path, "import sys; sys.exit(0)")))
+    monkeypatch.setattr("sys.argv", ["render_digest.py", str(tmp_path / "ISSUES.md"), "--finalize"])
+    rd.main()
+    capsys.readouterr()
+    with open(tmp_path / "CHANGELOG.md", "a") as f:
+        f.write("- 2026-12-02 digest: slip logged\n")
+    with open(tmp_path / "ERRATA.md", "a") as f:
+        f.write("\n### Wording slip\nstatus: open\nfinding-bearing: no\n")
+    monkeypatch.setattr("sys.argv", ["render_digest.py", str(tmp_path / "ISSUES.md"), "--stale-check"])
+    try:
+        rd.main()
+    except SystemExit as exc:
+        assert not exc.code, capsys.readouterr().out
+    assert "CURRENT" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("rel,rec_extra", [
+    ("04_replication_pkg/README.md", {"primary": True}),
+    ("README.md", {"primary": True}),
+    ("analysis/VALIDATION.md", {}),
+])
+def test_primary_or_subdirectory_apparatus_names_still_flag_drift(
+        tmp_path, monkeypatch, capsys, rel, rec_extra):
+    """Basename collisions like 04_replication_pkg/README.md or a primary README.md
+    are never skipped as review apparatus."""
+    _complete_job(tmp_path, 200)
+    write(tmp_path, {rel: "original contents\n"})
+    man = json.loads((tmp_path / "HANDOFF.manifest.json").read_text())
+    man["inputs"][rel] = {"sha256": rd.sha256_file(str(tmp_path / rel)), **rec_extra}
+    write(tmp_path, {"HANDOFF.manifest.json": json.dumps(man)})
+    monkeypatch.setattr(rd, "HERE", str(fake_checks(tmp_path, "import sys; sys.exit(0)")))
+    monkeypatch.setattr("sys.argv", ["render_digest.py", str(tmp_path / "ISSUES.md"), "--finalize"])
+    rd.main()
+    capsys.readouterr()
+    write(tmp_path, {rel: "mutated contents\n"})
+    _, refusals, notes = rd.finalize_checks(
+        str(tmp_path / "ISSUES.md"), str(tmp_path), [],
+        str(tmp_path / "HANDOFF.manifest.json"))
+    assert refusals == []
+    assert any(f"{rel} changed since the handoff" in n for n in notes), notes
+    monkeypatch.setattr("sys.argv", ["render_digest.py", str(tmp_path / "ISSUES.md"), "--stale-check"])
+    with pytest.raises(SystemExit) as exc:
+        rd.main()
+    assert exc.value.code == 1
+    out = capsys.readouterr().out
+    assert "STALE" in out and f"{rel} changed since the handoff" in out

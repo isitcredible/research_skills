@@ -38,7 +38,8 @@ conclusion rest on, and what evidence supports it?** (Leamer's *whimsy*, Rodrik'
 Trigger: any load-bearing conclusion derived from a model (proved theorem, calibrated/
 simulated number, model-interpreted estimate such as a "share explained by X", or
 policy prescription). `NOT_APPLICABLE` when every conclusion is a reduced-form contrast
-with no model reading (write a one-line stub naming the estimates).
+with no model reading (record the reason naming the estimates on its module-walk row;
+no stub file is needed).
 
 **Boundaries — value or premise?** Proof validity belongs to `theory-diagnostics`;
 parameter-value sweeps (elasticities, weights, cost savings) belong to

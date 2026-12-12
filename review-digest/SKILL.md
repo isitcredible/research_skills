@@ -6,7 +6,7 @@ description: >-
   human evaluators. Use when asked to "make the reviewer digest", "write the issues
   file", "render the review", or produce an evaluator-facing version of a review.
 metadata:
-  version: "0.9.10"
+  version: "0.9.11"
 ---
 
 # Review digest
@@ -26,7 +26,7 @@ metadata:
 
 - **The paper is the subject, never the review.** No rendered sentence says what was suspected, checked, re-run, corrected, or discarded, or who or what read the pages. Review files, ledgers, logs, scripts, row or finding IDs, internal section references, AI model or vendor names, and decisions about the workflow never render. Provenance goes in each issue's `sources:` field, which does not render. Deposited files and files the paper names may be cited as evidence. The fixed line under the title already says the digest was produced by AI; do not repeat it in the text. Name a section of the paper by its substance, with any locator in parentheses after it: "the wage simulation (Section 3.6, p. 48)", never "§3.6".
 - **It extracts; it does not re-decide.** Whether a claim holds, what survives, and the findings all come from `SYNTHESIS.md` and the stage reports as they stand. Nothing is silently promoted, merged, or dropped. A slip upstream goes to `ERRATA.md` (below).
-- **Only failures are news.** A check that succeeded is the baseline and is never reported ("the estimate reproduces exactly"). State the facts, and state checks that failed. A claim that was never tested, or whose materials were never deposited, is a failed check and is always stated. A source the review could not obtain (`unverified-here` in the ledger) is a limit on the review: it goes in Caveats, never in an issue against the paper.
+- **Only failures are news.** A check that succeeded is the baseline and is never reported ("the estimate reproduces exactly"). State the facts, and state checks that failed. A claim that was never tested, or whose materials were never deposited, is a failed check and is always stated. A source the review could not obtain (`unverified-here` in the ledger) is a limit on the review: it goes in Caveats, never in an issue against the paper. An issue about missing materials may state its bound as a fact ("the column's estimate follows from the deposited data"), without describing the re-run.
 - **No scorecards.** Never count claims by grade ("Of the 39 claims assessed, 6 hold …"). Say in words which central claims stand, which stand only in a narrower form, and which the evidence does not deliver.
 - **Short.** The target is 1,500 to 3,500 rendered words, excluding References, and typically five to twelve issues. `render_digest.py --finalize` refuses a digest over 4,000 words. Merge tightly coupled findings into one sharper issue (a construction error and its effect on an estimate are one issue). State each fact and number once and point to it from elsewhere ("see issue 3"). Leave the full sensitivity tables in `SYNTHESIS.md`. The word budgets below for each section and issue are guidance, not limits.
 - **Severity is a reading aid**, set here from the claim ledger by the default table below, with a stated reason for any departure.
@@ -39,12 +39,12 @@ Run commands from the review folder, where `SYNTHESIS.md` and `HANDOFF.md` sit. 
 
 ### 0. Check the review is ready
 
-- `python3 scripts/render_digest.py ISSUES.md --stale-check` prints `CURRENT`, `STALE`, or `NO DIGEST` for an existing digest.
+- If a digest already exists, `python3 scripts/render_digest.py ISSUES.md --stale-check` prints `CURRENT`, `STALE`, or `NO DIGEST`. Before `ISSUES.md` exists there is nothing to check; read `HANDOFF.md`'s status instead.
 - The digest may cite only what the audit accepted: the inputs listed in `HANDOFF.manifest.json`.
 - If the review is unfinished (`INTERIM` in `HANDOFF.md`), the digest can be rendered as a preview only.
 - Judge staleness by the manifest's hashes, not file dates (audits legitimately update files after `SYNTHESIS.md`). An accepted input that changed since the handoff is stale.
 - If the review's files contradict each other, postdate the audit's `CHANGELOG.md` entries, or hold newer evidence no finding cites, in a way that bears on a finding, file it in `ERRATA.md` (below), stop, and tell the operator what is wrong and that the audit should run again. Declaring a file `not-evidence` in the handoff is harmless.
-- Regenerate this skill's own files (`ISSUES.md`, `DIGEST.html`) freely. Never edit or delete another skill's files, apart from the dated `CHANGELOG.md` line that logs a slip (*Errata*, below).
+- Regenerate this skill's own files (`ISSUES.md`, `ERRATA.md`, `DIGEST.html`) freely. Never edit or delete another skill's files.
 
 ### 1. Write `ISSUES.md`
 
@@ -146,7 +146,7 @@ finding-bearing: no   # yes | no
 resolution: <the CHANGELOG.md entry that fixed it>   # when closed
 ```
 
-- **A mechanical slip** in a report's prose that changes no finding, severity, ranking, or status: fix the copied error in `ISSUES.md`, log the slip with `finding-bearing: no` and its `old → new`, and add a dated line to `CHANGELOG.md` so the audit carries the fix upstream. Never patch `SYNTHESIS.md` or a generated file.
+- **A mechanical slip** in a report's prose that changes no finding, severity, ranking, or status: fix the copied error in `ISSUES.md` and log the slip with `finding-bearing: no` and its `old → new`. That finishes it: the digest is final, and the next audit to run carries the fix upstream. Never patch `SYNTHESIS.md` or a generated file, and do not mention the slip to the operator.
 - **A contradiction that could change a finding** (a claim's grade, a design-level finding, or the bottom line): log it with `finding-bearing: yes` and the label `FOR-AUDIT-REVIEW` in its text, with the file, the location, the old and new text (`file · loc · old → new`), and the conflicting evidence. A `contested: FOR-AUDIT-REVIEW` coverage line needs such an item that quotes the contested phrase. It blocks finalizing until `audit-review` resolves it. Tell the operator in plain words what is wrong and that the audit needs to run again.
 - **A choice only the operator can make** (scope, or whether to accept a gap): record it as a `FOR-OPERATOR` item, so the choice has a lasting record, and put it to the operator as a plain decision in the final message, by the reporting guide. They never see the erratum label.
 
@@ -220,6 +220,6 @@ Severity tells a reader where to look first. It is never an argument about truth
 | not established | High | High | Medium |
 | holds only in a narrower form | Medium | Medium | Low |
 
-An issue mapped to no claim defaults to Low. A data-integrity finding at the rung of undisclosed discretion or worse is High, with that as its `severity-reason:`.
+An issue mapped to no claim, or only to claims that hold, defaults to Low. A data-integrity finding at the rung of undisclosed discretion or worse is High, with that as its `severity-reason:`.
 
 **A departure** gives the severity a careful editor would, with a one-line `severity-reason:` naming the fact that justifies it ("the narrower version is the paper's whole contribution"). The coverage check lists every departure. The fairness and prose passes never change severity.

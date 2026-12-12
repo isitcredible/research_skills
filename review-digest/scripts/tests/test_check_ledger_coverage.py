@@ -78,8 +78,10 @@ def test_table_column_findings_do_not_dedupe(tmp_path):
 
 # ---- 4. ignore list and skipped directories ------------------------------
 def test_apparatus_list_shared_and_extended():
-    for n in ("00_INTAKE.md", "PROGRESS.md", "validation.md", "Validation.MD"):
+    for n in ("00_INTAKE.md", "PROGRESS.md", "validation.md", "Validation.MD", "./CHANGELOG.md"):
         assert corpus_rules.is_apparatus(n)
+    for sub in ("04_replication_pkg/README.md", "analysis/VALIDATION.md", "sub/STYLE.md"):
+        assert not corpus_rules.is_apparatus(sub)
     assert cc.is_apparatus is corpus_rules.is_apparatus
 
 
@@ -446,3 +448,22 @@ def test_truth_table_and_csv_with_ground_column_parse_cleanly(tmp_path):
     assert err is None
     assert [(r["holds"], r["cent"], r["default"]) for r in crows] == [
         ("not established", "headline", "high")]
+
+
+def test_a_number_in_a_trailing_note_is_not_a_target(tmp_path):
+    (tmp_path / "ISSUES.coverage.md").write_text(
+        '`the construction error in the panel` → issue 3 ("Panel error") — same point as F7\n'
+        '`the second finding phrase here` → issues 2 ("A"), 5 ("B")\n'
+        '`the oxford comma multi issue phrase` → issues 3 ("A"), 4 ("B"), and 5 ("C")\n'
+        '`the trailing year caveat phrase here` → issue 3 ("A") 1890 tallow caveat\n'
+        '`the repeated issue keyword phrase` → issue 3 ("A"), issue 5 ("B")\n'
+        '`the ampersand and hash issue phrase` → issue #3 ("A"), and Issue #5 ("B")\n'
+        '`the semicolon and issue phrase here` → issues 1 ("X"); and 4 ("Y") and5\n')
+    rulings = cc.load_rulings(str(tmp_path / "ISSUES.md"))
+    assert rulings[0][1] == "issue" and rulings[0][2] == [(3, "Panel error")]
+    assert rulings[1][2] == [(2, "A"), (5, "B")]
+    assert rulings[2][2] == [(3, "A"), (4, "B"), (5, "C")]
+    assert rulings[3][2] == [(3, "A")]
+    assert rulings[4][2] == [(3, "A"), (5, "B")]
+    assert rulings[5][2] == [(3, "A"), (5, "B")]
+    assert rulings[6][2] == [(1, "X"), (4, "Y")]

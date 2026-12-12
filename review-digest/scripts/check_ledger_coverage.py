@@ -92,7 +92,7 @@ truth-ledger row carries a default — not established: High for headline
 and supporting claims, Medium for peripheral; narrower: Medium for
 headline and supporting, Low for peripheral. An issue's default is the
 most severe default among the rows ruled `→ issue N`; an issue mapped
-to no truth-ledger row defaults to Low. A corpus with no truth-ledger
+to no truth-ledger row, or only to rows that hold, defaults to Low. A corpus with no truth-ledger
 rows (a run before v0.8) has no defaults, and severities go unchecked. An issue whose `severity:`
 differs from its default FAILs unless it carries a `severity-reason:`
 field; every departure is listed either way.
@@ -224,12 +224,13 @@ def corpus_md_files(review_dir, ledger_path):
             low = name.lower()
             if name.startswith(".") or not low.endswith(".md"):
                 continue
-            if is_apparatus(name) or low.endswith("-brief.md"):
-                continue
             p = os.path.join(root, name)
             if os.path.abspath(p) == os.path.abspath(ledger_path):
                 continue
-            out.append((os.path.relpath(p, review_dir), p))
+            rel = os.path.relpath(p, review_dir)
+            if is_apparatus(rel) or low.endswith("-brief.md"):
+                continue
+            out.append((rel, p))
     return out
 
 
@@ -507,8 +508,18 @@ def load_rulings(ledger_path):
             continue
         tail = m.group(3).strip()
         m_iss = re.match(r"issues?\s+(.*)$", tail, re.I)
-        pairs = (re.findall(r"#?(\d+)\s*(?:\(\s*[\"“]([^\"”]+)[\"”]\s*\))?",
-                            m_iss.group(1)) if m_iss else [])
+        # only the leading list of targets counts — '3 ("…"), 5 ("…"), and 7';
+        # a number later in a trailing note ("as F7" or "1890 tallow") is not a target
+        pairs, rest = [], (m_iss.group(1) if m_iss else "")
+        while rest:
+            sep = (r"\s*(?:[,;]\s*(?:and\b|&)|\band\b|[,;&])\s*(?:issues?\s+)?"
+                   if pairs else r"\s*")
+            t = re.match(sep + r"#?(\d+)\b\s*"
+                         r"(?:\(\s*[\"“]([^\"”]+)[\"”]\s*\))?", rest, re.I)
+            if not t:
+                break
+            pairs.append((t.group(1), t.group(2) or ""))
+            rest = rest[t.end():]
         if m_iss and pairs:
             # each target may carry its issue's title fragment: 3 ("Supply headline")
             kind, target = "issue", [(int(n), frag.strip() or None)

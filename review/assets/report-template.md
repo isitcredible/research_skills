@@ -31,7 +31,7 @@ evidence: [paths to script + log, ledger row, or page/cell]
 Then say:
 
 - what is wrong: the printed value against what was found;
-- its effect on the result: the headline quantity before and after, in practical magnitude, significance, and (for estimates) variance share. The variance share is of the outcome's total variance, never of R². For theory, give the consequence for the theorem;
+- its effect on the result: the headline quantity before and after, in practical magnitude, significance, and (for estimates) variance share. A stage that runs no code gives the effect on the printed number and its direction, and passes the quantification to `code-and-data` as a lead. The variance share is of the outcome's total variance, never of R². For theory, give the consequence for the theorem;
 - its direction: a defect that understates the paper's estimate is written as understating.
 
 Say so plainly when a correction leaves the result unchanged or strengthens it. Where a rule combines several parts, decompose it so the report names which part moves the result.

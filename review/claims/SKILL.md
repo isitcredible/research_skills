@@ -70,7 +70,7 @@ Walk the title, abstract, introduction, and conclusion sentence by sentence, to 
 
 **One claim, one row.**
 - Restatements of the same claim across the title, abstract, introduction, and conclusion share one row. Quote the strongest wording, take the highest centrality, and list every page locator (`pp. 1, 4, 22`).
-- Split one sentence into several rows only when its claim holds at one required inference level and genuinely lacks a valid test at another. Two spatial procedures merely disagreeing is not enough. Each row quotes the sentence.
+- Split one sentence into several rows only when its claim holds at one required inference level and genuinely lacks a valid test at another, or when it makes two claims that fail on different grounds (a magnitude that rests on a verified error, and a causal attribution that goes beyond the design). Two spatial procedures merely disagreeing is not enough. Each row quotes the sentence.
 - The ledger carries no severity.
 
 The columns and rules for each row:
@@ -104,7 +104,7 @@ The columns and rules for each row:
 - **`status`**: one of:
   - `settled`;
   - `INTERIM`: a feasible decisive test is unrun, in either direction;
-  - `untested`: no valid direct test exists;
+  - `untested`: no valid direct test exists. With `holds = not established`, this is the right pairing when the design itself rules the test out; say so in `not_established`;
   - `unverifiable`: the authors never deposited the materials;
   - `unverified-here`: a cited source is unobtainable. This is a caveat on the review, never a finding.
 - **Deciding inference level.** On every empirical or causal row, and in the verdict's Estimator table, name the deciding inference level and its diagnostic basis. It is:

@@ -6,6 +6,35 @@ in `review/spec-changes.csv`, which records every requirement change in full.
 
 Below 1.0 any release may change what the skills require of a run.
 
+## 0.9.11 — 2026-12-12
+
+Fixes from the fixture and real-paper test runs.
+
+- **Deposits with data but no code.** Where a replication package holds the data
+  for a result but not its code, `code-and-data` writes the analysis from the printed
+  methods and the data, reproduces the printed numbers, and runs every check on it;
+  missing code is recorded as a partial deposit rather than blocking the stage. (R602)
+- **No stub files for non-applicable modules.** A module that does not apply records
+  its reason directly on its `module-walk.md` row instead of writing a separate stub
+  file; `check_manifest.py` Check 8 inspects the reason column directly. (R603)
+- **Short form for `SYNTHESIS.md`'s claim table.** The synthesis table matches
+  `claim-ledger.csv` exactly on centrality, holds, ground, and status, and may give
+  the kernel, not-established text, and strongest defence in a short form while the
+  CSV keeps them in full. (R604)
+- **Wording slips no longer leave a finished digest stale.** A mechanical slip
+  found while compiling the digest is fixed in `ISSUES.md` and logged in `ERRATA.md`
+  only (`finding-bearing: no`); the digest stays final and current, and the next
+  audit carries the fix upstream and closes the erratum. Top-level apparatus files
+  changed after the handoff no longer make `--stale-check` report `STALE`, while
+  declared primaries and files in subdirectories still do. (R607)
+- **Clearer operator reporting.** Dropped the vague "how far to trust" item from
+  `review/references/reporting-to-the-operator.md`, `review/SKILL.md`, and the
+  README; a clean reproduction is baseline, never a verdict on the paper.
+- **Gate and clarification fixes.** Fixed edge cases in `check_inference.py`,
+  `check_manifest.py`, `build_challenge_packet.py`, `check_generalizations.py`,
+  `check_facts.py`, and `check_ledger_coverage.py`, and folded 20 stage
+  clarifications from the fixture test into the skill texts. (R605, R606)
+
 ## 0.9.10 — 2026-12-11
 
 Plainer to use. The checks on the paper's evidence and on the digest's facts are

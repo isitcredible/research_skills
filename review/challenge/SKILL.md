@@ -44,6 +44,7 @@ description: >-
    - Re-running a flawed regression reproduces the flaw.
    - Rebuild every number from the pristine deposit and the printed page.
    - Reproduce the paper's anchor cell before any variant.
+   - Run shipped code only on a copy under `work/challenge/`, never inside the deposit: scripts that write beside themselves would alter it.
 2. **A finding you did not rebuild stays in force.**
    - A ruling may weaken a row only on evidence you rebuilt.
    - List every finding you did not rebuild, on each row, under (d) of the report, in both directions.
@@ -134,7 +135,7 @@ If the harness bars file writes, return the full report text as your final messa
 
 - **Header:** the evidence under test (verbatim); the version check; what your scripts read.
 - **(a) Ruling** per claim: `STANDS`, `STANDS WITH CHANGES`, or `WRONG`, with concise substance in each direction and what survives. No severity and no proposed rating.
-- **(b) Element table:** `# | element (verbatim from the review) | direction (against / for the authors) | ruling | evidence | proposed wording`.
+- **(b) Element table:** `# | element (verbatim from the review) | direction (against / for the authors) | ruling | evidence | proposed wording`. Where several reports restate one finding, give it one row, list every report's ID for it, and count it once, by its lead finding's direction.
   - Direction is which way the element cuts.
   - Ruling is one of `STANDS`, `STANDS WITH CHANGES`, `WRONG`, or `ADD`.
   - Proposed wording is a draft for `verdict`, not text to paste.

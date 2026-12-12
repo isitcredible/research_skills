@@ -278,10 +278,58 @@ class CompletenessGateTest(ManifestSchemaTest):
         self.assertIn("module theory-diagnostics: fired but no report found", proc.stdout)
         self.assertEqual(proc.returncode, 1)
 
-    def test_not_fired_without_stub_fails(self):
+    def test_not_fired_with_reason_on_walk_row_needs_no_stub(self):
         (self.d / "rdd-diagnostics-REPORT.md").unlink()
+        write_completeness(self.root, reports=False, walk=WALK_OK.replace(
+            "| no cutoff |", "| no running variable or cutoff |"))
+        (self.d / "iv-diagnostics-REPORT.md").write_text("# iv report\n")
         proc = self.run_manifest(self.CLEAN)
-        self.assertIn("module rdd-diagnostics: not fired but no not-applicable stub", proc.stdout)
+        self.assertNotIn("rdd-diagnostics", proc.stdout)
+
+    def test_not_fired_without_reason_or_stub_fails(self):
+        (self.d / "rdd-diagnostics-REPORT.md").unlink()
+        write_completeness(self.root, reports=False, walk=(
+            "| module | fired | evidence |\n|---|---|---|\n"
+            "| iv-diagnostics | yes | `analysis/code-and-data/iv-diagnostics-REPORT.md` |\n"
+            "| rdd-diagnostics | no | |\n"))
+        (self.d / "iv-diagnostics-REPORT.md").write_text("# iv report\n")
+        proc = self.run_manifest(self.CLEAN)
+        self.assertIn("module rdd-diagnostics: not fired, but its walk row gives no reason", proc.stdout)
+
+    def test_not_fired_reason_naming_module_passes(self):
+        (self.d / "iv-diagnostics-REPORT.md").unlink()
+        (self.d / "rdd-diagnostics-REPORT.md").unlink()
+        write_completeness(self.root, reports=False, walk=(
+            "| Module | Status | Reason |\n|---|---|---|\n"
+            "| iv-diagnostics | not fired | iv-diagnostics does not apply because there is no instrument |\n"))
+        proc = self.run_manifest(self.CLEAN)
+        self.assertNotIn("iv-diagnostics", proc.stdout)
+        # Same even without a table header row
+        write_completeness(self.root, reports=False, walk=(
+            "| iv-diagnostics | not fired | iv-diagnostics does not apply because there is no instrument |\n"))
+        proc2 = self.run_manifest(self.CLEAN)
+        self.assertNotIn("iv-diagnostics", proc2.stdout)
+
+    def test_not_fired_blank_reason_with_other_multiword_column_fails(self):
+        (self.d / "iv-diagnostics-REPORT.md").unlink()
+        (self.d / "rdd-diagnostics-REPORT.md").unlink()
+        write_completeness(self.root, reports=False, walk=(
+            "| Family | Module | Status | Reason |\n|---|---|---|---|\n"
+            "| Main panel regression | iv-diagnostics | not fired | |\n"))
+        proc = self.run_manifest(self.CLEAN)
+        self.assertIn("module iv-diagnostics: not fired, but its walk row gives no reason", proc.stdout)
+        # Condition column before Fired must not satisfy a blank Evidence column
+        write_completeness(self.root, reports=False, walk=(
+            "| Module | Condition | Fired | Evidence from F1 | Report |\n|---|---|---|---|---|\n"
+            "| iv-diagnostics | instrument or 2SLS in any spec | not fired | | |\n"))
+        proc2 = self.run_manifest(self.CLEAN)
+        self.assertIn("module iv-diagnostics: not fired, but its walk row gives no reason", proc2.stdout)
+        # Missing backticked .md path does not count as words of reason
+        write_completeness(self.root, reports=False, walk=(
+            "| Module | Fired | Evidence |\n|---|---|\n"
+            "| iv-diagnostics | not fired | see `analysis/code-and-data/iv-diagnostics-REPORT.md` |\n"))
+        proc3 = self.run_manifest(self.CLEAN)
+        self.assertIn("module iv-diagnostics: not fired, but its walk row gives no reason", proc3.stdout)
 
     def test_unassessed_robustness_claim_fails(self):
         write_completeness(self.root, robust=ROBUST_OK + "similar for Y,p.2,Table 2,all,,\n")
@@ -916,6 +964,16 @@ class StatusAgreementTest(unittest.TestCase):
 
     def test_no_handoff_yet_is_not_checked(self):
         self.assertEqual(self.check("INTERIM", None), [])
+
+class ClaimIdTest(unittest.TestCase):
+    def test_trailing_parenthetical_may_hold_parentheses(self):
+        sys.path.insert(0, str(SCRIPT.parent))
+        import check_manifest as cm
+        ids = {"CL01", "CL04", "CL04b"}
+        self.assertEqual(cm._extract_claim_id("Claim (pp. 1, 22; CL01)", ids), "CL01")
+        self.assertEqual(cm._extract_claim_id(
+            "Claim (p. 1 (Abstract; Table 1 cols 1-2); CL04b)", ids), "CL04b")
+        self.assertEqual(cm._extract_claim_id("Claim with no id (p. 2)", ids), "")
 
 
 if __name__ == "__main__":

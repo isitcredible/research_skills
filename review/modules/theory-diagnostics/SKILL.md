@@ -24,8 +24,8 @@ Trigger: any target result whose truth rests on a theorem, proposition, lemma,
 proof, derivation, or closed-form claim — including the model section of an
 otherwise-empirical (hybrid) paper, where the estimation inherits its meaning
 from a model that must itself hold. `NOT_APPLICABLE` when every target result
-is an estimate and no formal claim is load-bearing; say so in a one-line stub
-naming the estimates and move on. Do not manufacture a proof audit on a paper
+is an estimate and no formal claim is load-bearing; record the reason naming the
+estimates on its module-walk row (no stub file is needed) and move on. Do not manufacture a proof audit on a paper
 that has no theory.
 
 ## The one failure this module exists to prevent

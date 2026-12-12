@@ -202,3 +202,21 @@ def test_number_only_in_a_large_data_file_does_not_resolve(tmp_path):
     rc, out = run("check_facts.py", tmp_path / "ISSUES.md", "--no-manifest",
                   "--max-mb", "0,0")
     assert rc == 0, out
+
+
+def test_quote_hit_prefers_accepted_source_and_preserves_line_order(tmp_path):
+    lines = ["filler\n"] * 19 + [f"Early: {QUOTE}\n"] + ["filler\n"] * 79 + [f"Late: {QUOTE}\n"]
+    write(tmp_path, {
+        "HANDOFF.manifest.json": json.dumps({
+            "inputs": {"review/extracts/01_paper.txt": {"sha256": "x"}},
+            "excluded": {"00_draft.txt": {"disposition": "superseded"}},
+        }),
+        "00_draft.txt": f"Draft: {QUOTE}\n",
+        "review/extracts/01_paper.txt": "".join(lines),
+        "ISSUES.md": ledger(issue(1, "Quote", "High", f'It says "{QUOTE}".')),
+    })
+    rc, out = run("check_facts.py", tmp_path / "ISSUES.md")
+    assert rc == 0, out
+    # Accepted source beats alphabetically earlier excluded 00_draft.txt,
+    # and line 20 beats line 100 (encounter order, not lexicographical).
+    assert "→ review/extracts/01_paper.txt:20:" in out, out

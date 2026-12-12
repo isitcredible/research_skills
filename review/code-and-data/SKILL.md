@@ -30,8 +30,12 @@ Any of them that is read through a model also has its premises tested (`../modul
 
 - **No finding without a construction.** A construction is an executed regression, a counterexample, a re-run sweep, or a code–text mismatch cited at `file:line`. Where the code runs, the mismatch's effect on the printed cell is run before it counts against a claim. A verbal argument is never a finding.
 - **The anchor is the authors' code, executed.** It runs in `work/pkg/`, or in its validated fast copy in `work/pkg_fast/`.
-  - Log every repair. Log failed repairs too, under "Tried and failed" in `PROGRESS.md`.
+  - Log every repair. Log failed repairs too: in the stage report, from which the coordinator copies them to "Tried and failed" in `PROGRESS.md`.
   - Rebuild missing generated intermediates from raw inputs rather than treating them as blockers.
+- **Data without code: write the analysis and run it.** Where the deposit holds the data for a result but not the code (source-data spreadsheets, a data-only archive, code for only some results), write the analysis yourself from the printed methods and the data, in `work/scripts/`, and run it.
+  - That rebuilt analysis is the anchor for those results. Reproduce the printed numbers from it first, then run every check you would run on shipped code.
+  - Where the printed methods leave a choice open, take the reading that reproduces the print, and record the choice and the alternatives.
+  - Record the missing code (`Deposit: partial`), but it is never a reason to stop. A result is blocked only when the data it needs are not deposited either.
 - **A blocked check needs proof:** the exact file, command, error, and attempted repair.
 - **Verification is not reanalysis.** Keep "deposited code does not produce the printed cell" separate from "a different defensible specification disagrees" (`../references/methods/clemens_2017_failed_replications.md`).
 
@@ -185,6 +189,8 @@ Check the full pipeline before calling a choice a defect. Apply the reversal tes
 4. misrepresentation;
 5. fabrication.
 
+An anomaly that survives every innocent explanation but cannot be characterized (for lack of the source behind it) sits on rung 1, described as an unexplained anomaly; no higher rung is asserted.
+
 Never use a higher rung's language on lower-rung evidence. Before rungs 4 and 5, rule out innocent explanations: a version difference, OCR, or your own bug. Feed corrections that move a result straight into D before reporting.
 
 ## D. Fragility battery
@@ -212,12 +218,12 @@ Keep choices the text justifies, with their justification beside them, and test 
   - `unvalidated`: a review-built calculation awaiting its `patch` and its `moments` JSON (per `../assets/moments.json`). Once both are present it is `clean` here, and `challenge` later rebuilds it against its requirements;
   - `invalid`: degenerate, unbounded, capped, or lacking power against the paper's estimate. State which in the notes.
 
-  Corrections of the paper's own estimate (Rule 8) and variants implementing the paper's own documented method are never `invalid` for low power or for the distance they move the result.
+  Corrections of the paper's own estimate (Rule 8) and variants implementing the paper's own documented method are never `invalid` for low power or for the distance they move the result. Where such a correction has a well-defined point estimate but degenerate inference (a zero residual variance, say), the point-estimate row is `clean` and the degenerate inference rows on it are `invalid`, with the reason.
 - `row_role`:
   - `verdict-bearing`;
   - `rebuttal`: a re-run of the paper's selected estimate. If it holds, it corroborates nothing; if it fails, it counts against.
 
-**Results** (`analysis/code-and-data/results.csv`, schema in `../assets/results.csv`). Every check that produces a number goes here.
+**Results** (`analysis/code-and-data/results.csv`, schema in `../assets/results.csv`). Every check that produces a number goes here, and so does every `done` manifest row with an artifact (a plot gets a row with the estimate left blank), because `check_manifest.py` matches them.
 
 **The gates.** Once the fired modules have reported, run `python3 <review skill>/scripts/check_manifest.py --root <job>` and `python3 <review skill>/scripts/check_inference.py --root <job>`. Both must pass before the stage is `COMPLETE`. Missing module reports leave the stage `INTERIM`.
 
@@ -266,7 +272,7 @@ Keep choices the text justifies, with their justification beside them, and test 
 5. **Modules.** A module fires for a result family when the family has the design feature in its row of the table below.
    - Walk the table for each result family. Record each module as fired or not fired, with evidence, in `analysis/code-and-data/module-walk.md`.
    - Dispatch each fired module as its own job, writing `analysis/code-and-data/<module>-REPORT.md`.
-   - A module that does not apply writes a stub with `Status: NOT_APPLICABLE — <failed condition>`.
+   - For a module that does not apply, the reason on its walk row is the record (the condition that failed); it needs no stub file.
    - State outcomes in each module's own terms (for example, a whimsical effect `UNTESTED` with a `warrant` grade).
 
    **Parallel execution and one owner per check.**

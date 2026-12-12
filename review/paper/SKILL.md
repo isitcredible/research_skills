@@ -19,7 +19,7 @@ A change is a **lead, not a motive**. Whether it came from a search before submi
 
 **Finding the versions.**
 - Run `pdfinfo` and read the title page of every draft. Record its date and status.
-- Search for earlier versions, and record the searches: SSRN history, series pages, author sites and CVs, RePEc, Scholar, and Wayback.
+- Search for earlier versions, and record the searches: SSRN history, series pages, author sites and CVs, RePEc, Scholar, and Wayback. Where the packet or the operator already establishes that no other version exists, record that evidence instead of searching.
 - The newest working paper may be the accepted manuscript. Comparing only it with print misses earlier movement.
 
 **Comparing them.**
@@ -92,7 +92,7 @@ Report structural problems only. Do not comment on typos, style, or code mechani
 ## Output
 
 - `review/paper-REPORT.md`, built from `../assets/report-template.md`.
-  - Number its findings `P1, P2, …` and group them under version history, printed-exhibit consistency, and research design. The group labels are bold; each finding block keeps the template's `###` heading.
+  - Number its findings `P1, P2, …` and group them under version history, printed-exhibit consistency, and research design. The group labels are bold; each finding block keeps the template's `###` heading. A group with no finding gets one line under its label saying so and why (for example, no earlier version exists); it takes no number.
   - Put the most important finding first within each group, and name the gravest in Status.
 - The two working files above: `analysis/paper/drift-table.md` and `analysis/paper/robustness-claims.csv`.
 - Leads for `code-and-data` (checks to run, controls to drop, deleted diagnostics to restore, subsets to verify) and for `claims` (reframed or demoted claims).

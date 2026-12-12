@@ -118,7 +118,7 @@ On resumption:
 
 ## Running it
 
-- **Where commands run.** Commands run from the job root; `<review skill>` is the `review/` skill's directory. `python3` in every command, in this skill and its stages, means a Python 3.10+ interpreter with the packages the README lists, not necessarily the system `python3`.
+- **Where commands run.** Commands run from the job root; `<review skill>` is the `review/` skill's directory. `python3` in every command, in this skill and its stages, means a Python 3.10+ interpreter with `numpy`, `mistune`, and `pytest` (and `pandas` for `.dta` or `.parquet` inputs), not necessarily the system `python3`.
 - **Dispatch.** Dispatch each stage, and each fired diagnostic module, to its own subagent where the harness supports it; otherwise run them as serial passes.
   - Check what exists before spawning. A module dropped because a spawn failed is a silent gap.
   - Module agents follow `../code-and-data/SKILL.md` for separate modules (its Modules check).

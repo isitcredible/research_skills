@@ -58,7 +58,8 @@ Checks (FAIL exits 1):
       (a replacement battery recomputes them). Report text (F3) is never exempt.
 Skipped as the authors' deposited code or third-party code: pkg/ and pkg_*/ (the deposit,
 copies of it run under a variant, patch folders), ado/ and ado_*/ (installed Stata packages),
-04_replication_*. Review-run bootstraps belong in work/scripts/.
+04_replication_*; and a copy of the skills a job carries (_skill/) and bulk scratch (_bulk/).
+Review-run bootstraps belong in work/scripts/.
 WARN:
   - hand-written wild bootstraps in Python/R (Webb/Rademacher draws) that never mention the jackknife: confirm
     the DGP is WCR-S, or tag the file as robustness;
@@ -74,7 +75,7 @@ Usage: python3 check_inference.py --root <job> [--list]
 import argparse, re, sys
 from pathlib import Path
 
-SKIP_DIRS = {"pkg", "ado", "lit", "downloads", "__pycache__", ".git", "dl"}
+SKIP_DIRS = {"pkg", "ado", "lit", "downloads", "__pycache__", ".git", "dl", "_skill", "_bulk"}
 SKIP_PREFIXES = ("pkg_", "ado_", "04_replication")
 VTF_TAG = re.compile(r"VtF-CR1-robustness", re.I)
 CONLEY_TAG = re.compile(r"conley-uniform-robustness", re.I)

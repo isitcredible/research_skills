@@ -46,7 +46,7 @@ Where a row turns on a log, script, or printed page, a worker *(mechanical)* ope
    - Never write a universal or directional summary ("every", "all", "none", "only", "always", "never", "uniformly", "consistently", "same direction", "same way", "one-sided", "without exception") unless the table or log beside it confirms every case.
    - Print the full signed table next to any directional-pattern claim, and derive the sentence from those signs.
 7. **Write final grades back to `analysis/claims/claim-ledger.csv`.**
-   - Update the CSV directly, so that every row's `holds`, `ground`, `kernel`, `not_established`, `strongest_defence`, and `status` match `SYNTHESIS.md`'s `## Claim ledger` table and header counts exactly.
+   - Update the CSV directly, so that every row's `centrality`, `holds`, `ground`, and `status` match `SYNTHESIS.md`'s `## Claim ledger` table and header counts exactly. The CSV holds `kernel`, `not_established`, and `strongest_defence` in full; the table may give each in a short form a reader can scan, which must say the same thing.
    - Never re-run ad-hoc Stage 3 builder scripts (the claims stage's). The provisional grades stay in `review/claims-REPORT.md` and git history.
    - Afterwards, run `python3 <review skill>/scripts/check_manifest.py --root <job>` to confirm three-way sync: the CSV, the `## Claim ledger` table, and the header counts agree.
 8. **Sensitivity-discipline reporting.** These rules govern how sensitivity results are reported (`../references/construction-validity.md`).
@@ -81,10 +81,10 @@ Write these sections in order under `# Synthesis — <Authors> (<year>), "<title
    - Affected rows carry its consequence in `holds`.
 5. **`## Claim ledger`**: one table containing every row of the claims ledger, in order, with this header:
    `| Claim (page) | Centrality | Holds | Ground | Kernel | Not established | Strongest defence | Status |`
-   - The claim cell gives the verbatim claim, with the page(s) and row ID in parentheses at the end ("… (pp. 1, 22; CL24)").
+   - The claim cell gives the verbatim claim, with the page(s) and row ID in parentheses at the end ("… (pp. 1, 22; CL24)"). The ID comes last inside them.
    - `Holds` ∈ {`holds`, `narrower`, `not established`}.
    - `Ground` ∈ {`error`, `reach`, `none`}, and it is `none` if and only if the row `holds`.
-   - List folded duplicate rows after the table, each with the row it folds into.
+   - List folded duplicate rows after the table, each with the row it folds into. A folded row still appears in the table; its `not_established` says it is the same limit as the row it folds into.
 6. **`## Estimator table`**: one entry per headline causal or magnitude estimate, giving:
    - the estimator;
    - the deciding inference level, naming the level and its diagnostic basis;
@@ -97,7 +97,7 @@ Write these sections in order under `# Synthesis — <Authors> (<year>), "<title
 7. **`## Data integrity`**: the rung reached on `code-and-data`'s evidence ladder, with the evidence, plus any un-runged anomaly flags (flags that sit on no rung). A printed method statement contradicted by deposited data is a verified error, not a documentation gap. Name what the tests covered, and never clear the paper beyond them.
 8. **`## Findings`**: every finding, most important first, each a `### F1. <title>` block with an `evidence:` line.
    - **Order.** Order by the highest-ranked claim touched: `headline` > `supporting` > `peripheral`, then `not established` > `narrower`, then claim count. Ties keep paper order. Findings touching only holding claims go last.
-   - List findings absorbed into `D…` blocks here, with a pointer.
+   - List findings absorbed into `D…` blocks here, with a pointer that names the design-level finding in words, its ID in parentheses ("absorbed into the finding that training and region coincide (D2)").
    - Place limits on the review itself after the findings, under their own heading.
 9. **`## Counts`**:
    - the full ledger breakdown by `centrality` (`headline`, `supporting`, `peripheral`) and `ground` (`error` vs `reach`) across `holds`, `narrower`, and `not established`, naming the distinct `D…`/`F…` blocks driving each bucket;
