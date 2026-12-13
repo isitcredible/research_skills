@@ -277,3 +277,22 @@ def test_foreign_scan_dir_is_never_cleared(tmp_path):
     assert (content / "chapter.md").read_text() == "keep me\n"
     assert (content / "scan-1" / ".ai-sweep-owned").exists()
     assert json.loads((content / "scan-1" / "summary.json").read_text())["complete"]
+
+
+def test_consecutive_bullets_do_not_merge_into_long_sentence():
+    text = (
+        "- First bullet explains one distinct limitation of the regional design cleanly.\n"
+        "- Second bullet notes that baseline output lacks any upstream source record.\n"
+        "- Third bullet records that the shipped script omits the uncontrolled specification.\n"
+        "- Fourth bullet points out that no curriculum or attendance log was deposited.\n"
+    )
+    assert by_level(flags_for(text), "note") == []
+
+
+def test_sentences_split_before_backticked_filename_and_bold_start():
+    text = (
+        "The deposited archive omits the code for the uncontrolled specification in the main regression table. "
+        "`author_analysis.py` runs only the controlled column and requires manual edits to reproduce the first column. "
+        "**Table 1** therefore cannot be regenerated without altering the shipped analysis script.\n"
+    )
+    assert by_level(flags_for(text), "note") == []

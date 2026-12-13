@@ -25,7 +25,7 @@ Modes:
     existing DIGEST.html and report CURRENT or STALE: the ledger, a cited
     source, the handoff manifest, or an accepted input changed since the
     render or the handoff, or the handoff would no longer pass
-    --finalize's refusals. It does not re-run the four checks or the word
+    --finalize's refusals. It does not re-run the check scripts or the word
     ceiling. Exit 0 = current, 1 = stale / no metadata / no digest.
 
   --finalize — the completed digest. It refuses only on matters of
@@ -40,10 +40,10 @@ Modes:
         directory primary);
       * an open ERRATA.md item that bears on a finding (no
         `finding-bearing: no`);
-      * any of the four check scripts (facts, coverage, fairness, prose)
-        fails on the ledger as it stands. Finalize runs them itself; a
-        check that could not reach its passage scanner is not a failure,
-        since the reader check covers that judgement;
+      * either of the two check scripts (facts, prose) fails on the
+        ledger as it stands. Finalize runs them itself; if the prose
+        check cannot reach its optional passage scanner, that is not a
+        failure since the reader check covers that judgement;
       * something internal would render: a `sources:`,
         `severity-reason:`, `evidence:`, `verdict:` or `status:` line in
         a body or section, or Markdown left as literal text outside code
@@ -59,9 +59,8 @@ ISSUES.md format (strict — the parser errors, it does not guess):
 
   ---
   paper: <Authors> <year>, "<Short title>" (<Journal>)
-  verdict: Replication: OPEN · Headline: 1 error (1 not established, 0 narrower) · 1 reach (0 not established, 1 narrower) · 1 hold   # internal, not rendered
   status: COMPLETE            # COMPLETE | INTERIM | BLOCKED
-  date: 2026-09-12
+  date: 2026-09-12            # optional
   ---
 
   ## Summary                  (required — before Issues)
@@ -72,9 +71,7 @@ ISSUES.md format (strict — the parser errors, it does not guess):
                             Summary + Assessment digest)
 
   ### 1. Short title of the issue
-  severity: Medium            # High | Medium | Low — assigned by the digest:
-                              # the default from the claim rows mapped to the
-                              # issue, or a departure (check_ledger_coverage.py)
+  severity: Medium            # High | Medium | Low
   severity-reason: …          # only when departing from the default — internal
   category: Data & measurement
   evidence: established       # established|strong|plausible|unresolved — internal
@@ -159,7 +156,7 @@ def parse(path):
             meta[key] = val
             i += 1
         i += 1
-    for req in ("paper", "verdict", "status"):
+    for req in ("paper", "status"):
         if req not in meta:
             die(f"frontmatter missing required key '{req}'")
     if meta["status"] not in ("COMPLETE", "INTERIM", "BLOCKED"):
@@ -274,7 +271,8 @@ def check_sources(issues, review_dir):
     missing = []
     for iss in issues:
         for src in iss["fields"]["sources"].split(";"):
-            fname = src.split("§")[0].split("#")[0].strip()
+            fname = re.sub(r":\d+(?:-\d+)?$", "",
+                           src.split("§")[0].split("#")[0].strip()).strip()
             if not fname:
                 continue
             full = os.path.join(review_dir, fname)
@@ -307,8 +305,7 @@ sys.path.insert(0, HERE)
 
 # Internal instruments of the pipeline — not evidence. Every other *.md
 # at the review root is report-class and must be declared by the handoff
-# (input or excluded-with-disposition): exclusion is a declared act. The
-# list is shared with check_ledger_coverage.py (corpus_rules.py).
+# (input or excluded-with-disposition): exclusion is a declared act.
 from corpus_rules import APPARATUS_FILES, errata_field, is_apparatus, skip_dir  # noqa: E402
 
 
@@ -331,8 +328,6 @@ def report_class_files(review_dir):
     return out
 
 CHECK_SCRIPTS = (("facts", "check_facts.py"),
-                 ("coverage", "check_ledger_coverage.py"),
-                 ("fairness", "check_fairness.py"),
                  ("style", "check_style.py"))
 SCANNER_MISSING = ("no passage scanner (PASSAGE_SCANNER unset",
                    "INCOMPLETE: the register layer never ran")
@@ -492,16 +487,14 @@ def digest_warnings(issues, sections):
 
 
 def run_checks(ledger, manifest_path, refusals, notes):
-    """Run the four check scripts on the ledger as it stands. A check that
-    fails refuses finalization. A check that could not run its passage
-    scanner (or, for prose, its ai-sweep engine) is not a failure: the
-    reader check covers that judgement, and a note says so. Nothing is
-    recorded or hash-bound: the scripts take seconds, so finalize simply
-    runs them again on whatever the ledger now says."""
+    """Run the two check scripts (facts, style) on the ledger as it stands. A
+    check that fails refuses finalization. If the prose check cannot reach its
+    optional passage scanner (or ai-sweep engine), that is not a failure: the
+    reader check covers that judgement, and a note says so."""
     results = {}
     for name, script in CHECK_SCRIPTS:
         cmd = [sys.executable, os.path.join(HERE, script), ledger]
-        if name in ("facts", "coverage") and manifest_path:
+        if name == "facts" and manifest_path:
             cmd += ["--manifest", manifest_path]
         try:
             r = subprocess.run(cmd, capture_output=True, text=True,

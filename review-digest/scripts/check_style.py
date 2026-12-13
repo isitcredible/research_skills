@@ -24,7 +24,7 @@ A ledger-specific mechanical layer runs after the engine:
      or operator-workflow narration in rendered prose (outside
      `## References`). The renderer's fixed top line already covers AI
      execution globally; a legitimate mention of a tool the reviewed
-     paper itself studied takes a recorded keep in `<stem>.keeps.md`.
+     paper itself studied takes a recorded keep in `ISSUES.exceptions.md`.
 
 A last layer prints plain-language NOTES that never change the exit
 code: review-internal IDs (claim and finding numbers such as CL08, F14,
@@ -330,7 +330,7 @@ def main():
               "render (the top banner already covers AI execution). A "
               "keep is a ruling: record the kept "
               "wording in `backticks` with a one-line reason in "
-              "<ledger-stem>.keeps.md beside the ledger — an unrecorded "
+              "<ledger-stem>.exceptions.md beside the ledger — an unrecorded "
               "keep re-flags and fails.")
     notes = plain_notes(target) if target else []
     if notes:

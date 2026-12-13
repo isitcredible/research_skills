@@ -90,9 +90,7 @@ Each skill checks for updates before it starts and pulls them with your go. Upda
 between runs, not in the middle of one. [`CHANGELOG.md`](CHANGELOG.md) says what each
 release changed. To hold a project at one release, check out its tag
 (`git -C ~/research_skills checkout v0.9.1`); `git -C ~/research_skills checkout main`
-returns to the latest. Each run records the version it was made under, and
-`audit-review` lists anything a newer version requires that an older run was never
-asked to do.
+returns to the latest. Each run records the version it was made under.
 
 ## Requirements
 
@@ -111,15 +109,13 @@ asked to do.
   review is marked unfinished. The digest's final reader check should also run fresh.
 
 Optional: a passage scanner. If the environment variable `PASSAGE_SCANNER` names one,
-the digest's fairness and prose checks use it for a closer reading. Without it the
-prose check runs its pattern checks only, the fairness check cannot run, and the
-digest's reader check covers both. A scanner is
-any executable called as `<scanner> scan FILE --questions BATTERY --output DIR
---chunk-chars N --overlap N`. It splits FILE into passages, answers the battery's
-questions for each, and writes `manifest.json` (the passages), `summary.json`
+the digest's prose check uses it for a closer reading. Without it the prose check
+runs its pattern checks only, and the digest's fresh reader check covers register and
+fairness. A scanner is any executable called as `<scanner> scan FILE --questions BATTERY
+--output DIR --chunk-chars N --overlap N`. It splits FILE into passages, answers the
+battery's questions for each, and writes `manifest.json` (the passages), `summary.json`
 (completion and coverage), and one file per passage under `judgments/`, each holding
-`response.answers` keyed by question. The full contract is in the docstrings of
-`review-digest/scripts/check_fairness.py` and
+`response.answers` keyed by question. The full contract is in the docstring of
 `review-digest/ai-sweep/scripts/ai_sweep.py`.
 
 Optional: an external PRNG scanner. If the environment variable `RNG_SCANNER`
@@ -178,8 +174,7 @@ The audit's replication word rates the review's own evidence, never the paper:
 The digest may depart from this with a stated reason, and orders issues by the logic
 of the case.
 
-Every requirement the skills have ever added or changed is recorded in
-`review/spec-changes.csv`.
+Release changes are recorded in [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Tests
 

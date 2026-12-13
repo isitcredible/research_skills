@@ -1,10 +1,56 @@
 # Changelog
 
 What each release of the review skills (`review`, `audit-review`, `review-digest`)
-changed, newest first. The three skills share one version. Each entry names its rows
-in `review/spec-changes.csv`, which records every requirement change in full.
+changed, newest first. The three skills share one version. Earlier entries (through
+`0.9.12`) cite rows from the retired pre-1.0 `review/spec-changes.csv` log; from
+`0.9.13` onward this file is the sole release log.
 
 Below 1.0 any release may change what the skills require of a run.
+
+## 0.9.13 — 2026-12-13
+
+Major simplification across all three skills: retired brittle compliance-paperwork
+scripts and duplicate ledgers, cut the eight core skill instructions by roughly
+three-fifths, and fixed script edge cases surfaced on fixture and real-paper runs.
+
+- **Retired compliance-paperwork scripts and pre-1.0 fossils.** Removed
+  `review/spec-changes.csv`, `audit-review/references/legacy-migration.md`,
+  `audit-review/scripts/{check_spec_drift.py,check_generalizations.py,check_overclaims.py}`,
+  and `review-digest/scripts/{check_ledger_coverage.py,check_fairness.py,fairness-questions.json}`
+  along with their sidecar disposition files (`spec-drift.csv`,
+  `work/audit/{generalizations,overclaims}.csv`, `ISSUES.coverage.md`, `FAIRNESS.md`).
+  The substantive rules (matching generalizations to signed tables, avoiding collapse
+  language on precision loss, covering every headline and supporting finding, and
+  avoiding motive attribution) stay as checks for the fresh `challenge`, `verdict`,
+  and digest `reader-check` passes. `render_digest.py --finalize` now runs two
+  mechanical checks (`check_facts.py` and `check_style.py`), makes `verdict:`
+  optional in `ISSUES.md` frontmatter, and unifies digest exceptions into a single
+  `ISSUES.exceptions.md` file.
+- **Single source of truth for ledgers.** `analysis/claims/claim-ledger.csv` is now
+  the sole structured claim ledger (no duplicate claim tables in `claims-REPORT.md`
+  or `SYNTHESIS.md`, and no machine-parsed scorecard header). Folded
+  `feasibility-matrix.csv`, `construction-ledger.md`, `data-findings.csv`, and
+  `driver-matrix.csv` into their stage reports, dropped `ledger_item` and `consumer`
+  from `battery-manifest.csv`, and cut `check_manifest.py` by two-fifths by removing
+  legacy migration shims, bidirectional consumer bookkeeping, and three-way claim
+  table synchronization.
+- **Deduplicated core skill instructions.** Single-sourced repeated rules across the
+  eight core `SKILL.md` files (cutting them from 137.6 KB / 20,937 words to 57.4 KB /
+  7,316 words) and moved specialized statistical recipes into on-demand references
+  and modules while keeping the analytical and statistical machinery intact.
+- **Script and citation fixes.** Normalized Unicode minus (`−`) before digits and
+  skipped bibliography quotes in `## References` in `check_facts.py`; stripped
+  `:lineno` and `:start-end` suffixes in `render_digest.py` `sources:` paths;
+  prevented `ai_sweep.py` from merging consecutive Markdown bullets into synthetic
+  long sentences and added sentence splits before backticked tokens and bold/italic
+  capitals; added CSV overflow-column detection (`csv.DictReader` `None` key),
+  estimand-matched baseline lookup (no cross-unit fallback), and z-scored near-zero
+  mean guards in `check_manifest.py`; tightened hand-written bootstrap and
+  cluster-jackknife warnings and allowed plain-English "wild cluster bootstrap" in
+  `ISSUES.md` and `SYNTHESIS.md` Section 2 in `check_inference.py`; recorded the
+  full citation for Conley, Kelly, and Kozbur (2026, UCD WP26/11) in `spatial.md`
+  and `prewhiten.R`; and clarified finalization ordering (`--finalize` followed by
+  `--stale-check`) in `review-digest/SKILL.md`.
 
 ## 0.9.12 — 2026-12-12
 

@@ -92,6 +92,8 @@ Use production simulation counts for conclusions; report cluster counts, noise c
 
 ### Conley–Kelly–Kozbur (2026) Spatial Pre-Whitening
 
+Citation: Conley, Timothy G., Morgan Kelly, and Damian Kozbur (2026), *"Improved Spatial Dependence-Robust Inference via Pre-whitening"*, UCD Centre for Economic Research Working Paper WP26/11 (May 2026).
+
 Helpers: `../../assets/prewhiten.R` (selects linear tensor-spline PCs by nearest-neighbour residual correlation, WP26/11 §5) and `../../assets/conley_bartlett.R` (computes exact FWL Bartlett-kernel Conley variance with no eigen-repair). Supply projected planar `X`/`Y` in km, `lon`/`lat` in degrees, `z_vars`, `fe_vars`, and a justified `cutoffs_km` grid (`assets_dir` = review skill's `assets/`):
 
 ```r

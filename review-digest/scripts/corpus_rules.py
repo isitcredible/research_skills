@@ -1,25 +1,25 @@
-"""Shared corpus rules for the digest gates — one definition, imported by
-check_ledger_coverage.py and render_digest.py so the two never drift.
+"""Shared corpus rules for the digest scripts.
 
 APPARATUS_FILES: internal instruments of the pipeline (lower-cased
 basenames) — not evidence, never report-class, never need declaring; a
 `not-evidence` exclusion of one (00_INTAKE.md, PROGRESS.md) is accepted
-and changes nothing. SKILL.md step 6 lists the same set.
+and changes nothing.
 skip_dir(): directories never walked when enumerating report-class
 files — scratch/computation trees, the untouched deposit, the
 literature folder, and a copy of the skill tree a job carries
 (`_skill/`) or its bulk scratch (`_bulk/`) hold no review findings.
 errata_field(): the value of an ERRATA.md item field (`status:`,
-`finding-bearing:`), read the same way by both gates.
+`finding-bearing:`).
 """
 import re
 
 APPARATUS_FILES = frozenset({
-    "issues.md", "errata.md", "fairness.md", "changelog.md",
-    "handoff.md", "handoff.manifest.json", "issues.keeps.md",
-    "issues.facts.md", "issues.coverage.md", "readme.md",
-    "agents.md", "claude.md", "style.md", "memory.md",
-    "validation.md", "00_intake.md", "progress.md",
+    "issues.md", "issues.exceptions.md", "errata.md", "changelog.md",
+    "handoff.md", "handoff.manifest.json", "readme.md",
+    "agents.md", "claude.md", "memory.md", "00_intake.md", "progress.md",
+    # legacy sidecar filenames retained so older folders do not falsely warn
+    "fairness.md", "issues.keeps.md", "issues.facts.md",
+    "issues.coverage.md", "style.md", "validation.md",
 })
 
 SKIP_DIRS = frozenset({"_versions", "bin", "tmp", "work", "lit", "_skill", "_bulk"})

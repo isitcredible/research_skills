@@ -107,3 +107,13 @@ def test_plain_notes_never_change_the_exit_code(tmp_path):
     out = subprocess.run([sys.executable, str(Path(cs.__file__)), str(led),
                           "--warn-only"], capture_output=True, text=True)
     assert "NOTE" in out.stdout and out.returncode == 0
+
+
+def test_unified_exceptions_file_clears_style_keep(tmp_path):
+    led = tmp_path / "ISSUES.md"
+    phrase = "the authors claim the baseline reproduces exactly"
+    led.write_text(f"## Summary\n\n{phrase}.\n")
+    assert cs.verif_flags(str(led))
+    (tmp_path / "ISSUES.exceptions.md").write_text(f"- `{phrase}` — quoting the authors' claim\n")
+    keeps = cs.load_keeps(str(led))
+    assert any(cs.kept_keep(full, keeps) for _, _, full in cs.verif_flags(str(led)))

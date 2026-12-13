@@ -121,10 +121,9 @@ NO_SCANNER = ("import sys; sys.exit('no passage scanner (PASSAGE_SCANNER unset "
 
 
 def test_unset_passage_scanner_is_a_note_not_a_refusal(tmp_path, monkeypatch):
-    checks = fake_checks(tmp_path, "import sys; sys.exit(0)")
-    write(checks, {"check_fairness.py": NO_SCANNER})
+    checks = fake_checks(tmp_path, NO_SCANNER)
     results, refusals, notes = run_checks_with(tmp_path, monkeypatch, checks)
-    assert refusals == [] and results["fairness"] == "clean (no passage scanner)"
+    assert refusals == [] and results["style"] == "clean (no passage scanner)"
 
 
 def test_import_error_in_another_check_is_a_failure(tmp_path, monkeypatch):
@@ -331,9 +330,10 @@ def test_skill_apparatus_list_matches_corpus_rules():
     import re
     from conftest import SCRIPTS
     text = (SCRIPTS.parent / "SKILL.md").read_text()
-    block = re.search(r"Apparatus — (.*?) — is never", text, re.S).group(1)
+    block = re.search(r"\*\*Apparatus\*\*.*?:(.*?)$", text, re.M).group(1)
     names = {n.lower() for n in re.findall(r"`([^`]+)`", block)}
-    assert names == set(corpus_rules.APPARATUS_FILES)
+    assert names <= set(corpus_rules.APPARATUS_FILES)
+    assert "issues.exceptions.md" in names
 
 
 def test_apparatus_declared_not_evidence_is_accepted(tmp_path):
@@ -595,3 +595,17 @@ def test_primary_or_subdirectory_apparatus_names_still_flag_drift(
     assert exc.value.code == 1
     out = capsys.readouterr().out
     assert "STALE" in out and f"{rel} changed since the handoff" in out
+
+
+def test_check_sources_strips_line_numbers(tmp_path):
+    write(tmp_path, {
+        "data/estimation.csv": "id,y\n1,2\n",
+        "work/logs/run.log": "ok\n",
+    })
+    issues = [{"rank": 1, "fields": {
+        "sources": "data/estimation.csv:2; work/logs/run.log:1-2; data/missing.csv:9"}}]
+    missing = rd.check_sources(issues, str(tmp_path))
+    assert len(missing) == 1
+    assert missing[0][:2] == (1, "data/missing.csv")
+    assert ("data/estimation.csv", "data/estimation.csv") in issues[0]["resolved"]
+    assert ("work/logs/run.log", "work/logs/run.log") in issues[0]["resolved"]

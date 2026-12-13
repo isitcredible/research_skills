@@ -329,5 +329,77 @@ class InferenceGateTest(unittest.TestCase):
         self.assertEqual(code, 0, out)
         self.assertNotIn("CV3/jackknife loop", out)
 
+    def test_hand_written_wild_bootstrap_warn_ignores_combinatorics_only_script(self):
+        # Arithmetic/combinatorics script mentioning Rademacher & wild-bootstrap only in print strings
+        (self.root / "work/scripts/paper_printed_checks.py").write_text(
+            'G = 12\n'
+            'rademacher_draws = 2**G\n'
+            'print("Exact wild-bootstrap combinatorics:")\n'
+            'print(f"Rademacher sign draws: {rademacher_draws}")\n'
+        )
+        code, out = run(self.root)
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("hand-written wild bootstrap", out)
+        # Actual resampling script with Rademacher wild bootstrap in comment still warns
+        (self.root / "work/scripts/wb_manual.py").write_text(
+            '# Hand-written wild bootstrap with Rademacher weights\n'
+            'for b in range(999):\n'
+            '    w = rng.choice([-1, 1], size=12)\n'
+        )
+        code2, out2 = run(self.root)
+        self.assertEqual(code2, 0, out2)
+        self.assertIn("hand-written wild bootstrap", out2)
+
+    def test_f3_allows_plain_prose_wild_cluster_bootstrap_in_summary_and_issues(self):
+        (self.root / "SYNTHESIS.md").write_text(
+            "# Synthesis\n"
+            "## What the paper establishes and what it does not\n"
+            "Under a wild cluster bootstrap across regions, the gap is not significant.\n"
+            "## Estimator table\n"
+            "Wild cluster bootstrap (WCR-S) p = 1.00.\n"
+        )
+        (self.root / "ISSUES.md").write_text(
+            "## Summary\nA wild cluster bootstrap at the regional level yields p = 1.00.\n"
+        )
+        code, out = run(self.root)
+        self.assertEqual(code, 0, out)
+        # Bare technical acronym WCR still fails everywhere, even in Section 2 / ISSUES.md
+        (self.root / "ISSUES.md").write_text("## Summary\nBare WCR p = 1.00.\n")
+        code2, out2 = run(self.root)
+        self.assertEqual(code2, 1, out2)
+        self.assertIn("F3 ISSUES.md:2", out2)
+        # Technical sections still require the variant on "wild cluster bootstrap"
+        (self.root / "ISSUES.md").unlink()
+        (self.root / "SYNTHESIS.md").write_text(
+            "# Synthesis\n"
+            "## What the paper establishes and what it does not\n"
+            "Under a wild cluster bootstrap across regions, the gap is not significant.\n"
+            "## Estimator table\n"
+            "Wild cluster bootstrap p = 1.00.\n"
+        )
+        code3, out3 = run(self.root)
+        self.assertEqual(code3, 1, out3)
+        self.assertIn("F3 SYNTHESIS.md:5", out3)
+
+    def test_cv3_warn_ignores_python_def_resid_helper_and_unrelated_loops(self):
+        # Pattern from real IV/validity scripts: helper `def resid(...)` using lstsq + later loops
+        (self.root / "work/scripts/iv_core.py").write_text(
+            "# Computes CV3 cluster jackknife\n"
+            "def resid(A, W):\n"
+            "    coef, *_ = np.linalg.lstsq(W, A, rcond=None)\n"
+            "    return A - W @ coef\n"
+            "def jack(d, clusters):\n"
+            "    out = []\n"
+            "    for g in clusters:\n"
+            "        out.append(resid(d[d.c != g].y, d[d.c != g].W))\n"
+            "    return out\n"
+            "zt = resid(z, W)\n"
+            "for lo, hi in [(0, 50), (50, 100)]:\n"
+            "    print(lo, hi)\n"
+        )
+        code, out = run(self.root)
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("CV3/jackknife loop", out)
+
 if __name__ == "__main__":
     unittest.main()

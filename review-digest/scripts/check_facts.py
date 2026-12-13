@@ -20,7 +20,7 @@ Hard fails (exit 1):
     quote corpus — a quote found only in the review quoting itself is
     unsupported. Numbers still resolve against the whole corpus.
   - an elided quote (… / ... / [...]) with no disposition: every such
-    quote is listed under == ELIDED ==, and FAILs until ISSUES.facts.md
+    quote is listed under == ELIDED ==, and FAILs until ISSUES.exceptions.md
     carries a line containing the quote's first 30 characters — the
     judgment pass's confirmation that the elision dropped no negation
     or qualifying clause.
@@ -50,7 +50,7 @@ or quoted fragment resolving ONLY outside the accepted set — a withdrawn
 report, an exploratory file, an internal instrument — is a FAIL: a
 match somewhere in the corpus is a search aid, not support. Such a flag
 clears only by fixing the ledger, extending the audit's declared inputs,
-or recording a ruling in ISSUES.facts.md beside the ledger (a
+or recording a ruling in ISSUES.exceptions.md beside the ledger (a
 `backticked` phrase from the flagged line plus the reason the outside
 match is legitimate — e.g. a derived quantity whose inputs resolve
 inside the accepted set).
@@ -64,7 +64,7 @@ everything under review/extracts/ counts as accepted.
 Matching ignores zero-width characters and rejoins words hyphenated
 at a line break (`enrol-\nment` = `enrolment`), on both sides.
 
-ISSUES.facts.md, the judgment pass's record, holds three kinds of line:
+ISSUES.exceptions.md, the unified exceptions record, holds three kinds of fact line:
   - an elision disposition: a line containing the elided quote's first
     30 characters, saying no negation or qualifying clause was dropped;
   - an outside-match ruling: a `backticked` phrase of 15+ characters
@@ -98,7 +98,7 @@ SKIP_DIRS = {"_versions", "bin", "tmp", "_skill", "_bulk"}
 # the digest's own saved gate outputs echo every ledger line and number —
 # never evidence for either corpus (the rest of work/ — logs — is)
 OWN_OUTPUT_DIRS = {"work/digest"}
-NUM_RE = re.compile(r"(?<![\w.)])(-?\d[\d,]*\.?\d*)(%|pp|x|×)?")
+NUM_RE = re.compile(r"(?<![\w.)])([-−]?\d[\d,]*\.?\d*)(%|pp|x|×)?")
 REF_WORDS = re.compile(
     r"(Table|Tables|Figure|Fig\.?|Equation|Eq\.?|Section|§|Appendix|"
     r"footnote|p\.|page|pp\.|No\.|#|Step)\s*$", re.I)
@@ -230,34 +230,53 @@ _IMG_RULE_RE = re.compile(r"\b(?:image[- ]confirmed|page[- ]image|visual\s+check
 _PATH_TOKEN_RE = re.compile(r"([A-Za-z0-9_./-]+\.(?:png|jpg|jpeg|webp|tif|tiff|pdf|svg))", re.I)
 
 
+def _exceptions_paths(ledger_path):
+    """Unified ISSUES.exceptions.md beside the ledger, plus legacy ISSUES.facts.md."""
+    base = os.path.dirname(ledger_path) or "."
+    stem = os.path.splitext(os.path.basename(ledger_path))[0]
+    cands = [os.path.join(base, f"{stem}.exceptions.md"),
+             os.path.join(base, "ISSUES.exceptions.md"),
+             os.path.join(base, f"{stem}.facts.md"),
+             os.path.join(base, "ISSUES.facts.md")]
+    seen, out = set(), []
+    for p in cands:
+        ap = os.path.abspath(p)
+        if ap not in seen and os.path.exists(p):
+            seen.add(ap)
+            out.append(p)
+    return out
+
+
 def load_image_quote_rulings(ledger_path, review_dir):
-    """Parse image-confirmed quotation rulings from ISSUES.facts.md.
+    """Parse image-confirmed quotation rulings from ISSUES.exceptions.md
+    (or legacy ISSUES.facts.md).
 
     A ruling must name a backticked quote phrase (>=5 chars), carry an
     image-confirmation marker (`image-confirmed` / `page-image`), and cite
     an existing image or PDF file under review_dir.
     """
-    path = os.path.join(os.path.dirname(ledger_path) or ".", "ISSUES.facts.md")
-    if not os.path.exists(path):
+    paths = _exceptions_paths(ledger_path)
+    if not paths:
         return []
     out = []
-    for raw in open(path, encoding="utf-8", errors="replace"):
-        if not _IMG_RULE_RE.search(raw):
-            continue
-        phrases = [norm(m.group(1)).casefold()
-                   for m in re.finditer(r"`([^`]+)`", raw)
-                   if len(norm(m.group(1))) >= 5]
-        if not phrases:
-            continue
-        paths_found = []
-        for pm in _PATH_TOKEN_RE.finditer(raw):
-            cand = pm.group(1).lstrip("./")
-            full = os.path.join(review_dir, cand)
-            if os.path.isfile(full):
-                paths_found.append(cand)
-        if paths_found:
-            for ph in phrases:
-                out.append((ph, paths_found[0]))
+    for path in paths:
+        for raw in open(path, encoding="utf-8", errors="replace"):
+            if not _IMG_RULE_RE.search(raw):
+                continue
+            phrases = [norm(m.group(1)).casefold()
+                       for m in re.finditer(r"`([^`]+)`", raw)
+                       if len(norm(m.group(1))) >= 5]
+            if not phrases:
+                continue
+            paths_found = []
+            for pm in _PATH_TOKEN_RE.finditer(raw):
+                cand = pm.group(1).lstrip("./")
+                full = os.path.join(review_dir, cand)
+                if os.path.isfile(full):
+                    paths_found.append(cand)
+            if paths_found:
+                for ph in phrases:
+                    out.append((ph, paths_found[0]))
     return out
 
 
@@ -286,8 +305,9 @@ def ledger_lines(path):
 
 
 def references_linenos(path):
-    """Line numbers inside the ledger's `## References` section — the
-    number sweep skips them (page ranges and volumes are bibliography)."""
+    """Line numbers inside the ledger's `## References` section — quotes and
+    numbers skip them (article titles, page ranges, and volumes belong to
+    external bibliography entries, not primary sources)."""
     out, inside = set(), False
     for n, raw in enumerate(open(path, encoding="utf-8"), 1):
         if re.match(r"^#{1,2}\s", raw):
@@ -412,26 +432,24 @@ def acc_has(acc, rel):
 
 
 def load_rulings(ledger_path):
-    """Rulings recorded in ISSUES.facts.md — `backticked` phrases (>=15
-    chars) from the flagged ledger line. A ruling binds to the wording it
-    covers; changed text re-flags rather than inheriting a stale ruling."""
-    base = os.path.dirname(ledger_path) or "."
-    path = os.path.join(base, "ISSUES.facts.md")
-    if not os.path.exists(path):
-        return set()
-    text = open(path, encoding="utf-8", errors="replace").read()
-    return {norm(m.group(1)).casefold()
-            for m in re.finditer(r"`([^`]+)`", text)
-            if len(norm(m.group(1))) >= 15}
+    """Rulings recorded in ISSUES.exceptions.md (or legacy ISSUES.facts.md) —
+    `backticked` phrases (>=15 chars) from the flagged ledger line."""
+    out = set()
+    for path in _exceptions_paths(ledger_path):
+        text = open(path, encoding="utf-8", errors="replace").read()
+        out.update(norm(m.group(1)).casefold()
+                   for m in re.finditer(r"`([^`]+)`", text)
+                   if len(norm(m.group(1))) >= 15)
+    return out
 
 
 def load_disposition_lines(ledger_path):
-    """Normalized, casefolded lines of ISSUES.facts.md beside the ledger."""
-    path = os.path.join(os.path.dirname(ledger_path) or ".", "ISSUES.facts.md")
-    if not os.path.exists(path):
-        return []
-    return [norm(l).casefold()
-            for l in open(path, encoding="utf-8", errors="replace")]
+    """Normalized, casefolded lines of ISSUES.exceptions.md (or legacy ISSUES.facts.md)."""
+    out = []
+    for path in _exceptions_paths(ledger_path):
+        out.extend(norm(l).casefold()
+                   for l in open(path, encoding="utf-8", errors="replace"))
+    return out
 
 
 def quoted_spans(body_pairs):
@@ -545,7 +563,7 @@ def main():
     val_index, prec_index, exact_index = {}, {}, {}
     for rel, i, nrm, raw in ncorpus:
         for m in NUM_RE.finditer(raw):
-            s = m.group(1).replace(",", "")
+            s = m.group(1).replace(",", "").replace("−", "-")
             try:
                 v = float(s)
             except ValueError:
@@ -566,6 +584,8 @@ def main():
 
     print("== QUOTES ==")
     for ln, span in quoted_spans(body):
+        if ln in ref_lines:
+            continue
         q = norm(span)
         label = q if len(q) <= 70 else q[:67] + "..."
         # elision support: "…" / "..." joins non-contiguous source text —
@@ -594,13 +614,13 @@ def main():
             if ruled:
                 n_ok += 1
                 print(f"  ok    L{ln} \"{label}\" — outside accepted "
-                      "inputs but ruled in ISSUES.facts.md")
+                      "inputs but ruled in ISSUES.exceptions.md")
             else:
                 fails.append(
                     f'L{ln} quote "{label}" resolves only outside the '
                     "accepted input set")
                 print(f"  FAIL  L{ln} \"{label}\" — verbatim only "
-                      "outside accepted inputs (rule in ISSUES.facts.md "
+                      "outside accepted inputs (rule in ISSUES.exceptions.md "
                       "or fix the ledger)")
         else:
             q_cf = q.casefold()
@@ -611,7 +631,7 @@ def main():
             if img_hit:
                 n_ok += 1
                 print(f"  ok    L{ln} \"{label}\" — image-confirmed in "
-                      f"ISSUES.facts.md ({img_hit})")
+                      f"ISSUES.exceptions.md ({img_hit})")
             else:
                 fails.append(f'L{ln} quote "{label}" not found verbatim'
                              + (f" (fragment: \"{missing[0][:50]}\")"
@@ -627,12 +647,12 @@ def main():
     for ln, q, label in elided:
         key = q[:30].casefold()
         if any(key in d for d in dispositions):
-            print(f"  ok    L{ln} \"{label}\" — disposed in ISSUES.facts.md")
+            print(f"  ok    L{ln} \"{label}\" — disposed in ISSUES.exceptions.md")
         else:
             fails.append(f'L{ln} elided quote "{label}" has no disposition '
-                         "in ISSUES.facts.md")
+                         "in ISSUES.exceptions.md")
             print(f"  FAIL  L{ln} \"{label}\" — confirm nothing negating or "
-                  "qualifying was elided; record a line in ISSUES.facts.md "
+                  "qualifying was elided; record a line in ISSUES.exceptions.md "
                   f"containing \"{q[:30]}\"")
     if not elided:
         print("  (no elided quotes)")
@@ -644,7 +664,7 @@ def main():
             continue
         toks = []
         for m in NUM_RE.finditer(line):
-            s = m.group(1).replace(",", "")
+            s = m.group(1).replace(",", "").replace("−", "-")
             try:
                 v = float(s)
             except ValueError:
@@ -691,12 +711,12 @@ def main():
                 if not in_hits:
                     if ruled:
                         print(f"    {s} ~ outside accepted inputs — "
-                              "ruled in ISSUES.facts.md")
+                              "ruled in ISSUES.exceptions.md")
                     else:
                         print(f"    {s} ~ resolves ONLY outside "
                               "accepted inputs — fix the ledger, extend "
                               "the declared inputs, or rule it in "
-                              "ISSUES.facts.md")
+                              "ISSUES.exceptions.md")
             else:
                 flagged = norm(line).casefold()
                 coarser = [h for d2 in range(d)
@@ -704,7 +724,7 @@ def main():
                 if any(r in flagged for r in rulings):
                     n_ok += 1
                     print(f"    {s} ~ derived / not literal in corpus — "
-                          "ruled in ISSUES.facts.md")
+                          "ruled in ISSUES.exceptions.md")
                 elif coarser:
                     rel, i, txt = coarser[0]
                     fails.append(f"L{ln} value {s} upgrades precision — "

@@ -49,82 +49,22 @@ class ManifestLayoutTest(unittest.TestCase):
             [sys.executable, str(SCRIPT), "--root", str(self.root), *args],
             capture_output=True, text=True)
 
-    def test_v5_default_layout(self):
+    def test_default_layout(self):
         d = self.root / "analysis/code-and-data"
         d.mkdir(parents=True, exist_ok=True)
         (self.root / "work").mkdir()
         (self.root / "work/out.txt").write_text("ok\n")
         (d / "results.csv").write_text("spec_id,artifact,estimate,std_error\n")
-        (d / "construction-ledger.md").write_text("# ledger\n")
-        # manifest row claims an artifact that is absent -> proves the file
-        # at the three-stage path was the one read
         (d / "battery-manifest.csv").write_text(
             MANIFEST.format(artifact="work/missing.txt"))
         proc = self.run_manifest()
-        self.assertNotIn("legacy layout", proc.stdout)
         self.assertIn("FAIL c1: artifact 'work/missing.txt' missing or empty",
                       proc.stdout)
         self.assertEqual(proc.returncode, 1)
 
-    def test_legacy_fragility_fallback(self):
-        d = self.root / "analysis/fragility"
-        d.mkdir(parents=True, exist_ok=True)
-        (self.root / "work").mkdir()
-        (self.root / "work/out.txt").write_text("ok\n")
-        (d / "results.csv").write_text("spec_id,artifact,estimate,std_error\n")
-        (d / "construction-ledger.md").write_text("# ledger\n")
-        (d / "battery-manifest.csv").write_text(
-            MANIFEST.format(artifact="work/missing.txt"))
-        proc = self.run_manifest()
-        self.assertIn("NOTE legacy layout: analysis/fragility/", proc.stdout)
-        self.assertIn("FAIL c1: artifact 'work/missing.txt' missing or empty",
-                      proc.stdout)
-        self.assertEqual(proc.returncode, 1)
-
-    def test_legacy_passes_clean(self):
-        d = self.root / "analysis/fragility"
-        d.mkdir(parents=True, exist_ok=True)
-        (self.root / "work").mkdir()
-        (self.root / "work/out.txt").write_text("ok\n")
-        (d / "results.csv").write_text(
-            "spec_id,artifact,estimate,std_error\nc1,work/out.txt,1.0,0.1\n")
-        (d / "construction-ledger.md").write_text("# ledger\n")
-        (d / "battery-manifest.csv").write_text(
-            MANIFEST.format(artifact="work/out.txt"))
-        proc = self.run_manifest()
-        self.assertIn("NOTE legacy layout: analysis/fragility/", proc.stdout)
-        self.assertIn("PASS", proc.stdout)
-        self.assertEqual(proc.returncode, 0, proc.stdout)
-
-    def test_v5_wins_over_legacy(self):
-        for sub in ("analysis/code-and-data", "analysis/fragility", "work"):
-            (self.root / sub).mkdir(parents=True, exist_ok=True)
-        (self.root / "work/out.txt").write_text("ok\n")
-        # three-stage manifest present (clean); legacy manifest would FAIL if read
-        v5 = self.root / "analysis/code-and-data"
-        (v5 / "battery-manifest.csv").write_text(
-            MANIFEST.format(artifact="work/out.txt"))
-        (v5 / "results.csv").write_text(
-            "spec_id,artifact,estimate,std_error\nc1,work/out.txt,1.0,0.1\n")
-        (v5 / "construction-ledger.md").write_text("# ledger\n")
-        legacy = self.root / "analysis/fragility"
-        (legacy / "battery-manifest.csv").write_text(
-            MANIFEST.format(artifact="work/missing.txt"))
-        proc = self.run_manifest()
-        self.assertNotIn("legacy layout", proc.stdout)
-        self.assertIn("PASS", proc.stdout)
-        self.assertEqual(proc.returncode, 0, proc.stdout)
-
-    def test_explicit_manifest_no_fallback(self):
-        d = self.root / "analysis/fragility"
-        d.mkdir(parents=True, exist_ok=True)
-        (d / "battery-manifest.csv").write_text(
-            MANIFEST.format(artifact="work/missing.txt"))
+    def test_explicit_manifest_missing_fails(self):
         proc = self.run_manifest("--manifest", "custom/manifest.csv")
-        # an explicit path that does not exist errors as missing, never
-        # silently reads the legacy twin
         self.assertIn("missing", proc.stdout)
-        self.assertNotIn("legacy layout", proc.stdout)
         self.assertEqual(proc.returncode, 1)
 
 
@@ -179,11 +119,11 @@ class ManifestSchemaTest(unittest.TestCase):
             self.assertIn(col, proc.stdout)
         self.assertEqual(proc.returncode, 1)
 
-    def test_alias_state_warns(self):
+    def test_non_canonical_state_fails(self):
         proc = self.run_manifest(
             HEADER + "c1,F1,h1,s1,work/out.txt,NA,executed,clean,verdict-bearing,,\n")
-        self.assertIn("WARN c1: state='executed' is a legacy alias", proc.stdout)
-        self.assertEqual(proc.returncode, 0, proc.stdout)
+        self.assertIn("FAIL c1: state='executed' not in", proc.stdout)
+        self.assertEqual(proc.returncode, 1)
 
     def test_canonical_upper_states_pass(self):
         rows = "".join(
@@ -208,20 +148,19 @@ class ManifestSchemaTest(unittest.TestCase):
             self.assertIn("artifact 'work/gone.txt' missing or empty", proc.stdout)
             self.assertEqual(proc.returncode, 1)
 
-    def test_missing_seed_column_warns_only(self):
+    def test_missing_seed_column_fails(self):
         proc = self.run_manifest(
             "id,family,hypothesis,spec,artifact,state,validity,row_role\n"
             "c1,F1,h1,s1,work/out.txt,done,clean,verdict-bearing\n")
-        self.assertIn("WARN manifest has no 'seed' column", proc.stdout)
-        self.assertEqual(proc.returncode, 0, proc.stdout)
+        self.assertIn("missing required column 'seed'", proc.stdout)
+        self.assertEqual(proc.returncode, 1)
 
     def test_missing_required_column_fails(self):
         proc = self.run_manifest(
             "id,state,artifact,validity,row_role\n"
             "c1,done,work/out.txt,clean,verdict-bearing\n")
-        for c in ("family", "hypothesis", "spec"):
+        for c in ("family", "hypothesis", "spec", "seed"):
             self.assertIn(f"missing required column '{c}'", proc.stdout)
-        self.assertIn("no 'seed' column", proc.stdout)
         self.assertEqual(proc.returncode, 1)
 
     def test_empty_required_field_fails(self):
@@ -242,23 +181,6 @@ class ManifestSchemaTest(unittest.TestCase):
             HEADER + "c1,F1,h1,s1,NA,NA,done,clean,verdict-bearing,,\n")
         self.assertIn("state=done with no artifact", proc.stdout)
         self.assertEqual(proc.returncode, 1)
-
-    def test_consumers_list_item_recognised(self):
-        (self.d / "construction-ledger.md").write_text(
-            "## L1 shared deflator\n  - consumers: F1, F2\n")
-        proc = self.run_manifest(
-            HEADER + "c1,F1,h1,s1,work/out.txt,NA,done,clean,verdict-bearing,L1,F1\n")
-        # F2 declared under a list marker — must be enforced
-        self.assertIn("ledger L1: consumer 'F2' has no manifest row", proc.stdout)
-        self.assertNotIn("has no consumers: line", proc.stdout)
-        self.assertEqual(proc.returncode, 1)
-
-    def test_consumers_star_marker_covered_passes(self):
-        (self.d / "construction-ledger.md").write_text(
-            "## L1 shared deflator\n* consumers: F1\n")
-        proc = self.run_manifest(
-            HEADER + "c1,F1,h1,s1,work/out.txt,NA,done,clean,verdict-bearing,L1,F1\n")
-        self.assertEqual(proc.returncode, 0, proc.stdout)
 
 
 class CompletenessGateTest(ManifestSchemaTest):
@@ -515,14 +437,14 @@ SYN_NEW = (
 )
 
 
-class ClaimLedgerSyncTest(ManifestSchemaTest):
-    """Check 11 — claim-ledger.csv schema and three-way sync with SYNTHESIS.md."""
+class ClaimLedgerCheckTest(ManifestSchemaTest):
+    """Check 11 — claim-ledger.csv single-source schema and ground validation."""
     CLEAN = (
         HEADER.rstrip("\n") + ",variant_class,stacked_from,causal_timing,perturbation_group\n"
         "c1,F1,h1,s1,work/out.txt,NA,done,clean,verdict-bearing,,,baseline,,na,\n"
     )
 
-    def write_claims(self, csv_text=LEDGER_NEW, syn_text=SYN_NEW):
+    def write_claims(self, csv_text=LEDGER_NEW, syn_text="# Synthesis\n\n## Status\nCOMPLETE\n"):
         cl = self.root / "analysis/claims"
         cl.mkdir(parents=True, exist_ok=True)
         (cl / "chain-map.md").write_text(CHAIN_OK)
@@ -531,77 +453,11 @@ class ClaimLedgerSyncTest(ManifestSchemaTest):
         if syn_text is not None:
             (self.root / "SYNTHESIS.md").write_text(syn_text)
 
-    def test_valid_three_way_sync_passes(self):
+    def test_valid_single_source_ledger_passes(self):
         self.write_claims()
         proc = self.run_manifest(self.CLEAN)
         self.assertEqual(proc.returncode, 0, proc.stdout)
         self.assertIn("PASS — 0 fail(s), 0 warn(s)", proc.stdout)
-
-    def test_csv_vs_synthesis_grade_mismatch_fails(self):
-        bad_syn = SYN_NEW.replace(
-            "| Bank profits led recovery (p. 20; CL03) | supporting | holds | none |",
-            "| Bank profits led recovery (p. 20; CL03) | supporting | narrower | reach |",
-        )
-        self.write_claims(LEDGER_NEW, bad_syn)
-        proc = self.run_manifest(self.CLEAN)
-        self.assertEqual(proc.returncode, 1, proc.stdout)
-        self.assertIn("row 'CL03' holds disagree", proc.stdout)
-        self.assertIn("row 'CL03' ground disagrees", proc.stdout)
-
-    def test_header_counts_mismatch_fails(self):
-        bad_syn = SYN_NEW.replace("0 hold", "1 hold")
-        self.write_claims(LEDGER_NEW, bad_syn)
-        proc = self.run_manifest(self.CLEAN)
-        self.assertEqual(proc.returncode, 1, proc.stdout)
-        self.assertIn("headline header counts disagree", proc.stdout)
-
-    def test_centrality_mismatch_between_csv_and_synthesis_fails(self):
-        bad_syn = SYN_NEW.replace(
-            "| Real estate was hardly affected (p. 12; CL01) | supporting |",
-            "| Real estate was hardly affected (p. 12; CL01) | headline |",
-        )
-        self.write_claims(LEDGER_NEW, bad_syn)
-        proc = self.run_manifest(self.CLEAN)
-        self.assertEqual(proc.returncode, 1, proc.stdout)
-        self.assertIn("row 'CL01' centrality disagrees", proc.stdout)
-
-    def test_legacy_all_row_error_reach_header_passes_with_warn(self):
-        leg_all_syn = SYN_NEW.replace(
-            "Replication: OPEN · Headline: 0 error (0 not established, 0 narrower) · "
-            "1 reach (0 not established, 1 narrower) · 0 hold",
-            "Replication: OPEN · 1 error (1 not established, 0 narrower) · "
-            "1 reach (0 not established, 1 narrower) · 1 hold",
-        )
-        self.write_claims(LEDGER_NEW, leg_all_syn)
-        proc = self.run_manifest(self.CLEAN)
-        self.assertEqual(proc.returncode, 0, proc.stdout)
-        self.assertIn("legacy all-row format without 'Headline:' prefix", proc.stdout)
-
-        bad_leg_all = leg_all_syn.replace("1 hold", "2 hold")
-        self.write_claims(LEDGER_NEW, bad_leg_all)
-        proc2 = self.run_manifest(self.CLEAN)
-        self.assertEqual(proc2.returncode, 1, proc2.stdout)
-        self.assertIn("header counts disagree", proc2.stdout)
-
-    def test_headline_header_without_centrality_column_fails(self):
-        no_cent_csv = (
-            "claim_id,claim,page,holds,ground,kernel,not_established,"
-            "strongest_defence,defence_tested,status,evidence\n"
-            "CL01,Claim one,p. 1,narrower,reach,k,ne,none,no,settled,work/out.txt\n"
-        )
-        no_cent_syn = (
-            "# Synthesis — No Centrality\n"
-            "Replication: OPEN · Headline: 0 error (0 not established, 0 narrower) · "
-            "1 reach (0 not established, 1 narrower) · 0 hold\n\n"
-            "## Claim ledger\n"
-            "| Claim (page) | Holds | Ground | Kernel | Not established | Strongest defence | Status |\n"
-            "|---|---|---|---|---|---|---|\n"
-            "| Claim one (p. 1; CL01) | narrower | reach | k | ne | none | settled |\n"
-        )
-        self.write_claims(no_cent_csv, no_cent_syn)
-        proc = self.run_manifest(self.CLEAN)
-        self.assertEqual(proc.returncode, 1, proc.stdout)
-        self.assertIn("lacks a 'centrality' column", proc.stdout)
 
     def test_invalid_ground_values_fail(self):
         bad_csv = LEDGER_NEW.replace("not established,error", "not established,none").replace(
@@ -613,39 +469,22 @@ class ClaimLedgerSyncTest(ManifestSchemaTest):
         self.assertIn("CL01: holds='not established' requires ground in {error, reach}", proc.stdout)
         self.assertIn("CL03: holds='holds' must have ground='none'", proc.stdout)
 
-    def test_legacy_ledger_and_header_pass_with_warn(self):
-        leg_csv = (
+    def test_missing_ground_column_fails(self):
+        no_ground = (
             "claim_id,claim,page,centrality,holds,kernel,not_established,"
             "strongest_defence,defence_tested,status,evidence\n"
-            "CL01,Claim one,p. 1,headline,not established,none,x,none,no,settled,work/out.txt\n"
-            "CL02,Claim two,p. 2,supporting,holds,stands,none,none,no,settled,work/out.txt\n"
+            "CL01,Claim one,p. 1,headline,holds,stands,none,none,no,settled,work/out.txt\n"
         )
-        leg_syn = (
-            "# Synthesis — Legacy\n"
-            "Replication: TRUSTWORTHY · 1 not established / 0 narrower / 1 hold\n\n"
-            "## Claim ledger\n"
-            "| Claim (page) | Centrality | Holds | Kernel | Not established | Strongest defence | Status |\n"
-            "|---|---|---|---|---|---|---|\n"
-            "| Claim one (p. 1; CL01) | headline | not established | none | x | none | settled |\n"
-            "| Claim two (p. 2; CL02) | supporting | holds | stands | none | none | settled |\n"
-        )
-        self.write_claims(leg_csv, leg_syn)
+        self.write_claims(no_ground, None)
         proc = self.run_manifest(self.CLEAN)
-        self.assertEqual(proc.returncode, 0, proc.stdout)
-        self.assertIn("WARN", proc.stdout)
-        self.assertIn("legacy schema without 'ground'", proc.stdout)
+        self.assertEqual(proc.returncode, 1, proc.stdout)
+        self.assertIn("missing required 'ground' column", proc.stdout)
 
-    def test_missing_row_in_synthesis_and_synthesis_without_csv_fail(self):
-        self.write_claims(None, SYN_NEW)
+    def test_synthesis_without_csv_fails(self):
+        self.write_claims(None, "# Synthesis\n\n## Status\nCOMPLETE\n")
         proc = self.run_manifest(self.CLEAN)
         self.assertEqual(proc.returncode, 1, proc.stdout)
         self.assertIn("SYNTHESIS.md exists but analysis/claims/claim-ledger.csv is missing", proc.stdout)
-
-        short_syn = "\n".join(ln for ln in SYN_NEW.splitlines() if "CL03" not in ln) + "\n"
-        self.write_claims(LEDGER_NEW, short_syn)
-        proc2 = self.run_manifest(self.CLEAN)
-        self.assertEqual(proc2.returncode, 1, proc2.stdout)
-        self.assertIn("row 'CL03' in CSV missing from SYNTHESIS table", proc2.stdout)
 
 
 class ChainMapTest(ManifestSchemaTest):
@@ -655,7 +494,7 @@ class ChainMapTest(ManifestSchemaTest):
     def write_claims_marker(self):
         cl = self.root / "analysis/claims"
         cl.mkdir(parents=True, exist_ok=True)
-        (cl / "claim-ledger.csv").write_text("claim_id,claim\nCL01,x\n")
+        (cl / "claim-ledger.csv").write_text(LEDGER_NEW)
 
     def run_manifest_args(self, manifest, *extra):
         (self.d / "battery-manifest.csv").write_text(manifest)
@@ -736,12 +575,12 @@ class SensitivityDisciplineTest(ManifestSchemaTest):
     def write_results(self, csv_text):
         (self.d / "results.csv").write_text(csv_text)
 
-    def test_legacy_manifest_passes_with_warn(self):
+    def test_manifest_without_sens_cols_passes_with_warn(self):
         proc = self.run_manifest(
             HEADER + "c1,F1,h1,s1,work/out.txt,NA,done,clean,verdict-bearing,,\n"
         )
         self.assertEqual(proc.returncode, 0, proc.stdout)
-        self.assertIn("legacy schema without sensitivity-discipline columns", proc.stdout)
+        self.assertIn("omits sensitivity-discipline columns", proc.stdout)
         self.assertIn("PASS — 0 fail(s), 1 warn(s)", proc.stdout)
 
     def test_invalid_variant_class_and_causal_timing_fail(self):
@@ -965,17 +804,6 @@ class StatusAgreementTest(unittest.TestCase):
     def test_no_handoff_yet_is_not_checked(self):
         self.assertEqual(self.check("INTERIM", None), [])
 
-class ClaimIdTest(unittest.TestCase):
-    def test_trailing_parenthetical_may_hold_parentheses(self):
-        sys.path.insert(0, str(SCRIPT.parent))
-        import check_manifest as cm
-        ids = {"CL01", "CL04", "CL04b"}
-        self.assertEqual(cm._extract_claim_id("Claim (pp. 1, 22; CL01)", ids), "CL01")
-        self.assertEqual(cm._extract_claim_id(
-            "Claim (p. 1 (Abstract; Table 1 cols 1-2); CL04b)", ids), "CL04b")
-        self.assertEqual(cm._extract_claim_id("Claim with no id (p. 2)", ids), "")
-
-
 class v0912RegressionTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -1057,12 +885,72 @@ class v0912RegressionTest(unittest.TestCase):
         )
         proc = self.run_manifest()
         self.assertEqual(proc.returncode, 0, proc.stdout)
-        self.assertIn("provisional row 'CL02' awaiting verdict re-run", proc.stdout)
+        self.assertIn("provisional row(s) CL02 awaiting verdict re-run", proc.stdout)
         # Once HANDOFF.md says COMPLETE, a lingering provisional row MUST fail
         (self.root / "HANDOFF.md").write_text("status: COMPLETE\naudit: 2026-12-12\n")
         proc2 = self.run_manifest()
         self.assertEqual(proc2.returncode, 1, proc2.stdout)
         self.assertIn("provisional row(s) CL02 cannot remain while HANDOFF.md status is COMPLETE", proc2.stdout)
+
+    def test_claim_ledger_and_manifest_overflow_columns_fail(self):
+        cd = self.root / "analysis/code-and-data"
+        cl = self.root / "analysis/claims"; cl.mkdir(parents=True, exist_ok=True)
+        (cd / "battery-manifest.csv").write_text(
+            "id,family,hypothesis,spec,artifact,seed,state,validity,row_role,"
+            "variant_class,stacked_from,causal_timing,perturbation_group\n"
+            "c1,F1,h1,s1,work/out.txt,NA,done,clean,verdict-bearing,baseline,,na,\n"
+        )
+        (cd / "results.csv").write_text("spec_id,artifact,estimate,std_error\nc1,work/out.txt,1.0,0.1\n")
+        (cl / "chain-map.md").write_text("# Chain map\nStatus: NOT_APPLICABLE — single equation\n")
+        # Unquoted comma in trailing evidence field creates DictReader None overflow column
+        (cl / "claim-ledger.csv").write_text(
+            "claim_id,claim,centrality,holds,ground,evidence\n"
+            "CL01,Main claim,headline,holds,none,Table 1, extra unquoted comma\n"
+        )
+        proc = self.run_manifest()
+        self.assertEqual(proc.returncode, 1, proc.stdout)
+        self.assertIn("overflow column", proc.stdout)
+        # Same for battery-manifest.csv
+        (cl / "claim-ledger.csv").write_text(
+            "claim_id,claim,centrality,holds,ground,evidence\n"
+            'CL01,Main claim,headline,holds,none,"Table 1, quoted"\n'
+        )
+        (cd / "battery-manifest.csv").write_text(
+            "id,family,hypothesis,spec,artifact,seed,state,validity,row_role,"
+            "variant_class,stacked_from,causal_timing,perturbation_group\n"
+            "c1,F1,h1,s1,work/out.txt,NA,done,clean,verdict-bearing,baseline,,na,,extra\n"
+        )
+        proc2 = self.run_manifest()
+        self.assertEqual(proc2.returncode, 1, proc2.stdout)
+        self.assertIn("overflow column", proc2.stdout)
+
+    def test_check13_skips_mismatched_estimand_or_unit_fallback_and_zscore_moments(self):
+        cd = self.root / "analysis/code-and-data"
+        (self.root / "work/m_z.json").write_text(
+            '{"baseline": {"outcome_mean": 0.00074, "outcome_sd": 1.0}, '
+            '"variant": {"outcome_mean": -0.026, "outcome_sd": 0.98}}\n'
+        )
+        (self.root / "work/p.diff").write_text("--- a\n+++ b\n")
+        (cd / "battery-manifest.csv").write_text(
+            "id,family,hypothesis,spec,artifact,seed,state,validity,row_role,"
+            "variant_of,patch,moments,variant_class,stacked_from,causal_timing,perturbation_group\n"
+            "b1,F1,h,base,work/out.txt,NA,done,clean,verdict-bearing,,,,baseline,,na,\n"
+            "v_diff_est,F1,h,alt outcome,work/out.txt,NA,done,clean,verdict-bearing,,,,single_change,,pre_treatment,\n"
+            "v_diff_unit,F1,h,alt unit,work/out.txt,NA,done,clean,verdict-bearing,,,,single_change,,pre_treatment,\n"
+            "v_zscore,F1,h,drop Berlin,work/out.txt,NA,done,clean,verdict-bearing,b1,work/p.diff,work/m_z.json,single_change,,pre_treatment,\n"
+        )
+        (cd / "results.csv").write_text(
+            "spec_id,estimand_id,scale_unit,artifact,estimate,std_error,p_value,published_estimate,published_se\n"
+            "b1,T3_total,pct_share,work/out.txt,0.214,0.060,0.001,0.214,0.060\n"
+            "v_diff_est,PAN_B02,pct_share,work/out.txt,0.44,4.0,0.91,,\n"
+            "v_diff_unit,T3_total,log_points,work/out.txt,0.20,0.15,0.18,,\n"
+            "v_zscore,T3_total,pct_share,work/out.txt,0.20,0.05,0.001,0.214,0.060\n"
+        )
+        proc = self.run_manifest()
+        self.assertEqual(proc.returncode, 0, proc.stdout)
+        self.assertNotIn("Check 13 (v_diff_est)", proc.stdout)
+        self.assertNotIn("Check 13 (v_diff_unit)", proc.stdout)
+        self.assertNotIn("v_zscore: variant outcome mean", proc.stdout)
 
 
 if __name__ == "__main__":

@@ -168,7 +168,7 @@ def test_digest_outputs_never_join_the_corpus(tmp_path):
     assert rc == 0, out
 
 
-def test_references_numbers_not_swept_but_quotes_checked(tmp_path):
+def test_references_numbers_and_titles_not_swept(tmp_path):
     refs = "\n## References\nJones, A. (2019) 'A paper', Journal, 82(1), pp. 39–67.\n"
     write(tmp_path, {"ISSUES.md": ledger(issue(1, "Refs", "High", "Body text.")) + refs})
     rc, out = run("check_facts.py", tmp_path / "ISSUES.md", "--no-manifest")
@@ -176,7 +176,27 @@ def test_references_numbers_not_swept_but_quotes_checked(tmp_path):
     write(tmp_path, {"ISSUES.md": ledger(issue(1, "Refs", "High", "Body text."))
                      + refs.replace("'A paper'", '"A paper never printed"')})
     rc, out = run("check_facts.py", tmp_path / "ISSUES.md", "--no-manifest")
+    assert rc == 0, out
+    # Quotes outside ## References still fail if not in primary sources
+    write(tmp_path, {"ISSUES.md": ledger(issue(1, "Refs", "High",
+                                               'The paper says "never printed".')) + refs})
+    rc, out = run("check_facts.py", tmp_path / "ISSUES.md", "--no-manifest")
     assert rc == 1 and "not found verbatim" in out
+
+
+def test_unicode_minus_matches_ascii_negative_and_vice_versa(tmp_path):
+    # Unicode minus in ISSUES.md matches ASCII minus in logs
+    rc, out = facts(tmp_path / "c1", "The correlation is −0.3469.",
+                    {"work/logs/run.log": "corr = -0.3469\n"})
+    assert rc == 0, out
+    # ASCII minus in ISSUES.md matches Unicode minus in PDF extract
+    rc, out = facts(tmp_path / "c2", "The correlation is -0.3469.",
+                    {"review/extracts/01_paper.txt": "Table 2 reports −0.3469.\n"})
+    assert rc == 0, out
+    # Positive 0.3469 alone never resolves −0.3469
+    rc, out = facts(tmp_path / "c3", "The correlation is −0.3469.",
+                    {"work/logs/run.log": "corr = 0.3469\n"})
+    assert rc == 1 and "not found" in out
 
 
 # ---- large data files are left out of the corpus, and the sweep says so ----
@@ -255,7 +275,8 @@ def test_image_confirmed_quote_ruling_requires_existing_file_path(tmp_path):
     files["ISSUES.facts.md"] = f'- `{quote}` — image-confirmed on p. 620 (missing.png)\n'
     rc, out = facts(tmp_path, f'The text states "{quote}".', files)
     assert rc == 1
-    # Ruling with existing page-image path -> passes
-    files["ISSUES.facts.md"] = f'- `{quote}` — image-confirmed on work/pages/p620.png (two-column interleave)\n'
+    # Ruling with existing page-image path in unified ISSUES.exceptions.md -> passes
+    files["ISSUES.exceptions.md"] = f'- `{quote}` — image-confirmed on work/pages/p620.png (two-column interleave)\n'
+    del files["ISSUES.facts.md"]
     rc, out = facts(tmp_path, f'The text states "{quote}".', files)
     assert rc == 0 and "image-confirmed" in out, out

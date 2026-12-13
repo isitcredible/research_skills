@@ -1,55 +1,33 @@
 # [Stage] Report — [Paper Title]
 
-This is the technical record of what the stage established, findings first. Every claim resolves to something a reader can re-run or check: a script and its log, a row in a ledger, or a printed cell with its page. Do not narrate the procedure.
-
-Reports are the review's record. Their labels (finding IDs, status words, check names) are never used in messages to the operator; see `../references/reporting-to-the-operator.md`.
+Technical record of what the stage established, findings first. Every claim resolves to a script and log, ledger row, or printed cell with page. Do not narrate procedure. Internal labels stay out of operator messages (`../references/reporting-to-the-operator.md`).
 
 ## Status
 
-Give the status, then one or two sentences on what the stage found and on what evidence.
-
-- `COMPLETE`: every applicable check ran and its output was inspected. It does not mean that a file exists.
-- `INTERIM`: name what is missing.
-- `BLOCKED`: give the exact evidence.
-
-A `PROXY` (a substitute standing in for a required check) counts only if it actually covers the requirement and states its limits.
+Status (`COMPLETE`, `INTERIM` naming what is missing, or `BLOCKED` with exact evidence) plus one or two sentences on findings and evidence.
 
 ## Findings
 
-Put the most important first (within each group, where the stage groups them), one block each.
+Most important first, one block each (`P1` paper, `C1` code-and-data, `L1` claims, `CH1` chain-map; module prefixes: `CTL`, `XS`, `DID`, `EXP`, `IV`, `PAN`, `QM`, `RDD`, `SCL`, `SSH`, `SN`, `SC`, `TH`, `TS`, `WA`):
 
-Finding IDs:
+### [ID]. [Title]
+bears on: [claims touched, named]
+evidence: [script + log, ledger row, or page/cell]
 
-- Stages number findings `P1` (paper), `C1` (code-and-data), and `L1` (claims).
-- The chain map (`analysis/claims/chain-map.md`) uses `CH1`.
-- A module report uses its own prefix: CTL controls-samples, XS cross-sectional, DID did-event-study, EXP experiment, IV iv, PAN panel, QM quantitative-model, RDD rdd, SCL scale-sensitive, SSH shift-share, SN small-n, SC synthetic-control, TH theory, TS time-series, WA whimsical-assumptions.
+State: what differs (printed vs found), effect on the result (magnitude, significance, Shapley share of total variance — never of $R^2$ — or theorem consequence), and direction (noting defects that understate or leave results unchanged). Decompose multi-part rules; record blocked checks and justified `NOT_APPLICABLE` rows here.
 
-### [P1 / C1 / L1 / SN1]. [Title]
-bears on: [the claims this finding touches, named]
-evidence: [paths to script + log, ledger row, or page/cell]
+## [Stage-specific sections]
 
-Then say:
-
-- what is wrong: the printed value against what was found;
-- its effect on the result: the headline quantity before and after, in practical magnitude, significance, and (for estimates) variance share. A stage that runs no code gives the effect on the printed number and its direction, and passes the quantification to `code-and-data` as a lead. The variance share is of the outcome's total variance, never of R². For theory, give the consequence for the theorem;
-- its direction: a defect that understates the paper's estimate is written as understating.
-
-Say so plainly when a correction leaves the result unchanged or strengthens it. Where a rule combines several parts, decompose it so the report names which part moves the result.
-
-Record here too a blocked check (exact file, command, error) and a justified `NOT_APPLICABLE`, so that the gap is visible.
-
-## [Sections the stage requires]
-
-Any section the stage's SKILL requires beyond these goes here, between Findings and Leads. For `claims`, these are the supportable story for each result family, the claim ledger, and the claim-test matrix.
+Stage-required sections sit between Findings and Leads (`code-and-data`: feasibility, discretionary choices, fast-copy timings, data-audit findings and ladder rung; `claims`: driver decomposition, supportable story per family, and claim-test summary).
 
 ## Leads for later stages
 
-Checks to run, variables to trace, and claims to test, each naming its source.
+Checks to run, variables to trace, and claims to test, each with its source.
 
 ## Scope assumptions
 
-The limits this stage relied on ("the deposit cannot run Table 3", "inputs X are synthetic"), each with its evidence. A later stage that overturns one re-checks everything that rested on it.
+Limits relied on ("deposit cannot run Table 3"), with evidence; later stages overturning one re-check dependent results.
 
 ## Coverage
 
-The papers, data, and code examined; which result families this stage reached, and which it left open.
+Papers, data, code, and result families examined vs left open.

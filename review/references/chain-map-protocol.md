@@ -25,7 +25,7 @@ Open the pre-verdict record — never post-verdict summaries, which do not exist
 - The paper's title, abstract, introduction, conclusion, and mechanism/identification sections (`review/extracts/` and the printed article for verbatim quotes and printed page numbers).
 - `review/paper-REPORT.md` and `review/code-and-data-REPORT.md`.
 - Every fired module report (`analysis/code-and-data/*-REPORT.md`, skipping `NOT_APPLICABLE` stubs).
-- `analysis/code-and-data/source-coverage.csv`, `data-findings.csv`, `results.csv`, `construction-ledger.md`, and `module-walk.md` (read the needed rows and columns rather than dumping bulky logs).
+- `analysis/code-and-data/source-coverage.csv`, `results.csv`, `module-walk.md`, and the data-audit/discretionary-choices sections of `review/code-and-data-REPORT.md` (read the needed rows and columns rather than dumping bulky logs).
 
 ## Procedure
 

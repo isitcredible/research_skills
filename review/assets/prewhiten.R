@@ -1,5 +1,7 @@
-# Basis selection inspired by Section 5 of Conley, Kelly & Kozbur,
-# UCD Working Paper WP26/11 (2026). This helper does not compute HAC inference;
+# Basis selection inspired by Section 5 of Conley, Timothy G., Morgan Kelly,
+# and Damian Kozbur (2026), "Improved Spatial Dependence-Robust Inference via
+# Pre-whitening", UCD Centre for Economic Research Working Paper WP26/11.
+# This helper does not compute HAC inference;
 # for the focal coefficient's Conley SE use conley_bartlett.R beside it.
 # Uses quantile-knotted linear B-splines and selects among the first 1..K PCs
 # by absolute nearest-neighbour residual correlation. Rank and residual-df caps

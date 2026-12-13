@@ -480,17 +480,38 @@ def main():
                 line = code[: m.start()].count("\n") + 1
                 if not re.search(r"base_period\s*=\s*['\"]universal['\"]", seg):
                     fails.append(f"F11 {rel}:{line}: att_gt without base_period = 'universal' in a file that runs HonestDiD")
+        code_clean = strip_string_literals(code)
         if re.search(r"\b(webb|rademacher)\b", t, re.I) and re.search(r"wild|bootstrap", t, re.I) \
+                and re.search(r"\b(?:rng|random|choice|sample|runif|rbinom|randint|dqrng|dqsample|product|wild|boot|bootstrap|rademacher|webb)\b", code_clean, re.I) \
                 and not re.search(r"jackknif|WCR-S|wcr_s|bootstrap_type", t, re.I) and not ROBUST_TAG.search(t):
             warns.append(f"WARN {rel}: hand-written wild bootstrap with no jackknifed DGP; confirm WCR-S or tag as robustness")
         if re.search(r"\bur\.df\s*\(", code) and re.search(r"cointegrat|engle[._ -]?granger", t, re.I) \
                 and not re.search(r"\.urcval\b", code):
             warns.append(f"WARN {rel}: ur.df() in a cointegration file without urca:::.urcval() (ur.df prints raw unit-root critical values, not MacKinnon cointegration response surfaces)")
         if re.search(r"\b(cv3|cluster[._ -]?jackknif|leave[._ -]?one[._ -]?cluster)", t, re.I):
-            code_clean = strip_string_literals(code)
-            for lp in re.finditer(r"^\s*for\b", code_clean, re.M):
-                if re.search(r"demean|within_transform|resid\(|feols|reghdfe", code_clean[:lp.start()], re.I) \
-                        and not re.search(r"feols|plm|lfe::felm|Absorb|C\(|factor\(|lstsq", code_clean[lp.start():]):
+            defines_resid = bool(re.search(r"^\s*def\s+resid\s*\(", code_clean, re.M))
+            pre_pat = (r"demean|within_transform|feols|reghdfe"
+                       if (p.suffix.lower() == ".py" and defines_resid)
+                       else r"demean|within_transform|(?<!def\s)\bresid\(|feols|reghdfe")
+            for lp in re.finditer(r"^[ \t]*for\b", code_clean, re.M):
+                indent = len(lp.group(0)) - len(lp.group(0).lstrip())
+                pre_lines = code_clean[:lp.start()].splitlines()
+                scope_pre = []
+                for pl in reversed(pre_lines[-20:]):
+                    if re.match(r"^\s*def\s+", pl):
+                        break
+                    scope_pre.append(pl)
+                pre_block = "\n".join(reversed(scope_pre))
+                if not re.search(pre_pat, pre_block, re.I):
+                    continue
+                post_lines = code_clean[lp.start():].splitlines()
+                loop_lines = [post_lines[0]]
+                for pl in post_lines[1:]:
+                    if pl.strip() and (len(pl) - len(pl.lstrip())) <= indent and not pl.lstrip().startswith(("}", ")")):
+                        break
+                    loop_lines.append(pl)
+                loop_body = "\n".join(loop_lines)
+                if not re.search(r"feols|plm|lfe::felm|Absorb|C\(|factor\(|lstsq", loop_body):
                     warns.append(f"WARN {rel}: hand-written CV3/jackknife loop partials or demeans before `for` without re-estimating fixed effects inside the loop")
                     break
         if p.suffix.lower() == ".r":
@@ -561,7 +582,8 @@ def main():
                 m_ = re.match(r"^\s*-\s*`?([^|`]+?)`?\s*\|", line)
                 if m_:
                     excluded.add(m_.group(1).strip())
-    bare = re.compile(r"\bWCR\b(?![-‑–]\s?[BCSV]\b)|wild cluster bootstrap", re.I)
+    bare_wcr = re.compile(r"\bWCR\b(?![-‑–]\s?[BCSV]\b)", re.I)
+    bare_phrase = re.compile(r"wild cluster bootstrap", re.I)
     variant = re.compile(r"\b(WCR[-‑–][BCSV]|WCU([-‑–][BCSV])?|WRE)\b", re.I)
     seen = set()
     for g in REPORT_GLOBS:
@@ -570,9 +592,14 @@ def main():
                     or str(p.relative_to(root)) in excluded:
                 continue
             seen.add(p)
+            rel_s = str(p.relative_to(root))
+            in_plain_prose = (rel_s == "ISSUES.md")
             for i, line in enumerate(p.read_text(errors="ignore").splitlines(), 1):
-                if bare.search(line) and not variant.search(line):
-                    fails.append(f"F3 {p.relative_to(root)}:{i}: wild bootstrap cited without its variant")
+                if rel_s == "SYNTHESIS.md" and line.startswith("## "):
+                    in_plain_prose = bool(re.match(r"^##\s+What the paper establishes\b", line, re.I))
+                hit = bare_wcr.search(line) or (not in_plain_prose and bare_phrase.search(line))
+                if hit and not variant.search(line):
+                    fails.append(f"F3 {rel_s}:{i}: wild bootstrap cited without its variant")
 
     def stub(p):
         return bool(NA_STUB.search(p.read_text(errors="ignore")))

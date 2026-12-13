@@ -3,45 +3,23 @@
 
 Checks:
   1. The three SKILL.md frontmatters carry the same `metadata.version`.
-  2. review/spec-changes.csv is well formed: header, unique ids, parseable
-     versions and dates, known kinds, no row newer than the suite version.
-     `removed` holds the date a requirement stopped being in force (blank
-     while it stands); `note` is free text.
-  3. Where the skills tree is a git repository, against the tags. A tag
+  2. Where the skills tree is a git repository, against the tags. A tag
      v<version> marks a public release and nothing else. The suite version
      must be the newest tag (just released, suite unchanged since) or the
-     version right after it (in progress): the next patch, minor or major.
+     version right after it (in progress): the next patch, minor, or major.
      A change to the suite after its version was tagged fails until the
      version is bumped.
-
-Versioning: v<major>.<minor>[.<patch>]. Below 1.0 the suite is in testing.
-`metadata.version` names the NEXT public release, the one being worked on. It
-does not move while that release is in progress, however many changes land;
-it is bumped once, straight after a release is tagged and published (0.9.4
-public -> work on 0.9.5 -> 0.9.5 public -> bump to 0.9.6). Every change that
-adds or alters what a run, audit or digest must do gets a spec-changes.csv
-row at the in-progress version, dated the day it lands; runs record their
-start date as well as the version, so a spec-drift audit can tell which rows
-of an unreleased version a run was given. A `process` row records a change to
-how a run is executed (agent sizing, model routing, cost) that leaves its
-outputs unchanged; spec-drift audits ignore it. Tags older than v0.9.0 are
-pre-release history, from when every internal change was tagged.
 
 Run: python3 check_suite_version.py [--root <skills tree>] [--no-git]
 Exit 0 on PASS, 1 on FAIL.
 """
 import argparse
-import csv
-import datetime as dt
 import re
 import subprocess
 import sys
 from pathlib import Path
 
 SUITE = ("review", "audit-review", "review-digest")
-HEADER = ["id", "version", "date", "kind", "scope", "requirement", "source", "removed",
-          "note"]
-KINDS = {"baseline", "added", "changed", "removed", "layout", "process"}
 VERSION_RE = re.compile(r"^\d+\.\d+(\.\d+)?$")
 
 
@@ -60,63 +38,6 @@ def frontmatter_version(skill_md):
         return None
     v = re.search(r"^[ \t]+version:\s*[\"']?([0-9.]+)[\"']?\s*$", meta.group(1), re.M)
     return v.group(1) if v else None
-
-
-def _parse_date(val):
-    """Accept YYYY-MM-DD or an ISO timestamp (YYYY-MM-DDTHH:MM[:SS][Z|±HH:MM])."""
-    s = (val or "").strip()
-    m = re.match(
-        r"^(\d{4}-\d{2}-\d{2})(?:[T ]\d{2}:\d{2}(?::\d{2})?(?:Z|[+-]\d{2}:?\d{2})?)?$",
-        s,
-    )
-    if not m:
-        raise ValueError(f"bad date: {val!r}")
-    return dt.date.fromisoformat(m.group(1))
-
-
-def check_changes(path, version, fails):
-    if not path.exists():
-        fails.append(f"missing {path.name}")
-        return
-    with path.open(newline="", encoding="utf-8") as f:
-        reader = csv.reader(f)
-        rows = list(reader)
-    if not rows or rows[0] != HEADER:
-        fails.append(f"{path.name}: header must be {','.join(HEADER)}")
-        return
-    seen = set()
-    for n, row in enumerate(rows[1:], start=2):
-        if len(row) != len(HEADER):
-            fails.append(f"{path.name}:{n}: {len(row)} fields, expected {len(HEADER)}")
-            continue
-        r = dict(zip(HEADER, row))
-        if not re.fullmatch(r"R\d{3,}", r["id"]):
-            fails.append(f"{path.name}:{n}: id '{r['id']}' is not R<digits>")
-        elif r["id"] in seen:
-            fails.append(f"{path.name}:{n}: duplicate id {r['id']}")
-        seen.add(r["id"])
-        if not VERSION_RE.match(r["version"]):
-            fails.append(f"{path.name}:{n}: version '{r['version']}' unparseable")
-        elif version and vtuple(r["version"]) > vtuple(version):
-            fails.append(f"{path.name}:{n}: row version {r['version']} is newer "
-                         f"than the suite version {version}")
-        try:
-            added_d = _parse_date(r["date"])
-        except ValueError:
-            added_d = None
-            fails.append(f"{path.name}:{n}: date '{r['date']}' is not YYYY-MM-DD or ISO timestamp")
-        if r["kind"] not in KINDS:
-            fails.append(f"{path.name}:{n}: kind '{r['kind']}' not in {sorted(KINDS)}")
-        if not r["requirement"].strip():
-            fails.append(f"{path.name}:{n}: empty requirement")
-        if r["removed"]:
-            try:
-                removed = _parse_date(r["removed"])
-            except ValueError:
-                fails.append(f"{path.name}:{n}: removed '{r['removed']}' is not YYYY-MM-DD or ISO timestamp")
-            else:
-                if added_d is not None and removed < added_d:
-                    fails.append(f"{path.name}:{n}: removed before it was added")
 
 
 def git(root, *args):
@@ -158,8 +79,7 @@ def check_git(root, version, fails, notes):
         a, b, c = vtuple(version)
         fails.append(f"suite changed since the public release {tag} ({len(drift)} "
                      f"files: {shown}); bump metadata.version in all three SKILL.md "
-                     f"files to the next release (e.g. {a}.{b}.{c + 1}) and add "
-                     f"spec-changes.csv rows for any changed requirement")
+                     f"files to the next release (e.g. {a}.{b}.{c + 1})")
     else:
         notes.append(f"{version} is the current public release; bump to the next "
                      f"version before changing the suite")
@@ -190,7 +110,6 @@ def main():
     version = versions.get("review")
     version = version if version and VERSION_RE.match(version) else None
 
-    check_changes(root / "review" / "spec-changes.csv", version, fails)
     if version and not a.no_git:
         check_git(root, version, fails, notes)
 

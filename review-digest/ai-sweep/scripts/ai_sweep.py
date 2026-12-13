@@ -246,7 +246,8 @@ def keeps_path(target):
 
 
 def load_keeps(target):
-    """Recorded keeps from <stem>.keeps.md: `- `phrase` — reason`.
+    """Recorded keeps from <stem>.keeps.md and <stem>.exceptions.md:
+    `- `phrase` — reason`.
 
     A keep is a ruling: the exact kept wording as a `backticked`
     phrase (>=15 chars — a short token would mask whole passages) plus a
@@ -254,13 +255,16 @@ def load_keeps(target):
     keep binds to the recorded wording — changed text re-flags.
     """
     keeps = set()
-    path = keeps_path(target)
-    if not os.path.exists(path):
-        return keeps
-    for ln in open(path, encoding="utf-8", errors="replace"):
-        m = re.match(r"\s*[-*]\s*`([^`]+)`\s*[-—–:]\s*(\S.*)$", ln)
-        if m and len(norm(m.group(1))) >= 15:
-            keeps.add(norm(m.group(1)).casefold())
+    base = os.path.dirname(os.path.abspath(target)) or "."
+    stem = os.path.splitext(os.path.basename(target))[0]
+    for suffix in (".exceptions.md", ".keeps.md"):
+        path = os.path.join(base, stem + suffix)
+        if not os.path.exists(path):
+            continue
+        for ln in open(path, encoding="utf-8", errors="replace"):
+            m = re.match(r"\s*[-*]\s*`([^`]+)`\s*[-—–:]\s*(\S.*)$", ln)
+            if m and len(norm(m.group(1))) >= 15:
+                keeps.add(norm(m.group(1)).casefold())
     return keeps
 
 
@@ -303,6 +307,7 @@ def internal_lines(path, skip_re):
 
 
 FIELD_LINE_RE = re.compile(r"^\s*(?:-\s*)?[\w-]+\s*:\s*(.*)$")
+LIST_ITEM_RE = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+")
 
 
 def prose_blocks(lines, internal, is_yaml):
@@ -324,7 +329,8 @@ def prose_blocks(lines, internal, is_yaml):
                 buf, start = [], None
             continue
         if fence or i in internal or not stripped \
-                or stripped.startswith("|"):
+                or stripped.startswith("|") \
+                or (not is_yaml and stripped.startswith("#")):
             if buf:
                 blocks.append((start, " ".join(buf)))
                 buf, start = [], None
@@ -355,6 +361,11 @@ def prose_blocks(lines, internal, is_yaml):
                         and not val.startswith(("|", ">")):
                     buf, start = [val], i
                 continue
+        if not is_yaml and LIST_ITEM_RE.match(ln):
+            if buf:
+                blocks.append((start, " ".join(buf)))
+            buf, start = [stripped], i
+            continue
         if start is None:
             start = i
         buf.append(stripped)
@@ -364,9 +375,10 @@ def prose_blocks(lines, internal, is_yaml):
 
 
 def sentences(text):
-    """Naive sentence split on .!? followed by whitespace + capital or
-    end of text. Good enough for a length check."""
-    return [s for s in re.split(r"(?<=[.!?])\s+(?=[A-Z\"'‘“])", text)
+    """Naive sentence split on .!? followed by whitespace + capital, quote,
+    backticked identifier/filename, or bold/italic capital start."""
+    return [s for s in re.split(
+        r"(?<=[.!?])\s+(?=[A-Z\"'‘“`]|\*{1,2}[A-Z])", text)
             if s.strip()]
 
 
