@@ -31,7 +31,9 @@ not "what is the CI on the effect?". The CFT interval is around the
 synthetic counterfactual: the test is whether it contains the treated
 unit's observed outcome. A tight rank p with a treated outcome inside the
 interval means the effect is not distinguishable from prediction error under
-CFT's assumptions — a test under rule 8 (report its power), not a correction; a
+CFT's assumptions — a test under rule 8 (report its interval width and
+sensitivity against externally plausible effects, never observed power at the
+observed gap), not a correction; a
 wide interval that still excludes the treated outcome is not. Report the interval alongside the
 rank.
 

@@ -12,11 +12,13 @@ Two uses in this battery:
 1. **The standardized effect size for the practical-magnitude dimension.**
    Pick the index the test dictates from the table below; always state the
    index, the denominator, and the level at which the regressor varies.
-2. **The power/MDE machinery** wherever a stage asks "could this design
-   have detected the effect" — few-cluster checks, the power of a test
-   against the paper's estimate. It does not decide whether a null is
-   informative: that is the equivalence interval against a stated
-   threshold (`fitzgerald_2026_equivalence_testing.md`).
+2. **The power/MDE machinery** wherever a stage asks "what could this
+   design detect" — few-cluster and small-N design diagnostics against
+   externally plausible effect sizes (never observed/post-hoc power
+   evaluated at a study's own point estimate, which adds nothing to its
+   *p*-value). It does not decide whether a null is informative: that is
+   the equivalence interval against a stated threshold
+   (`fitzgerald_2026_equivalence_testing.md`).
 
 ## The four-parameter framework (§1.5, p. 14)
 
@@ -133,9 +135,10 @@ Equivalences and conversions:
   design's index at the level the regressor varies; label index and
   denominator.
 - **`code-and-data` battery — few-cluster / weak-power rows and every null
-  family:** solve the design's MDE at stated power as a design diagnostic;
-  beside it, the equivalence interval and its outer bound for each
-  load-bearing null.
+  family:** solve the design's MDE at stated power against externally
+  plausible effects as a design diagnostic (never observed power at the
+  observed estimate); beside it, the equivalence interval and its outer
+  bound for each load-bearing null.
 - **`review` Rule 8 — informative nulls, ours or the paper's:** decided by
   the equivalence interval against a stated threshold, not by the MDE
   (`fitzgerald_2026_equivalence_testing.md`).

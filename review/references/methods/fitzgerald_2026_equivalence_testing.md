@@ -69,10 +69,11 @@ target until it is sufficient makes the power approach strictly less powerful
 than TOST. One reason is the 4:1 β/α convention: the power approach tolerates four times
 the error on null claims that it tolerates on positive ones.
 
-**Review consequence.** An MDE remains a design diagnostic: whether a test
-could have rejected the paper's estimate (Rule 8's power check), and what a
-design can hope to detect. It never decides whether a null is informative.
-That is decided by the ECI against a stated ROPE, or reported as the ECIOB.
+**Review consequence.** An MDE remains a design diagnostic: what a design or
+reviewer-added test can hope to detect against externally plausible effects
+(never observed/post-hoc power evaluated at an estimate's own point value).
+It never decides whether a null is informative. That is decided by the ECI
+against a stated ROPE, or reported as the ECIOB.
 
 ## 3. Three-sided testing: the verdict has three outcomes (§7.2)
 

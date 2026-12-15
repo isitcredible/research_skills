@@ -18,7 +18,7 @@ Before drafting `claim-ledger.csv`, dispatch a chain-synthesis subagent *(analys
 
 ## Build and test the supportable story
 
-Read `chain-map.md`, `results.csv`, and prior stage reports. Screen rows first: rows still marked `invalid` or `unvalidated` are never test outcomes (verified Rule 6 repairs marked `clean` are usable test outcomes and still routed to `challenge` via `variant_of`); `rebuttal` rows answer only the paper's selected estimate (survival never corroborates, failure counts against); untested margins become explicit ledger rows; overturned scope assumptions trigger re-checks.
+Read `chain-map.md`, `results.csv`, and prior stage reports. Screen rows first: rows still marked `invalid` or `unvalidated` are never test outcomes (verified Rule 6 repairs marked `clean` are usable test outcomes and still routed to `challenge` via `variant_of`); `rebuttal` rows answer only the paper's selected estimate (survival never corroborates, failure counts against; check labels, not just the field — a re-run of the selected estimate is a rebuttal however tagged); untested margins become explicit ledger rows; overturned scope assumptions trigger re-checks.
 
 1. **Decompose drivers** (in `claims-REPORT.md`): functional form, sample/scope, between vs within variation, influential units, timing, placebos, construction seams; include `theory-diagnostics` records for theory/hybrid work. Conclusions resting on `WHIMSICAL` premises support only their minimal repair.
 2. **State the supportable story** per family: who, exposure, mechanism, when, counterfactual, scope, magnitude in outcome units, design-appropriate significance, and Shapley share of total variance. Never import causal nouns from the abstract; averages do not say who carries them (`../references/methods/gelman_hullman_kennedy_2024_causal_quartets.md`).
@@ -27,7 +27,7 @@ Read `chain-map.md`, `results.csv`, and prior stage reports. Screen rows first: 
 
 ## Claim ledger (`analysis/claims/claim-ledger.csv`)
 
-Walk title, abstract, introduction, and conclusion sentence by sentence. Write **one row per distinct load-bearing claim** in `analysis/claims/claim-ledger.csv` (template `../assets/claim-ledger.csv`; do not duplicate the full table inside `claims-REPORT.md`). Restatements share one row with all page locators, strongest wording, and highest centrality. Split a sentence only when it holds at one required inference level and genuinely lacks a valid test at another, or fails on distinct grounds (e.g. error vs reach). No severity here.
+Walk title, abstract, introduction, and conclusion sentence by sentence. Write **one row per distinct load-bearing claim** in `analysis/claims/claim-ledger.csv` (template `../assets/claim-ledger.csv`; do not duplicate the full table inside `claims-REPORT.md`). Restatements share one row with all page locators, strongest wording, and highest centrality. Split a sentence only when it holds at one required inference level and genuinely lacks a valid test at another, or fails on distinct grounds (e.g. error vs reach; two spatial procedures merely disagreeing is not enough to split). No severity here.
 
 **Canonical definitions (bind `claims`, `challenge`, and `verdict`):**
 - **`centrality`:** `headline` (title, abstract, stated contribution), `supporting` (result a headline rests on), `peripheral` (untested implication, policy prescription, framing).

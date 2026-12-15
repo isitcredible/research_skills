@@ -36,9 +36,9 @@ paper:
 > established: the canal parishes were already growing faster before the canals opened.
 
 The review's full statement is `SYNTHESIS.md`, in the review folder. The digest,
-`DIGEST.html`, is a self-contained page of 1,500 to 4,000 words that you can read in a
-sitting or send to someone else. Each issue in it opens by saying what it means for
-the paper's claim, then gives the decisive numbers.
+`DIGEST.html`, is a self-contained page of up to 3,000 words (typically under 2,000) that
+you can read in a sitting or send to someone else. Each issue in it opens by saying what it
+means for the paper's claim, then gives the decisive numbers.
 
 ## How to run it
 
@@ -167,9 +167,9 @@ The audit's replication word rates the review's own evidence, never the paper:
 - `OPEN`: anything else.
 
 **Severity** (in the digest only) tells a reader where to look first:
-- High: a headline or supporting claim is not established.
-- Medium: such a claim holds only in a narrower form, or a peripheral claim is not established.
-- Low: a peripheral claim holds only in a narrower form, or an issue maps to no claim.
+- High: a headline claim is not established on a verified error or core design break (or a data-integrity finding at undisclosed discretion or worse affecting a headline).
+- Medium: a headline claim holds only in a narrower form, or a secondary reach limit on a headline or supporting claim is not established.
+- Low: a supporting claim holds only in a narrower form, a peripheral claim fails or narrows, or an issue maps to no claim.
 
 The digest may depart from this with a stated reason, and orders issues by the logic
 of the case.

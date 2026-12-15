@@ -5,7 +5,7 @@ Design-specific checklist, reporting records, and tested code for small samples,
 ## Small samples and minimum detectable effects — checklist
 
 Core:
-- Minimum detectable effect at conventional power against claimed and plausible effect sizes — underpowered does not mean refuted, and an underpowered null is uninformative; adequate power does not make a null informative either: what a null rules out is its equivalence interval (`../methods/fitzgerald_2026_equivalence_testing.md`, `../claim-grading-cases.md` §5). Hand every design-validity threat (power, identification, isolation, measurement, discriminating power) to `claims` as it appears, not only when the result is a null.
+- Minimum detectable effect at conventional power against externally plausible effect sizes (design diagnostic only — never observed/post-hoc power evaluated at the paper's own observed point estimate) — underpowered does not mean refuted, and an underpowered null is uninformative; adequate power does not make a null informative either: what a null rules out is its equivalence interval (`../methods/fitzgerald_2026_equivalence_testing.md`, `../claim-grading-cases.md` §5). Hand every design-validity threat (power, identification, isolation, measurement, discriminating power) to `claims` as it appears, not only when the result is a null.
 - Lean or bivariate re-tests when saturated controls overfit a small sample.
 - Estimator-specific small-sample standard-error artefacts (for example, quantile-regression SEs at small N).
 

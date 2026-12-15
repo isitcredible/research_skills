@@ -45,10 +45,10 @@ Modes:
         check cannot reach its optional passage scanner, that is not a
         failure since the reader check covers that judgement;
       * something internal would render: a `sources:`,
-        `severity-reason:`, `evidence:`, `verdict:` or `status:` line in
+        `severity-reason:`, `ground:`, `evidence:`, `verdict:` or `status:` line in
         a body or section, or Markdown left as literal text outside code
         (`**`, `__`, a backtick, `](`, `<!--`);
-      * the digest is over 4,000 rendered words excluding References.
+      * the digest is over 3,000 rendered words excluding References.
 
     It prints, without refusing, a NOTE for an accepted file that changed
     since the handoff and for a report file HANDOFF.md does not mention.
@@ -73,6 +73,7 @@ ISSUES.md format (strict — the parser errors, it does not guess):
   ### 1. Short title of the issue
   severity: Medium            # High | Medium | Low
   severity-reason: …          # only when departing from the default — internal
+  ground: error               # optional: error | reach (renders Error | Design & reach)
   category: Data & measurement
   evidence: established       # established|strong|plausible|unresolved — internal
   summary: One crisp sentence (<= 30 words) rendered on the collapsed card.
@@ -120,13 +121,15 @@ except ImportError:
 SEV_RANK = {"critical": 0, "high": 1, "medium": 2, "low": 3}
 SEV_CLASS = {"critical": "sev-critical", "high": "sev-high",
              "medium": "sev-medium", "low": "sev-low"}
+GROUND_LABEL = {"error": ("Error", "gnd-error"),
+                "reach": ("Design & reach", "gnd-reach")}
 EVIDENCE = {"established", "strong", "plausible", "unresolved"}
 CATEGORIES = {"Research design", "Data & measurement", "Statistical inference",
               "Reproducibility", "Framing & claims", "Reporting"}
-KNOWN_FIELDS = {"severity", "severity-reason", "category", "evidence", "summary",
-                "sources"}
+KNOWN_FIELDS = {"severity", "severity-reason", "ground", "category", "evidence",
+                "summary", "sources"}
 # Enum-valued keys may carry a trailing `# comment`, as the template shows.
-COMMENTABLE = {"status", "date", "severity", "category", "evidence"}
+COMMENTABLE = {"status", "date", "severity", "ground", "category", "evidence"}
 TRAIL_COMMENT = re.compile(r"\s+#(\s.*)?$")
 SECTION_CANON = {"summary": "Summary", "assessment": "Assessment",
                  "references": "References"}
@@ -237,6 +240,12 @@ def parse(path):
             die(f"issue #{iss['rank']}: severity {f['severity']!r} — "
                 f"first component must be Critical/High/Medium/Low")
         iss["sev_class"] = SEV_CLASS[sev_key]
+        if "ground" in f:
+            gk = f["ground"].strip().lower()
+            if gk not in GROUND_LABEL:
+                die(f"issue #{iss['rank']}: ground {f['ground']!r} not in "
+                    f"{sorted(GROUND_LABEL)}")
+            iss["ground_label"], iss["ground_class"] = GROUND_LABEL[gk]
         ev = f["evidence"].strip().lower()
         if ev not in EVIDENCE:
             die(f"issue #{iss['rank']}: evidence {f['evidence']!r} not in {sorted(EVIDENCE)}")
@@ -340,7 +349,7 @@ IMPORT_MISSING = ("ModuleNotFoundError", "ImportError")
 FAIL_LINE = re.compile(r"FAIL:|^\s*FAIL\s", re.M)
 # The whole digest, excluding References, must fit in this many rendered
 # words before --finalize will write it.
-WORD_CEILING = 4000
+WORD_CEILING = 3000
 
 
 def sha256_file(path):
@@ -386,7 +395,7 @@ def parse_errata(path):
 
 
 INTERNAL_FIELD = re.compile(
-    r"(?m)^[ \t]*(sources|severity-reason|evidence|verdict|status)[ \t]*:")
+    r"(?m)^[ \t]*(sources|severity-reason|ground|evidence|verdict|status)[ \t]*:")
 SIG_STARS = re.compile(r"(?<=[0-9)%])\*{1,3}")
 STRAY_MARKUP = (("**", "unclosed bold marker or bare star notation (put stars in a code span)"),
                 ("__", "unclosed underscore marker"),
@@ -457,12 +466,12 @@ def digest_warnings(issues, sections):
     warnings = []
     sum_w = _rendered_words(sections.get("Summary", ""))
     asmt_w = _rendered_words(sections.get("Assessment", ""))
-    if sum_w > 350:
+    if sum_w > 280:
         warnings.append(
-            f"## Summary is {sum_w} words (target <= 250)")
-    if asmt_w > 500:
+            f"## Summary is {sum_w} words (target <= 200)")
+    if asmt_w > 350:
         warnings.append(
-            f"## Assessment is {asmt_w} words (target <= 350; avoid "
+            f"## Assessment is {asmt_w} words (target <= 250; avoid "
             "walking through issues again)")
     total = sum_w + asmt_w
     for iss in issues:
@@ -481,8 +490,9 @@ def digest_warnings(issues, sections):
     if total > WORD_CEILING:
         warnings.append(
             f"total rendered prose is {total:,} words excluding References; "
-            f"--finalize refuses over {WORD_CEILING:,} (target 1,500–3,500: "
-            "merge coupled issues, cut repetition and secondary detail)")
+            f"--finalize refuses over {WORD_CEILING:,} (target <= 2,000; "
+            "shorter is better — merge coupled issues, cut repetition and "
+            "secondary detail)")
     return total, warnings
 
 
@@ -706,13 +716,16 @@ def render(meta, issues, sections, md_filename, build=""):
         f = iss["fields"]
         summary = (f'\n    <span class="isum">{esc(f["summary"])}</span>'
                    if f.get("summary") else "")
+        gnd_html = (f'<span class="gnd {iss["ground_class"]}">'
+                    f'{esc(iss["ground_label"])}</span> &middot; '
+                    if iss.get("ground_label") else "")
         chips.append(f"""
 <details class="issue">
 <summary>
   <span class="rank">#{iss['rank']}</span>
   <span class="icol">
     <span class="ititle">{esc(iss['title'])}</span>
-    <span class="imeta"><span class="sev {iss['sev_class']}">{esc(f['severity'])}</span> &middot; {esc(f['category'])}</span>{summary}
+    <span class="imeta"><span class="sev {iss['sev_class']}">{esc(f['severity'])}</span> &middot; {gnd_html}{esc(f['category'])}</span>{summary}
   </span>
 </summary>
 <div class="ibody">
@@ -730,8 +743,12 @@ def render(meta, issues, sections, md_filename, build=""):
         md_parts.append("")
     for iss in issues:
         f = iss["fields"]
+        meta_bits = [f["severity"]]
+        if iss.get("ground_label"):
+            meta_bits.append(iss["ground_label"])
+        meta_bits.append(f["category"])
         md_parts += [f"### {iss['rank']}. {iss['title']}", "",
-                     f"*{f['severity']} · {f['category']}*"]
+                     f"*{' · '.join(meta_bits)}*"]
         if f.get("summary"):
             md_parts += ["", f"*{f['summary']}*"]
         md_parts += ["", iss["body_raw"], ""]
@@ -808,6 +825,10 @@ TEMPLATE = """<!DOCTYPE html>
   .sev-high     { color: #ac6600; }
   .sev-medium   { color: #7a6a00; }
   .sev-low      { color: var(--mut); }
+  .gnd { display: inline-block; padding: 0 5px; border-radius: 3px;
+         font-size: .92em; font-weight: 500; }
+  .gnd-error { background: #fce8e6; color: #a50e0e; }
+  .gnd-reach { background: #eef1f4; color: #3c4043; }
 
   .isum { display: block; color: var(--mut); font-size: .92em;
           font-style: italic; margin-top: 3px; line-height: 1.45; }

@@ -438,8 +438,8 @@ def test_summary_renders_inside_collapsed_summary_tag(tmp_path):
 
 
 def test_digest_warnings_flag_bloat_and_missing_summary():
-    long_high = "word " * 320
-    long_low = "word " * 200
+    long_high = "word " * 250
+    long_low = "word " * 150
     long_sum = "word " * 40
     issues = [
         {"rank": 1, "title": "First", "body_raw": long_high,
@@ -448,12 +448,12 @@ def test_digest_warnings_flag_bloat_and_missing_summary():
          "fields": {"severity": "Low"}},
     ]
     sections = {
-        "Summary": "word " * 380,
-        "Assessment": "word " * 520,
+        "Summary": "word " * 300,
+        "Assessment": "word " * 380,
         "References": "ref " * 3500,  # excluded from prose word count
     }
     total, warns = rd.digest_warnings(issues, sections)
-    assert total < 4000  # References excluded
+    assert total < 3000  # References excluded
     joined = "\n".join(warns)
     assert "## Summary is" in joined
     assert "## Assessment is" in joined
@@ -461,14 +461,14 @@ def test_digest_warnings_flag_bloat_and_missing_summary():
     assert "issue #1 'summary:' is" in joined
     assert "issue #2 omits one-line 'summary:'" in joined
 
-    # Pushing total prose past 4,000 triggers whole-digest warning
+    # Pushing total prose past 3,000 triggers whole-digest warning
     huge_issues = [
         {"rank": k, "title": f"Issue {k}", "body_raw": "word " * 290,
          "fields": {"severity": "High", "summary": "Short one-liner."}}
-        for k in range(1, 16)
+        for k in range(1, 13)
     ]
     total2, warns2 = rd.digest_warnings(huge_issues, {"Summary": "s", "Assessment": "a"})
-    assert total2 > 4000
+    assert total2 > 3000
     assert any("total rendered prose is" in w for w in warns2), warns2
 
 
@@ -609,3 +609,36 @@ def test_check_sources_strips_line_numbers(tmp_path):
     assert missing[0][:2] == (1, "data/missing.csv")
     assert ("data/estimation.csv", "data/estimation.csv") in issues[0]["resolved"]
     assert ("work/logs/run.log", "work/logs/run.log") in issues[0]["resolved"]
+
+
+def test_ground_field_renders_badge_and_md_and_validates(tmp_path):
+    p = tmp_path / "ISSUES.md"
+    p.write_text(
+        "---\npaper: A 2020, \"T\" (J)\nstatus: COMPLETE\n---\n\n"
+        "## Summary\nS.\n\n## Issues\n\n"
+        "### 1. Coding error\nseverity: High\nground: error\ncategory: Data & measurement\n"
+        "evidence: established\nsummary: Inverted weights.\nsources: SYNTHESIS.md\n\nBody 1.\n\n"
+        "### 2. Scope limit\nseverity: Medium\nground: reach\ncategory: Research design\n"
+        "evidence: strong\nsummary: County design.\nsources: SYNTHESIS.md\n\nBody 2.\n\n"
+        "### 3. Legacy omit\nseverity: Low\ncategory: Reporting\n"
+        "evidence: strong\nsummary: Minor slip.\nsources: SYNTHESIS.md\n\nBody 3.\n\n"
+        "## Assessment\nA.\n",
+        encoding="utf-8",
+    )
+    meta, issues, sections = rd.parse(str(p))
+    out_html = rd.render(meta, issues, sections, "DIGEST.md")
+    assert '<span class="gnd gnd-error">Error</span>' in out_html
+    assert '<span class="gnd gnd-reach">Design &amp; reach</span>' in out_html
+    md_line = [ln for ln in out_html.splitlines() if ln.startswith("const DIGEST_MD = ")][0]
+    md_text = json.loads(md_line[len("const DIGEST_MD = "):-1])
+    assert "*High · Error · Data & measurement*" in md_text
+    assert "*Medium · Design & reach · Research design*" in md_text
+    assert "*Low · Reporting*" in md_text
+
+    bad = tmp_path / "BAD.md"
+    bad.write_text(p.read_text(encoding="utf-8").replace("ground: error", "ground: bogus"), encoding="utf-8")
+    with pytest.raises(SystemExit):
+        rd.parse(str(bad))
+
+    probs = rd.render_problems([{"rank": 1, "body_raw": "Text.\n\nground: error\n"}], {"Summary": "S", "Assessment": "A"})
+    assert any("internal field `ground:`" in pr for pr in probs)

@@ -2,7 +2,8 @@
 name: small-n-diagnostics
 description: >-
   Diagnostics for small samples and minimum detectable effects: MDE at
-  conventional power against claimed and plausible effect sizes, lean
+  conventional power against externally plausible effect sizes (never
+  observed/post-hoc power), lean
   re-tests when saturated controls overfit, and estimator-specific
   small-sample artifacts. Invoke from `code-and-data` whenever units or
   clusters are few, or a null carries interpretive weight.
@@ -32,12 +33,17 @@ module, as below.
 
 ## Core checks
 
-- **Minimum detectable effect at conventional power**, computed against
-  both the claimed effect size and the effects the mechanism or the
-  specialist literature makes plausible. State the comparison in the same
-  units as the claim: "this design could detect an effect of X; the
-  plausible effect is Y." Underpowered does not mean refuted — and a null
-  from an underpowered design is uninformative in both directions.
+- **Minimum detectable effect at conventional power (design diagnostic only —
+  never observed power).** Compute the design's MDE (80% power, two-sided
+  $\alpha = 0.05$, from the design's SE and df alone) and compare it only
+  against effects grounded **outside the data** (the specialist literature,
+  mechanism or policy benchmarks, or Cohen's conventions as a labelled last
+  resort — **never** compute observed/post-hoc power at the paper's own
+  observed point estimate, which is just a monotone transform of its *p*-value).
+  State the comparison in the same units as the claim: "this design could detect
+  an effect of X; the plausible effect from [source] is Y." Underpowered does
+  not mean refuted — and a null from an underpowered design is uninformative in
+  both directions.
 - **Equivalence interval for every load-bearing null.** Beside the MDE,
   report the 90% CI (the equivalence interval for a 5% test) at the
   design's inference level and its outer bound in outcome units: the

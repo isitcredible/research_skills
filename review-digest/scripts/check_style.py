@@ -59,7 +59,7 @@ sys.path.insert(0, ENGINE_DIR)
 
 from ai_sweep import internal_lines, load_keeps, kept_keep  # noqa: E402
 
-SKIP_FIELDS = "severity-reason|severity|category|evidence|sources|paper|verdict|status|date"
+SKIP_FIELDS = "severity-reason|severity|ground|category|evidence|sources|paper|verdict|status|date"
 
 # Reproduction/verification lexemes. Verb-only for 'replicat*' so the
 # noun 'replication' (the package, the files) does not flag. Broad on

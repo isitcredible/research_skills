@@ -21,10 +21,15 @@ declares estimates significant when |estimate| > 1.96·s:
   sampling distribution truncated above the significance threshold.
 
 Their `retrodesign()` R function takes (D, s, α, df, n.sims) and returns
-power, Type S rate, and exaggeration ratio. The retrospective use —
-running the *completed* study's own s against a plausible D from outside
-the data — is the review application: the authors' significant estimate
-is not evidence for D.
+power, Type S rate, and exaggeration ratio. The review application is
+**design analysis**, not observed/post-hoc power: pair the completed
+study's SE s **only** with a plausible true effect D fixed from outside
+the data (specialist literature, mechanism/policy benchmark, or stated
+grid — **never** the study's own observed point estimate, which produces
+circular post-hoc power). Label the output as a Gelman–Carlin Type S/M
+design analysis (exaggeration risk at externally plausible D), not
+"retrospective power"; if no external benchmark D exists, report the
+design MDE and 95%/90% intervals instead of inventing one.
 
 ## Benchmarks
 
@@ -43,8 +48,8 @@ is not evidence for D.
 - `code-and-data` (selection-on-significance
   inflation): the formal machinery behind "a significant estimate from a
   noisy design is biased upward in expectation." The MDE comparison the
-  check asks for is a retrospective Type M calculation against a
-  plausible D.
+  check asks for is a Gelman–Carlin Type M design analysis against an
+  externally grounded plausible D (never the paper's observed estimate).
 - The **Edlin factor** the same check names is Aaron Edlin's informal
   heuristic — reported effect ÷ largest plausible effect; no published
   paper. Its sources are Gelman's blog posts ("How large is the

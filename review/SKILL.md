@@ -7,7 +7,7 @@ description: >-
   context, and records what the evidence establishes claim by claim. Use when asked
   to review a paper, audit a draft, or start a replication.
 metadata:
-  version: "0.9.13"
+  version: "0.9.14"
 ---
 
 # Review
@@ -36,9 +36,9 @@ Establishes what an academic paper's evidence supports, claim by claim. Inputs: 
    - *Unverifiable as published* (`unverifiable`): undeposited materials — a finding against the paper, not `INTERIM`.
    - `unverified-here`: source unobtainable after every route or waived by the operator — review caveat only, not a finding or `INTERIM` once waived.
 8. **Two-sided evidentiary bar.** Evidence for and against meets the same bar; tests that cannot fail support nothing. State precision at the design's required inference level.
-   - **Power and nulls:** Simulate power against the paper's estimate when no formula exists; low-power non-rejection says nothing. Nulls rule out only values outside their 90% equivalence interval (never MDE ranges) and show negligibility only inside a pre-specified threshold (`references/claim-grading-cases.md` §5).
+   - **Power, precision, and nulls:** Never compute observed (post-hoc) power — power evaluated at an estimator's own observed point estimate and SE is a monotone transform of its *p*-value and adds nothing. Judge whether a reviewer-added test is uninformative by its 95% CI overlap with the baseline, SE inflation, or (for non-Wald tests) its design MDE / simulated power over externally grounded plausible effects (`references/construction-validity.md`); low-power non-rejection says nothing. Nulls rule out only values outside their 90% equivalence interval (never MDE ranges) and show negligibility only inside a threshold fixed before results, a cost–benefit break-even, or an external benchmark (`references/claim-grading-cases.md` §5).
    - **Weak identification:** A two-sided unbounded weak-IV-robust set, or insignificant first stage at the deciding level, establishes neither magnitude nor causal sign (at most reduced form remains).
-   - **Exemptions:** Corrections of the paper's own estimand (bug fixes or required inference with unchanged sample/controls) keep only the support the corrected estimate gives, regardless of power.
+   - **Exemptions:** Corrections of the paper's own estimand (bug fixes, the paper's printed method as written, or required inference with unchanged sample/controls) keep only the support the corrected estimate gives, regardless of power.
    - **Inference charges & scope:** Quantify inference flaws with re-estimated SE ratios and significance shifts (or design effects at a stated ICC without data). SEs cover sampling error only; name dominant measurement or specification error.
    - **Design & disclosures:** Use the specification the design's literature requires. Engage stated author justifications on their own terms; check print–code mismatches against disclosures and quantify them on printed cells before counting against claims.
 9. **Few clusters or shocks.** Lead with cluster jackknife (`CV3`, re-fitting controls and non-cluster FEs inside each leave-out), then `WCR-S` beside `WCR-C` (never bare `WCR-C`), and randomization inference for few treated clusters or shift-share shocks (`references/designs/few-clusters.md`, `references/construction-validity.md`; enforced by `scripts/check_inference.py`).

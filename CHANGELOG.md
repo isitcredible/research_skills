@@ -7,6 +7,51 @@ changed, newest first. The three skills share one version. Earlier entries (thro
 
 Below 1.0 any release may change what the skills require of a run.
 
+## 0.9.14 — 2026-12-15
+
+Banned observed (post-hoc) power across `review`, restored methodological and
+operational guardrails dropped during the `0.9.13` compression, tightened
+`review-digest` length and readability, and added battery proportionality.
+
+- **Banned observed (post-hoc) power and aligned design-power rules.** Replaced
+  Rule 8's *"simulate power against the paper's estimate"* wording across
+  `review/SKILL.md`, `code-and-data`, `challenge`, `small-n-diagnostics`,
+  `synthetic-control-diagnostics`, `construction-validity.md`, `design-matrix.md`,
+  `few-clusters.md`, and the Cohen, Fitzgerald, Gelman–Carlin, and
+  Cattaneo–Feng–Titiunik cribs. Agents are now explicitly barred from evaluating
+  power at an estimator's own observed point estimate and SE (a monotone
+  transform of its *p*-value). Reviewer-added tests are checked for
+  uninformativeness via 95 per cent CI overlap, SE inflation, or (for non-Wald
+  tests) design MDE / simulated power over externally grounded plausible effects.
+  Re-linked `gelman_carlin_2014_type_ms.md` from `code-and-data/SKILL.md` and
+  `design-matrix.md`, requiring external benchmarks only and clear labelling as
+  Gelman–Carlin Type S/M design analysis rather than "retrospective power".
+- **Restored guardrails dropped in the `0.9.13` compression.** Restored the
+  data-audit evidence-ladder safeguards in `code-and-data` and `verdict` (rung-1
+  cap on unexplained anomalies lacking their source, ruling out version
+  differences, OCR, and reviewer bugs before rungs 4–5, coding-range
+  interpretations, `INTERNAL_ONLY` scope warning, and treating a printed method
+  contradicted by deposited data as rung 2); Rule 8's equivalence-threshold
+  sources (pre-results, break-even, or external benchmark) and printed-method
+  exemption; manifest `validity` rules (including degenerate-inference
+  corrections) in `code-and-data` and `audit-review`; the single-factor
+  Shapley/LMG $\eta^2$ carve-out in `code-and-data` and `design-matrix.md`;
+  equivalence symmetry, baseline-covering CI burden, and weak-IV inverted-bounds
+  decoding in `challenge`; `rebuttal` label-checking and spatial sentence-split
+  guidance in `claims`; anti-gaming and `HANDOFF.md` `## excluded` dispositions
+  in `audit-review`; and upstream-file protection, report-sourced numbers, and
+  `evidence:` level definitions in `review-digest`.
+- **Tighter, more readable digests and battery proportionality.** Removed the
+  1,500-word digest floor in `review-digest` (target `<= 2,000` words;
+  `render_digest.py --finalize` ceiling lowered from 4,000 to 3,000 words with
+  tighter Summary/Assessment targets), calibrated severity defaults toward 1–4
+  `High` issues, added an optional `ground: error|reach` badge (`Error` /
+  `Design & reach`) across `render_digest.py`, `check_facts.py`, and
+  `check_style.py`, adopted verdict-tagged headline summary bullets, brief
+  clearly introduced tables when clearer than prose, and a ban on backticked
+  ordinary numbers, and added a proportionality rule to `code-and-data/SKILL.md`
+  to avoid redundant permutations once an upstream defect settles an estimand.
+
 ## 0.9.13 — 2026-12-13
 
 Major simplification across all three skills: retired brittle compliance-paperwork

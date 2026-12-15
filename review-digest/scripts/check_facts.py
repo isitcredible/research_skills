@@ -103,7 +103,7 @@ REF_WORDS = re.compile(
     r"(Table|Tables|Figure|Fig\.?|Equation|Eq\.?|Section|§|Appendix|"
     r"footnote|p\.|page|pp\.|No\.|#|Step)\s*$", re.I)
 FIELD_RE = re.compile(
-    r"^(severity-reason|severity|category|evidence|sources|paper|verdict|status|date)\s*:", re.I)
+    r"^(severity-reason|severity|ground|category|evidence|sources|paper|verdict|status|date)\s*:", re.I)
 QUOTE_CHARS = '"“”'
 # The review's own prose — never a primary source for a quotation.
 # fnmatch '*' crosses '/', so 'analysis/*' covers analysis/** and 'work/*' covers

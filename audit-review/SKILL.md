@@ -7,7 +7,7 @@ description: >-
   correction a verdict rests on goes back to the review. Use after a review or to
   add new evidence to a finished review.
 metadata:
-  version: "0.9.13"
+  version: "0.9.14"
 ---
 
 # Audit a review
@@ -27,7 +27,7 @@ Checks a completed `review` run for completeness and mechanical accuracy, fixes 
 
 Fix gaps by doing missing work, never listing them open:
 - **Stages & artifacts:** confirm all four stage reports, `SYNTHESIS.md`, and required files (`drift-table.md`, `robustness-claims.csv`, `formula-map.csv`, `battery-manifest.csv`, `results.csv`, `source-coverage.csv`, `module-walk.md`, fired module reports, `chain-map.md`, `claim-ledger.csv`, two-sided `challenge-REPORT*.md`). Rebuild missing items now.
-- **Consistency & inference:** run `check_manifest.py --root <job>` and `check_inference.py --root <job>` (`<review skill>/scripts/`). Fix inference failures by running the valid estimator and restating rows (recomputed historical scripts may be listed in `inference-superseded.csv`: `path,reason,replaced_by`).
+- **Consistency & inference:** run `check_manifest.py --root <job>` and `check_inference.py --root <job>` (`<review skill>/scripts/`). Fix inference failures by running the valid estimator and restating rows — never tag a call as robustness just to clear the check (recomputed historical scripts may be listed in `inference-superseded.csv`: `path,reason,replaced_by`).
 - **Printed surface & deposit:** run `<audit-review skill>/scripts/check_coverage.py --root <job>`. Fix each failure by deriving the row, proving `BLOCKED`, or recording a reasoned ruling/waiver in `coverage-na.csv` (`ref,reason`). Manually verify untagged display equations against `formula-map.csv` and prose-only exhibit warnings against ledger rows.
 - **Challenge fixes & claims:** fold `challenge` `ADD`/`WRONG`/`STANDS WITH CHANGES` ledger fixes into Step 3. Have a worker re-read abstract, introduction, and conclusion so every distinct load-bearing claim maps to `claim-ledger.csv` (restatements add pages; genuinely missing claims are added).
 - **Gaps & version:** every `BLOCKED`/`NOT_RUN`/absent claim carries concrete proof (file, error, or `listing:` path); run feasible verdict-bearing gaps now. Findings must rest on the published version (except drift rows).
@@ -38,7 +38,7 @@ Work highest-consequence findings first (cases: `references/audit-cases.md`):
 a. **Re-run** scripts load-bearing findings rest on; widen on any discrepancy.
 b. **Check print:** verify numbers, quotations, pages, and specification attributions against the printed article and code (`file:line`), checking author disclosures/errata first.
 c. **Check rows & traps:** confirm cited numbers match the claim's sample/estimator/SEs, checking packaged-command traps (`../review/references/construction-validity.md`, `check_inference.py --help`) and Shapley $\div$ total SS.
-d. **Follow consequences:** anomalies name affected claims; failed shared inputs withdraw dependents; corrected ones re-run through all dependent families.
+d. **Follow consequences:** anomalies name affected claims; failed shared inputs withdraw dependents; corrected ones re-run through all dependent families; filing a variant of the paper's documented method as `invalid` rather than a measured discrepancy is the same failure.
 e. **Trace every number** to a script and log in the job folder.
 f. **Check prose discipline in `SYNTHESIS.md`:** confirm universal/directional claims match a full signed table beside them, and no non-correction variant flagged for SE inflation, baseline-covering CI, or wide-CI collapse is called "collapsing", "breaking", or "refuted".
 
@@ -58,7 +58,7 @@ Set `Replication:` under `SYNTHESIS.md`'s `## Status` (`TRUSTWORTHY`: all load-b
 
 ## 6. Handoff
 
-Resolve any open `ERRATA.md` items (carrying `finding-bearing: no` slips upstream; closing each with `status: closed`, `resolution:`). Write `HANDOFF.md`: `status:` (`COMPLETE` only with `## conflicts: none` and no unfinished/provisional rows, else `INTERIM`/`BLOCKED` with `# reason`), `audit:` date, `## inputs` (accepted evidence paths; folders cover descendants minus excluded), `## primaries` (article, appendix, `review/extracts/`, working papers, deposit), `## excluded` (`path | disposition | evidence`), `## conflicts` (`none` or finding-bearing conflicts). Run `<review-digest skill>/scripts/build_manifest.py HANDOFF.md`, then send the plain final message.
+Resolve any open `ERRATA.md` items (carrying `finding-bearing: no` slips upstream; closing each with `status: closed`, `resolution:`). Write `HANDOFF.md`: `status:` (`COMPLETE` only with `## conflicts: none` and no unfinished/provisional rows, else `INTERIM`/`BLOCKED` with `# reason`), `audit:` date, `## inputs` (accepted evidence paths; folders cover descendants minus excluded), `## primaries` (article, appendix, `review/extracts/`, working papers, deposit), `## excluded` (`path | disposition | evidence`, where `disposition` ∈ {`superseded`, `withdrawn`, `exploratory`, `unresolved`, `not-evidence`}; `unresolved` bars `COMPLETE`), `## conflicts` (`none` or finding-bearing conflicts). Run `<review-digest skill>/scripts/build_manifest.py HANDOFF.md`, then send the plain final message.
 
 ## Short path for new evidence
 
