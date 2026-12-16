@@ -189,3 +189,6 @@ python3 -m pytest -q -p no:cacheprovider review/scripts/tests review/assets/test
 ## Licence
 
 MIT. Copyright (c) 2026 The Catalogue of Errors Ltd ([isitcredible.com](https://isitcredible.com)).
+
+Other MIT-licensed projects working on replication, paper-error checking and
+research integrity are listed in [PEER_PROJECTS.md](PEER_PROJECTS.md).
