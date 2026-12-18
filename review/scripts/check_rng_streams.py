@@ -23,16 +23,28 @@ Built-in generators (validated bit-exactly in Python/NumPy):
   - r_mt:rnorm            (R set.seed MT19937 Inversion rnorm)
   - stata_mt64:runiform   (Stata 14+ mt64 runiform; launch seed 123456789)
   - stata_mt64:invnormal  (Stata 14+ mt64 invnormal(runiform()))
+  - stata_mt64:rnormal    (Stata 14+ mt64 rnormal(); native Knuth Alg. M / Walker alias table)
   - stata_kiss32:runiform (Stata <=13 kiss32 runiform; launch seed 123456789)
   - stata_kiss32:invnormal(Stata <=13 kiss32 invnormal(runiform()))
 
-Optional deep external scanner:
+Optional deep external scanner and pre-exported streams:
   If the environment variable RNG_SCANNER names an executable (for example an
   installed deep index scanner covering additional seeds, Excel/SPSS, MATLAB
-  randn, Stata rnormal, and PDF vector plots), this script invokes it unless
-  --no-external is given. Optional pre-exported MATLAB randn streams are also
+  randn, Stata kiss32 rnormal, and PDF vector plots), this script invokes it
+  unless --no-external is given. Optional pre-exported MATLAB randn streams are
   loaded when RNGDETECT_MATLAB_EXPORT points to a directory with seeds.txt and
-  randn.bin.
+  randn.bin. Optional pre-exported Stata kiss32 rnormal() streams are loaded
+  when RNGDETECT_STATA_EXPORT points to a directory with seeds.txt and
+  rnormal_kiss32.bin (or rnormal_kiss32_part*.dta).
+
+Attribution:
+  The Stata PRNG implementations (mt64 runiform(), mt64 rnormal() /
+  rnormal_from_raw, kiss32 runiform(), and the RNGDETECT_STATA_EXPORT loader
+  format) are adapted from Dan Elton and the Metascience Observatory's
+  `rngdetect` (`rngdetect/generators/stata.py`, commit 9dc566d, Apache-2.0):
+  https://github.com/The-Metascience-Observatory/metascience-observatory-rng-detector
+  See ../THIRD_PARTY_NOTICES.md for the upstream NOTICE, change summary, and
+  full Apache License 2.0 text.
 
 Usage:
   python3 check_rng_streams.py <path> [<path> ...]
@@ -131,7 +143,9 @@ def _inv_normal(u: np.ndarray) -> np.ndarray:
         return ndtri(u_clipped)
     except ImportError:
         inv = _NORMAL_DIST.inv_cdf
-        return np.fromiter((inv(float(x)) for x in u_clipped), dtype=np.float64, count=len(u_clipped))
+        flat = u_clipped.ravel()
+        out = np.fromiter((inv(float(x)) for x in flat), dtype=np.float64, count=flat.size)
+        return out.reshape(u_clipped.shape)
 
 
 def _r_rnorm(seed: int, length: int) -> np.ndarray:
@@ -141,65 +155,236 @@ def _r_rnorm(seed: int, length: int) -> np.ndarray:
     return _inv_normal(p)
 
 
+# ---------------------------------------------------------------------------
+# Stata PRNG generators (mt64 and kiss32)
+#
+# Adapted from `rngdetect/generators/stata.py` (commit 9dc566d, 2026-12-17) in:
+#   Dan Elton and the Metascience Observatory contributors, `rngdetect`
+#   https://github.com/The-Metascience-Observatory/metascience-observatory-rng-detector
+#   Copyright 2026 Dan Elton and the Metascience Observatory contributors
+#   Licensed under the Apache License, Version 2.0 (see ../THIRD_PARTY_NOTICES.md).
+#
+# Modifications for check_rng_streams.py:
+#   - Wrapped vectorized mt64/kiss32 functions with single-seed and StreamBank
+#     batch adapters and empty-seed guards.
+#   - Added read-only RNGDETECT_STATA_EXPORT loader for kiss32 rnormal()
+#     (memmap of rnormal_kiss32.bin or in-memory read of rnormal_kiss32_part*.dta).
+# ---------------------------------------------------------------------------
+
+STATA_LAUNCH_SEED = 123456789
+STATA_MAX_SEED = 2**31 - 1
 _U64 = np.uint64
 _MT64_NN, _MT64_MM = 312, 156
 _MT64_A = _U64(0xB5026F5AA96619E9)
 _MT64_UM, _MT64_LM = _U64(0xFFFFFFFF80000000), _U64(0x7FFFFFFF)
+_RNORMAL_H, _RNORMAL_TAIL = 0.125, 3.875        # cell width; tail starts after 31 cells
+_RNORMAL_WEDGE, _RNORMAL_TAIL_CODE = 100, 200   # outcome codes above the 31 rectangle cells
+_RNORMAL_TABLES = None
 
 
-def _stata_mt64_uniform(seed: int, length: int) -> np.ndarray:
-    """Stata 14+ default mt64 runiform() (top 53 bits * 2^-53)."""
-    mt = np.empty(_MT64_NN, dtype=_U64)
-    mt[0] = _U64(int(seed) & 0xFFFFFFFFFFFFFFFF)
+def _mt64_init(seeds: np.ndarray) -> np.ndarray:
+    mt = np.empty((len(seeds), _MT64_NN), dtype=_U64)
+    mt[:, 0] = seeds.astype(_U64)
     mul = _U64(6364136223846793005)
     with np.errstate(over="ignore"):
         for i in range(1, _MT64_NN):
-            p = mt[i - 1]
-            mt[i] = mul * (p ^ (p >> _U64(62))) + _U64(i)
-    out = np.empty(length, dtype=np.float64)
-    pos = 0
-    while pos < length:
-        for i in range(_MT64_NN - _MT64_MM):
-            y = (mt[i] & _MT64_UM) | (mt[i + 1] & _MT64_LM)
-            mt[i] = mt[i + _MT64_MM] ^ (y >> _U64(1)) ^ (_MT64_A if (y & _U64(1)) else _U64(0))
-        for i in range(_MT64_NN - _MT64_MM, _MT64_NN - 1):
-            y = (mt[i] & _MT64_UM) | (mt[i + 1] & _MT64_LM)
-            mt[i] = mt[i + _MT64_MM - _MT64_NN] ^ (y >> _U64(1)) ^ (_MT64_A if (y & _U64(1)) else _U64(0))
-        y = (mt[_MT64_NN - 1] & _MT64_UM) | (mt[0] & _MT64_LM)
-        mt[_MT64_NN - 1] = mt[_MT64_MM - 1] ^ (y >> _U64(1)) ^ (_MT64_A if (y & _U64(1)) else _U64(0))
-        take = min(_MT64_NN, length - pos)
-        x = mt[:take].copy()
-        x ^= (x >> _U64(29)) & _U64(0x5555555555555555)
-        x ^= (x << _U64(17)) & _U64(0x71D67FFFEDA60000)
-        x ^= (x << _U64(37)) & _U64(0xFFF7EEE000000000)
-        x ^= (x >> _U64(43))
-        out[pos:pos + take] = (x >> _U64(11)).astype(np.float64) * (2.0 ** -53)
-        pos += take
+            p = mt[:, i - 1]
+            mt[:, i] = mul * (p ^ (p >> _U64(62))) + _U64(i)
+    return mt
+
+
+def _mt64_mag(y: np.ndarray) -> np.ndarray:
+    return np.where((y & _U64(1)).astype(bool), _MT64_A, _U64(0))
+
+
+def _mt64_twist(mt: np.ndarray) -> None:
+    n, m = _MT64_NN, _MT64_MM
+    y = (mt[:, :n - m] & _MT64_UM) | (mt[:, 1:n - m + 1] & _MT64_LM)
+    mt[:, :n - m] = mt[:, m:] ^ (y >> _U64(1)) ^ _mt64_mag(y)
+    y = (mt[:, n - m:n - 1] & _MT64_UM) | (mt[:, n - m + 1:n] & _MT64_LM)
+    mt[:, n - m:n - 1] = mt[:, :m - 1] ^ (y >> _U64(1)) ^ _mt64_mag(y)
+    y = (mt[:, n - 1] & _MT64_UM) | (mt[:, 0] & _MT64_LM)
+    mt[:, n - 1] = mt[:, m - 1] ^ (y >> _U64(1)) ^ _mt64_mag(y)
+
+
+def _mt64_temper(x: np.ndarray) -> np.ndarray:
+    x = x ^ ((x >> _U64(29)) & _U64(0x5555555555555555))
+    x = x ^ ((x << _U64(17)) & _U64(0x71D67FFFEDA60000))
+    x = x ^ ((x << _U64(37)) & _U64(0xFFF7EEE000000000))
+    return x ^ (x >> _U64(43))
+
+
+def stata_mt64_raw(seeds, length: int) -> np.ndarray:
+    """Raw 64-bit MT19937-64 outputs after Stata `set seed s`, one row per seed."""
+    seeds_arr = np.asarray(seeds, dtype=np.int64)
+    if seeds_arr.size == 0:
+        return np.empty((0, length), dtype=_U64)
+    mt = _mt64_init(seeds_arr)
+    out = np.empty((len(seeds_arr), length), dtype=_U64)
+    for k in range(0, length, _MT64_NN):
+        _mt64_twist(mt)
+        take = min(_MT64_NN, length - k)
+        out[:, k:k + take] = _mt64_temper(mt[:, :take])
+    return out
+
+
+def _stata_mt64_u(raw: np.ndarray) -> np.ndarray:
+    """Stata 14+ mt64 runiform(): top 53 bits with lowest bit set, times 2^-53 (always odd)."""
+    return ((raw >> _U64(11)) | _U64(1)).astype(np.float64) * (2.0 ** -53)
+
+
+def stata_mt64_uniform(seeds, length: int) -> np.ndarray:
+    """Vectorized Stata 14+ mt64 runiform() streams, one row per seed."""
+    return _stata_mt64_u(stata_mt64_raw(seeds, length))
+
+
+def _stata_rnormal_tables():
+    """64-bucket Walker alias table for Stata 14+ mt64 rnormal() (Knuth's Algorithm M,
+    31 rectangle cells of width 1/8, 31 wedges, and tail > 3.875)."""
+    phi2 = lambda x: 2.0 * math.exp(-x * x / 2.0) / math.sqrt(2.0 * math.pi)
+    sf2 = lambda x: math.erfc(x / math.sqrt(2.0))
+    rect = [_RNORMAL_H * phi2((i + 1) * _RNORMAL_H) for i in range(31)]
+    wedge = [sf2(i * _RNORMAL_H) - sf2((i + 1) * _RNORMAL_H) - rect[i] for i in range(31)]
+    a = np.zeros(64, dtype=np.int64)
+    b = np.zeros(64, dtype=np.int64)
+    t = np.ones(64, dtype=np.float64)
+    a[15] = b[15] = 14
+    for k in range(1, 15):
+        a[k], b[k] = k - 1, k
+    for k in range(16, 32):
+        a[k], t[k] = k - 1, 64.0 * rect[k - 1]
+    for k in range(32, 63):
+        a[k], t[k] = _RNORMAL_WEDGE + k - 32, 64.0 * wedge[k - 32]
+    a[63], t[63] = _RNORMAL_TAIL_CODE, 64.0 * sf2(_RNORMAL_TAIL)
+    b[16:] = [
+        1, 1, 1, 2, 2, 3, 3, 5, 5, 7, 8, 8, 9, 10, 11, 12,
+        0, 1, 2, 3, 0, 1, 4, 2, 5, 3, 0, 1, 4, 6, 2, 5,
+        3, 7, 0, 1, 4, 6, 2, 8, 5, 3, 7, 9, 0, 1, 4, 6,
+    ]
+    share = np.zeros(31, dtype=np.float64)
+    for k in range(16, 64):
+        share[b[k]] += 1.0 - t[k]
+    share[0] += 1.0
+    share[14] += 1.0
+    for k in range(1, 15):
+        t[k] = 64.0 * rect[k - 1] - share[k - 1]
+        share[k] += 1.0 - t[k]
+    e = np.array([
+        1.0 / ((c + 1) * _RNORMAL_H * _RNORMAL_H) if c < 8
+        else 1.0 / math.expm1((((c + 1) * _RNORMAL_H) ** 2 - (c * _RNORMAL_H) ** 2) / 2.0)
+        for c in range(31)
+    ], dtype=np.float64)
+    return a, b, t, e
+
+
+def rnormal_from_raw(raw: np.ndarray, n: int, start: int = 0) -> tuple[np.ndarray, np.ndarray]:
+    """Generate `n` Stata mt64 rnormal() draws per row of 64-bit outputs `raw`,
+    starting at raw output index `start`. Returns (draws, raw_words_used)."""
+    global _RNORMAL_TABLES
+    if _RNORMAL_TABLES is None:
+        _RNORMAL_TABLES = _stata_rnormal_tables()
+    if len(raw) == 0:
+        return np.empty((0, n), dtype=np.float64), np.empty(0, dtype=np.int64)
+    A, B, T, E = _RNORMAL_TABLES
+    rows = np.arange(len(raw))
+    width = raw.shape[1]
+    p = np.full(len(raw), start, dtype=np.int64)
+    out = np.empty((len(raw), n), dtype=np.float64)
+
+    for k in range(n):
+        if int(p.max()) + 3 > width:
+            raise ValueError("not enough 64-bit outputs for the requested rnormal() draws")
+        neg = (raw[rows, p] >> _U64(63)).astype(bool)
+        bk = (_stata_mt64_u(raw[rows, p + 1]) * 64.0).astype(np.int64)
+        u3 = _stata_mt64_u(raw[rows, p + 2])
+        p += 3
+        t = T[bk]
+        low = u3 < t
+        with np.errstate(divide="ignore", invalid="ignore"):
+            x = np.where(low, (A[bk] + u3 / t) * _RNORMAL_H, (B[bk] + (u3 - t) / (1.0 - t)) * _RNORMAL_H)
+        todo = np.flatnonzero(low & (A[bk] >= _RNORMAL_WEDGE))
+        while len(todo):
+            if int(p[todo].max()) + 2 > width:
+                raise ValueError("not enough 64-bit outputs for the requested rnormal() draws")
+            a1 = _stata_mt64_u(raw[todo, p[todo]])
+            a2 = _stata_mt64_u(raw[todo, p[todo] + 1])
+            p[todo] += 2
+            code = A[bk[todo]]
+            tail = code == _RNORMAL_TAIL_CODE
+            c = np.where(tail, 0, code - _RNORMAL_WEDGE)
+            lo, hi = np.minimum(a1, a2), np.maximum(a1, a2)
+            xw = (c + lo) * _RNORMAL_H
+            s = (c + 1) * _RNORMAL_H
+            ok_w = hi - lo <= E[c] * np.expm1((s * s - xw * xw) / 2.0)
+            xt = np.sqrt(_RNORMAL_TAIL * _RNORMAL_TAIL - 2.0 * np.log(a2))
+            ok_t = a1 * xt < _RNORMAL_TAIL
+            ok = np.where(tail, ok_t, ok_w)
+            x[todo[ok]] = np.where(tail, xt, xw)[ok]
+            todo = todo[~ok]
+        out[:, k] = np.where(neg, -x, x)
+    return out, p - start
+
+
+def stata_mt64_rnormal(seeds, length: int) -> np.ndarray:
+    """Vectorized Stata 14+ mt64 rnormal() streams after `set seed s`, one row per seed."""
+    seeds_arr = np.asarray(seeds, dtype=np.int64)
+    if seeds_arr.size == 0:
+        return np.empty((0, length), dtype=np.float64)
+    words = int(length * 3.2) + 600
+    while True:
+        try:
+            return rnormal_from_raw(stata_mt64_raw(seeds_arr, words), length)[0]
+        except ValueError:
+            words = int(words * 1.1) + 600
+
+
+def _stata_mt64_uniform(seed: int, length: int) -> np.ndarray:
+    """Stata 14+ default mt64 runiform() (single-seed wrapper)."""
+    return stata_mt64_uniform([int(seed)], length)[0]
+
+
+def _stata_mt64_rnormal(seed: int, length: int) -> np.ndarray:
+    """Stata 14+ default mt64 rnormal() (single-seed wrapper)."""
+    return stata_mt64_rnormal([int(seed)], length)[0]
+
+
+def _stata_kiss32_raw(seeds: np.ndarray, length: int) -> np.ndarray:
+    m32 = _U64(0xFFFFFFFF)
+    x = seeds.astype(_U64) & m32
+    y = np.full_like(x, 521288629)
+    z = np.full_like(x, 362436069)
+    w = np.full_like(x, 2262615)
+    out = np.empty((len(seeds), length), dtype=_U64)
+    for k in range(length):
+        x = (_U64(69069) * x + _U64(1234567)) & m32
+        y = y ^ ((y << _U64(13)) & m32)
+        y = y ^ (y >> _U64(17))
+        y = y ^ ((y << _U64(5)) & m32)
+        z = _U64(65184) * (z & _U64(0xFFFF)) + (z >> _U64(16))
+        w = _U64(63663) * (w & _U64(0xFFFF)) + (w >> _U64(16))
+        out[:, k] = (x + y + z + ((w << _U64(16)) & m32)) & m32
+    return out
+
+
+def stata_kiss32_uniform(seeds, length: int) -> np.ndarray:
+    """Vectorized Stata <=13 kiss32 runiform() (launch seed 123456789 skips 0; others skip 100)."""
+    seeds_arr = np.asarray(seeds, dtype=np.int64)
+    if seeds_arr.size == 0:
+        return np.empty((0, length), dtype=np.float64)
+    extra = 16
+    raw = _stata_kiss32_raw(seeds_arr, 100 + length + extra)
+    out = np.empty((len(seeds_arr), length), dtype=np.float64)
+    scale = 2.0 ** -32
+    for i, s in enumerate(seeds_arr):
+        r = raw[i, 0 if int(s) == STATA_LAUNCH_SEED else 100:]
+        r = r[r != 0][:length]
+        out[i] = r.astype(np.float64) * scale
     return out
 
 
 def _stata_kiss32_uniform(seed: int, length: int) -> np.ndarray:
-    """Stata <=13 kiss32 runiform() (launch seed 123456789 skips 0; others skip 100)."""
-    m32 = 0xFFFFFFFF
-    x, y, z, w = int(seed) & m32, 521288629, 362436069, 2262615
-    skip = 0 if int(seed) == 123456789 else 100
-    out = np.empty(length, dtype=np.float64)
-    got = 0
-    step = 0
-    scale = 2.0 ** -32
-    while got < length:
-        x = (69069 * x + 1234567) & m32
-        y ^= (y << 13) & m32
-        y ^= (y >> 17)
-        y ^= (y << 5) & m32
-        z = 65184 * (z & 0xFFFF) + (z >> 16)
-        w = 63663 * (w & 0xFFFF) + (w >> 16)
-        r = (x + y + z + ((w << 16) & m32)) & m32
-        step += 1
-        if step > skip and r != 0:
-            out[got] = r * scale
-            got += 1
-    return out
+    """Stata <=13 kiss32 runiform() (single-seed wrapper)."""
+    return stata_kiss32_uniform([int(seed)], length)[0]
 
 
 def _load_optional_matlab_randn(seeds: tuple[int, ...], length: int) -> dict[int, np.ndarray]:
@@ -213,6 +398,8 @@ def _load_optional_matlab_randn(seeds: tuple[int, ...], length: int) -> dict[int
         return {}
     try:
         have = [int(s) for s in seeds_f.read_text().split()]
+        if not have:
+            return {}
         arr = np.memmap(data_f, dtype="<f8", mode="r")
         stride = arr.size // len(have)
         if stride * len(have) != arr.size or stride < 10:
@@ -225,8 +412,74 @@ def _load_optional_matlab_randn(seeds: tuple[int, ...], length: int) -> dict[int
             if s in idx:
                 out[s] = np.asarray(mat[idx[s], :take], dtype=np.float64)
         return out
-    except OSError:
+    except (OSError, ValueError):
         return {}
+
+
+def _load_optional_stata_kiss32_rnormal(seeds: tuple[int, ...], length: int) -> dict[int, np.ndarray]:
+    """Load pre-exported Stata kiss32 rnormal() streams if RNGDETECT_STATA_EXPORT is set.
+
+    Reads rnormal_kiss32.bin (float64 little-endian, matching rngdetect's export
+    layout) or falls back to reading rnormal_kiss32_part*.dta in memory without
+    writing into the export directory.
+    """
+    env = os.environ.get("RNGDETECT_STATA_EXPORT")
+    if not env:
+        return {}
+    d = Path(env).expanduser()
+    seeds_f = d / "seeds.txt"
+    if not seeds_f.is_file():
+        return {}
+    try:
+        have = [int(s) for s in seeds_f.read_text().split()]
+    except (OSError, ValueError):
+        return {}
+    if not have:
+        return {}
+    idx = {s: i for i, s in enumerate(have)}
+    wanted = [s for s in seeds if s in idx and 0 <= s <= STATA_MAX_SEED]
+    if not wanted:
+        return {}
+
+    bin_f = d / "rnormal_kiss32.bin"
+    if bin_f.is_file():
+        try:
+            arr = np.memmap(bin_f, dtype="<f8", mode="r")
+            stride = arr.size // len(have)
+            if stride * len(have) != arr.size or stride < 10:
+                return {}
+            mat = arr.reshape(len(have), stride)
+            take = min(length, stride)
+            return {s: np.asarray(mat[idx[s], :take], dtype=np.float64) for s in wanted}
+        except (OSError, ValueError):
+            return {}
+
+    # Read-only fallback: extract requested z<k> columns from rnormal_kiss32_part*.dta
+    parts = sorted(
+        d.glob("rnormal_kiss32_part*.dta"),
+        key=lambda p: int(p.stem.rsplit("part", 1)[1]) if p.stem.rsplit("part", 1)[-1].isdigit() else 0,
+    )
+    if not parts:
+        return {}
+    try:
+        import pandas as pd
+    except ImportError:
+        return {}
+    col_to_seed = {f"z{idx[s] + 1}": s for s in wanted}
+    out: dict[int, np.ndarray] = {}
+    for p in parts:
+        if len(out) == len(wanted):
+            break
+        try:
+            df = pd.read_stata(p, convert_categoricals=False)
+        except Exception:
+            continue
+        for col, s in col_to_seed.items():
+            if col in df.columns and s not in out:
+                vec = df[col].to_numpy(dtype=np.float64)[:length]
+                if len(vec) >= 10:
+                    out[s] = vec
+    return out
 
 
 def generate_stream(gen_name: str, seed: int, length: int) -> np.ndarray:
@@ -253,6 +506,8 @@ def generate_stream(gen_name: str, seed: int, length: int) -> np.ndarray:
         return _stata_mt64_uniform(seed, length)
     if gen_name == "stata_mt64:invnormal":
         return _inv_normal(_stata_mt64_uniform(seed, length))
+    if gen_name == "stata_mt64:rnormal":
+        return _stata_mt64_rnormal(seed, length)
     if gen_name == "stata_kiss32:runiform":
         return _stata_kiss32_uniform(seed, length)
     if gen_name == "stata_kiss32:invnormal":
@@ -271,6 +526,7 @@ BUILTIN_GENERATORS = (
     "r_mt:rnorm",
     "stata_mt64:runiform",
     "stata_mt64:invnormal",
+    "stata_mt64:rnormal",
     "stata_kiss32:runiform",
     "stata_kiss32:invnormal",
 )
@@ -289,15 +545,67 @@ class StreamBank:
         self.length = length
         self.n_fft = 1 << (length + 64 - 1).bit_length()
         self.entries: list[tuple[str, int, np.ndarray, np.ndarray, np.ndarray, np.ndarray]] = []
+
+        stata_seeds = [s for s in seeds if 0 <= s <= STATA_MAX_SEED]
+        gen_set = set(generators)
+        mt64_raw_cache: np.ndarray | None = None
+        mt64_u_cache: np.ndarray | None = None
+        kiss32_u_cache: np.ndarray | None = None
+
+        if stata_seeds:
+            if "stata_mt64:rnormal" in gen_set:
+                words = int(length * 3.2) + 600
+                while True:
+                    mt64_raw_cache = stata_mt64_raw(stata_seeds, words)
+                    try:
+                        mt64_rnormal_cache = rnormal_from_raw(mt64_raw_cache, length)[0]
+                        break
+                    except ValueError:
+                        words = int(words * 1.1) + 600
+            else:
+                mt64_rnormal_cache = None
+            if gen_set & {"stata_mt64:runiform", "stata_mt64:invnormal"}:
+                if mt64_raw_cache is not None and mt64_raw_cache.shape[1] >= length:
+                    mt64_u_cache = _stata_mt64_u(mt64_raw_cache[:, :length])
+                else:
+                    mt64_u_cache = stata_mt64_uniform(stata_seeds, length)
+            if gen_set & {"stata_kiss32:runiform", "stata_kiss32:invnormal"}:
+                kiss32_u_cache = stata_kiss32_uniform(stata_seeds, length)
+        else:
+            mt64_rnormal_cache = None
+
         for gen in generators:
+            if gen == "stata_mt64:runiform" and mt64_u_cache is not None:
+                for i, seed in enumerate(stata_seeds):
+                    self._add(gen, seed, mt64_u_cache[i])
+                continue
+            if gen == "stata_mt64:invnormal" and mt64_u_cache is not None:
+                inv_mat = _inv_normal(mt64_u_cache)
+                for i, seed in enumerate(stata_seeds):
+                    self._add(gen, seed, inv_mat[i])
+                continue
+            if gen == "stata_mt64:rnormal" and mt64_rnormal_cache is not None:
+                for i, seed in enumerate(stata_seeds):
+                    self._add(gen, seed, mt64_rnormal_cache[i])
+                continue
+            if gen == "stata_kiss32:runiform" and kiss32_u_cache is not None:
+                for i, seed in enumerate(stata_seeds):
+                    self._add(gen, seed, kiss32_u_cache[i])
+                continue
+            if gen == "stata_kiss32:invnormal" and kiss32_u_cache is not None:
+                inv_mat = _inv_normal(kiss32_u_cache)
+                for i, seed in enumerate(stata_seeds):
+                    self._add(gen, seed, inv_mat[i])
+                continue
             for seed in seeds:
-                # Stata seeds are 0..2^31-1; skip 123456789 for non-Stata only? No, keep fast.
-                if gen.startswith("stata_") and seed < 0:
+                if gen.startswith("stata_") and not (0 <= seed <= STATA_MAX_SEED):
                     continue
                 z = generate_stream(gen, seed, length)
                 self._add(gen, seed, z)
         for seed, z in _load_optional_matlab_randn(seeds, length).items():
             self._add("matlab_twister:randn", seed, z)
+        for seed, z in _load_optional_stata_kiss32_rnormal(seeds, length).items():
+            self._add("stata_kiss32:rnormal", seed, z)
 
     def _add(self, gen: str, seed: int, z: np.ndarray) -> None:
         z = np.asarray(z, dtype=np.float64)
@@ -407,6 +715,8 @@ def _verify_candidate(gen: str, seed: int, offset: int, z: np.ndarray,
     alias = None
     if gen == "numpy_legacy:uniform":
         alias = "matlab:rand(rng(0,'twister'))" if seed == 5489 else f"matlab:rand(rng({seed},'twister'))"
+    elif gen.startswith("stata_") and seed == STATA_LAUNCH_SEED:
+        alias = "fresh Stata session (default launch seed 123456789)"
     return {
         "generator": gen,
         "alias": alias,
@@ -447,9 +757,21 @@ def _infer_decimal_grain(raw_tokens: list[str], vals: np.ndarray) -> tuple[int |
         return max_d, None
     # Fallback for binary numeric formats (float64/float32): probe 0..6 decimal rounding
     sample = vals[:500]
-    for d in range(0, 7):
-        if np.all(np.abs(sample - np.round(sample, d)) <= 1e-9 * np.maximum(1.0, np.abs(sample))):
-            return d, 0.5 * (10.0 ** -d)
+    if len(sample):
+        mag = np.maximum(1.0, np.abs(sample))
+        tol64 = 1e-9 * mag
+        max_tol64 = float(np.max(tol64))
+        for d in range(0, 7):
+            if max_tol64 < 0.05 * (10.0 ** -d) and np.all(np.abs(sample - np.round(sample, d)) <= tol64):
+                return d, 0.5 * (10.0 ** -d)
+        # Stata's default `float` storage is IEEE-754 float32 (half-ulp ~6e-8 relative),
+        # so rounded columns like round(120 + 15*rnormal(), 0.1) sit ~5e-8 off exact decimals.
+        if np.all(sample == sample.astype(np.float32).astype(np.float64)):
+            tol32 = 2e-7 * mag
+            max_tol32 = float(np.max(tol32))
+            for d in range(0, 5):
+                if max_tol32 < 0.05 * (10.0 ** -d) and np.all(np.abs(sample - np.round(sample, d)) <= tol32):
+                    return d, 0.5 * (10.0 ** -d)
     return None, None
 
 

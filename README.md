@@ -119,10 +119,15 @@ battery's questions for each, and writes `manifest.json` (the passages), `summar
 `review-digest/ai-sweep/scripts/ai_sweep.py`.
 
 Optional: an external PRNG scanner. If the environment variable `RNG_SCANNER`
-names an executable, `review/scripts/check_rng_streams.py` invokes
+names an executable (such as Dan Elton and the Metascience Observatory's
+[`rngdetect`](https://github.com/The-Metascience-Observatory/metascience-observatory-rng-detector)),
+`review/scripts/check_rng_streams.py` invokes
 `<scanner> screen INPUT... --out DIR --margin-bits auto` after its built-in
 FFT PRNG screen and collects hits from `*.json` files written to `DIR`
 (`--no-external` skips it; `--external-timeout` sets the timeout in seconds).
+Setting `RNGDETECT_MATLAB_EXPORT` or `RNGDETECT_STATA_EXPORT` also loads
+optional pre-exported MATLAB `randn` and Stata `kiss32` `rnormal()` streams
+into the built-in screener.
 
 ## Limits
 
@@ -189,3 +194,10 @@ python3 -m pytest -q -p no:cacheprovider review/scripts/tests review/assets/test
 ## Licence
 
 MIT. Copyright (c) 2026 The Catalogue of Errors Ltd ([isitcredible.com](https://isitcredible.com)).
+
+The Stata PRNG stream generators in `review/scripts/check_rng_streams.py` are
+adapted from Dan Elton and the Metascience Observatory's
+[`rngdetect`](https://github.com/The-Metascience-Observatory/metascience-observatory-rng-detector)
+(Apache License, Version 2.0); see
+[`review/THIRD_PARTY_NOTICES.md`](review/THIRD_PARTY_NOTICES.md) for
+attribution, modifications, and the full Apache-2.0 licence text.

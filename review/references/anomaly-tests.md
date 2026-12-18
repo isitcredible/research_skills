@@ -66,10 +66,18 @@ Link every detected break back to the chain map.
 
 Screen every deposited data file and spreadsheet (including figure-only and
 "representative" sheets, plus any digitized vector-plot coordinates) with
-`python3 <review skill>/scripts/check_rng_streams.py <deposit>` (which also
-invokes an optional deep scanner if `RNG_SCANNER` is set in the environment).
-Reconcile every sheet's row count against figure and table captions; never
-waive figure-only sheets.
+`python3 <review skill>/scripts/check_rng_streams.py <deposit>` (which covers
+Python/NumPy, R, MATLAB `rand`, and Stata `mt64` `runiform()`,
+`invnormal(runiform())`, and `rnormal()` plus `kiss32` `runiform()` and
+`invnormal(runiform())`, loads optional MATLAB `randn` / Stata `kiss32`
+`rnormal()` exports when `RNGDETECT_MATLAB_EXPORT` or `RNGDETECT_STATA_EXPORT`
+is set, and invokes an optional deep scanner if `RNG_SCANNER` is set in the
+environment). Reconcile every sheet's row count against figure and table
+captions; never waive figure-only sheets.
+
+The Stata PRNG stream implementations (`mt64` `runiform()`, `mt64` `rnormal()`,
+and `kiss32` `runiform()`) are adapted from Dan Elton and the Metascience
+Observatory's `rngdetect` (Apache-2.0; see `../THIRD_PARTY_NOTICES.md`).
 
 A stream match identifies where the numbers came from, not intent. Before
 escalating, rule out disclosed simulations, seeded plot jitter, imputation

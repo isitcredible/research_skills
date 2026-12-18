@@ -61,12 +61,33 @@ REAL_STATA_MT64_12345 = np.array([
     0.20715259577310696, 0.003932252392672253, 0.013029711513380282,
     0.42042242350709091, 0.61619145011275955, 0.89488361197528177,
 ])
+REAL_STATA_MT64_RNORMAL_LAUNCH = np.array([
+    2.0255878227497721, 1.0426311244960385, 0.29771235943439134,
+    -1.7221316515320080, -0.72919952003246002, 0.86182607826047652,
+    -0.23935401236963780, 0.51654899444716607, -1.8120157366949066,
+    -1.0151243768332621, 1.0953675800026110, 1.3326492353548138,
+    -0.36068799868094448, 0.73510559260267483, -0.96148293751206093,
+])
+REAL_STATA_MT64_RNORMAL_12345 = np.array([
+    0.95919998379642624, -0.0018050319261233294, 0.54407705019581565,
+    0.0016287139391725353, 0.35768090610132686, 1.8788676809982929,
+    2.7547459803043308, -0.61259683342565530, 0.19730792650559859,
+    1.6102238203743402, -0.80342252596873054, 1.0960116637624873,
+    -0.44070272472332117, -1.0114265225747963, 1.0192273296824836,
+])
 REAL_STATA_KISS32_12345 = np.array([
     0.30910600628703833, 0.68522761762142181, 0.12778147077187896,
     0.56172438408248127, 0.31345157767646015, 0.50473739928565919,
     0.72328681824728847, 0.41768169356510043, 0.67688279831781983,
     0.36575805256143212, 0.71186054195277393, 0.79937445884570479,
     0.085551548982039094, 0.15515571925789118, 0.83048154297284782,
+])
+REAL_STATA_KISS32_RNORMAL_12345 = np.array([
+    -0.95808332464153945, -0.29072745759918389, 0.84520195900845652,
+    0.86171080961180357, -1.2191505358051875, 0.94573373320591803,
+    0.17224685570323217, -1.3299489073555799, -1.1529096688725435,
+    2.5164603007724509, 1.0737422820045661, 0.27501228452238996,
+    0.014450438848520882, -0.34285997443349403, 0.13774361551513686,
 ])
 
 
@@ -124,8 +145,137 @@ class RngStreamsTest(unittest.TestCase):
         self.assertLess(np.max(np.abs(crs.generate_stream("numpy_legacy:uniform", 5489, 15) - REAL_MATLAB_RAND_0)), 1e-15)
         self.assertLess(np.max(np.abs(crs.generate_stream("r_mt:runif", 0, 15) - REAL_R_RUNIF_0)), 1e-14)
         self.assertLess(np.max(np.abs(crs.generate_stream("r_mt:rnorm", 42, 15) - REAL_R_RNORM_42)), 1e-13)
-        self.assertLess(np.max(np.abs(crs.generate_stream("stata_mt64:runiform", 12345, 15) - REAL_STATA_MT64_12345)), 1e-15)
+        # Stata 14+ mt64 runiform() is bit-exact (odd multiples of 2^-53)
+        u_mt64 = crs.generate_stream("stata_mt64:runiform", 12345, 15)
+        self.assertTrue(np.array_equal(u_mt64, REAL_STATA_MT64_12345))
+        u_many = crs.stata_mt64_uniform([0, 1, 42, 123456789], 1000)
+        self.assertTrue(np.all((u_many * (2.0 ** 53)) % 2 == 1))
+        # Stata 14+ mt64 rnormal() matches StataNow 19.5 within 1e-13 (including tail draw)
+        self.assertLess(np.max(np.abs(crs.generate_stream("stata_mt64:rnormal", 123456789, 15) - REAL_STATA_MT64_RNORMAL_LAUNCH)), 1e-13)
+        self.assertLess(np.max(np.abs(crs.generate_stream("stata_mt64:rnormal", 12345, 15) - REAL_STATA_MT64_RNORMAL_12345)), 1e-13)
+        self.assertAlmostEqual(float(crs.generate_stream("stata_mt64:rnormal", 2024, 5869)[5868]), -4.282132451903338, delta=1e-13)
         self.assertLess(np.max(np.abs(crs.generate_stream("stata_kiss32:runiform", 12345, 15) - REAL_STATA_KISS32_12345)), 1e-15)
+
+    def test_stata_rnormal_from_raw_and_midstream_detection(self):
+        raw = crs.stata_mt64_raw([5, 42], 20000)
+        z, used = crs.rnormal_from_raw(raw, 5000)
+        self.assertTrue(3.05 < float(used.mean()) / 5000.0 < 3.16)
+        self.assertLess(abs(float(z.mean())), 0.05)
+        self.assertLess(abs(float(z.std()) - 1.0), 0.05)
+        # Mid-session start offset reproduces later draws identically
+        _, u10 = crs.rnormal_from_raw(raw[1:2], 10)
+        z_mid, _ = crs.rnormal_from_raw(raw[1:2], 20, start=int(u10[0]))
+        self.assertTrue(np.array_equal(z_mid[0], z[1, 10:30]))
+        with self.assertRaises(ValueError):
+            crs.rnormal_from_raw(raw[:, :500], 5000)
+
+        # End-to-end screening of Stata mt64 rnormal() launch seed, mid-stream, and float32 rounded values
+        mid_rn = crs.generate_stream("stata_mt64:rnormal", 42, 3000)[2500:2520]
+        dep = self.root / "stata_dep"
+        dep.mkdir()
+        with (dep / "stata_sim.csv").open("w", newline="", encoding="utf-8") as fh:
+            w = csv.writer(fh)
+            w.writerow(["fresh_rn", "mid_rn"])
+            for i in range(15):
+                w.writerow([
+                    f"{120.0 + 15.0 * REAL_STATA_MT64_RNORMAL_LAUNCH[i]:.2f}",
+                    f"{-8.5 * mid_rn[i] + 40.0:.2f}",
+                ])
+        out_json = self.root / "stata_rn.json"
+        proc = subprocess.run(
+            [sys.executable, str(SCRIPT), str(dep), "--out", str(out_json),
+             "--length", "5000", "--no-external", "--seeds", "42,12345,123456789"],
+            capture_output=True, text=True,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        rep = json.loads(out_json.read_text())
+        by_col = {h["column"]: h for h in rep["hits"]}
+        self.assertIn("fresh_rn", by_col, proc.stdout)
+        self.assertEqual(by_col["fresh_rn"]["generator"], "stata_mt64:rnormal")
+        self.assertEqual(by_col["fresh_rn"]["seed"], 123456789)
+        self.assertIn("fresh Stata session", by_col["fresh_rn"]["alias"])
+        self.assertIn("mid_rn", by_col, proc.stdout)
+        self.assertEqual(by_col["mid_rn"]["generator"], "stata_mt64:rnormal")
+        self.assertEqual(by_col["mid_rn"]["seed"], 42)
+        self.assertEqual(by_col["mid_rn"]["offset"], 2500)
+
+    def test_stata_float32_rounded_grain_and_optional_kiss32_export(self):
+        # Stata's default `float` storage is IEEE-754 float32: round(120 + 15*rnormal(), 0.1)
+        rn42 = crs.generate_stream("stata_mt64:rnormal", 42, 20)
+        flt32_vals = np.round(120.0 + 15.0 * rn42, 1).astype(np.float32).astype(np.float64)
+        dec, grain = crs._infer_decimal_grain([], flt32_vals)
+        self.assertEqual(dec, 1)
+        self.assertAlmostEqual(grain, 0.05)
+
+        bank = crs.StreamBank(seeds=(42,), length=100, generators=("stata_mt64:rnormal",))
+        hits = bank.screen_series(flt32_vals, grain=grain, min_len=10, n_cols_total=1)
+        self.assertEqual(len(hits), 1)
+        self.assertEqual(hits[0]["generator"], "stata_mt64:rnormal")
+        self.assertEqual(hits[0]["seed"], 42)
+
+        # Optional RNGDETECT_STATA_EXPORT (.bin) loads stata_kiss32:rnormal
+        sexp = self.root / "sexp"
+        sexp.mkdir()
+        (sexp / "seeds.txt").write_text("12345\n")
+        REAL_STATA_KISS32_RNORMAL_12345.astype("<f8").tofile(sexp / "rnormal_kiss32.bin")
+
+        dep = self.root / "kiss_dep"
+        dep.mkdir()
+        with (dep / "kiss.csv").open("w", newline="", encoding="utf-8") as fh:
+            w = csv.writer(fh)
+            w.writerow(["z_kiss"])
+            for v in REAL_STATA_KISS32_RNORMAL_12345:
+                w.writerow([f"{50.0 + 10.0 * v:.2f}"])
+
+        out_json = self.root / "kiss.json"
+        env = {**os.environ, "RNGDETECT_STATA_EXPORT": str(sexp)}
+        proc = subprocess.run(
+            [sys.executable, str(SCRIPT), str(dep), "--out", str(out_json),
+             "--length", "100", "--seeds", "12345", "--no-external"],
+            capture_output=True, text=True, env=env,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        rep = json.loads(out_json.read_text())
+        self.assertTrue(any(h["generator"] == "stata_kiss32:rnormal" and h["seed"] == 12345
+                            for h in rep["hits"]), rep["hits"])
+
+        # If pandas is available, also verify real .dta float32 screening and .dta export-part fallback
+        try:
+            import pandas as pd
+        except ImportError:
+            return
+        dta_dep = self.root / "dta_dep"
+        dta_dep.mkdir()
+        pd.DataFrame({"sbp": flt32_vals.astype(np.float32)}).to_stata(dta_dep / "sim.dta", write_index=False)
+        out_dta = self.root / "dta.json"
+        proc_dta = subprocess.run(
+            [sys.executable, str(SCRIPT), str(dta_dep), "--out", str(out_dta),
+             "--length", "100", "--seeds", "42", "--no-external"],
+            capture_output=True, text=True,
+        )
+        self.assertEqual(proc_dta.returncode, 0, proc_dta.stdout + proc_dta.stderr)
+        rep_dta = json.loads(out_dta.read_text())
+        self.assertTrue(any(h["generator"] == "stata_mt64:rnormal" and h["seed"] == 42
+                            for h in rep_dta["hits"]), rep_dta["hits"])
+
+        # Read-only .dta part fallback when rnormal_kiss32.bin is absent
+        sexp_dta = self.root / "sexp_dta"
+        sexp_dta.mkdir()
+        (sexp_dta / "seeds.txt").write_text("12345\n")
+        pd.DataFrame({"z1": REAL_STATA_KISS32_RNORMAL_12345}).to_stata(
+            sexp_dta / "rnormal_kiss32_part1.dta", write_index=False
+        )
+        out_part = self.root / "kiss_part.json"
+        proc_part = subprocess.run(
+            [sys.executable, str(SCRIPT), str(dep), "--out", str(out_part),
+             "--length", "100", "--seeds", "12345", "--no-external"],
+            capture_output=True, text=True, env={**os.environ, "RNGDETECT_STATA_EXPORT": str(sexp_dta)},
+        )
+        self.assertEqual(proc_part.returncode, 0, proc_part.stdout + proc_part.stderr)
+        rep_part = json.loads(out_part.read_text())
+        self.assertTrue(any(h["generator"] == "stata_kiss32:rnormal" and h["seed"] == 12345
+                            for h in rep_part["hits"]), rep_part["hits"])
+        self.assertFalse((sexp_dta / "rnormal_kiss32.bin").exists())
 
     def test_detects_scaled_rounded_midstream_and_real_software_slices(self):
         # Build a deposit CSV containing:

@@ -7,6 +7,29 @@ changed, newest first. The three skills share one version. Earlier entries (thro
 
 Below 1.0 any release may change what the skills require of a run.
 
+## 0.9.15 — 2026-12-18
+
+Integrated the Stata PRNG detector from Dan Elton and the Metascience
+Observatory's `rngdetect` (`rngdetect/generators/stata.py`, commit `9dc566d`,
+Apache-2.0) into `review/scripts/check_rng_streams.py`.
+
+- **Native Stata 14+ `mt64` `rnormal()` and bit-exact `runiform()`.** Added
+  `stata_mt64:rnormal` (Knuth's Algorithm M with a 64-bucket Walker alias table,
+  plus `rnormal_from_raw` for mid-session offsets) and applied the bit-exact
+  low-bit fix `((x >> 11) | 1) * 2^-53` to `stata_mt64:runiform`. Vectorized
+  Stata stream generation inside `StreamBank` and added a fresh-session alias
+  for Stata's launch seed (`123456789`).
+- **Stata `.dta` `float32` precision and optional `kiss32` `rnormal()` export.**
+  Added `float32`-aware decimal-grain inference so rounded default-`float`
+  columns in Stata `.dta` files retain their rounding grain during affine
+  verification, and added read-only loading of `RNGDETECT_STATA_EXPORT`
+  (`rnormal_kiss32.bin` or `rnormal_kiss32_part*.dta`) for `stata_kiss32:rnormal`.
+- **Attribution and tests.** Added `review/THIRD_PARTY_NOTICES.md` (upstream
+  `NOTICE`, modification summary, citation, and full Apache License 2.0 text),
+  updated `review/references/anomaly-tests.md`, and expanded
+  `review/scripts/tests/test_check_rng_streams.py` against StataNow 19.5
+  reference outputs.
+
 ## 0.9.14 — 2026-12-15
 
 Banned observed (post-hoc) power across `review`, restored methodological and
