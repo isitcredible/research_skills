@@ -84,7 +84,7 @@ Trigger: any claim about the RD effect for units away from the cutoff. Record:
 
 ## Software recipes: Cattaneo et al. RD package suite
 
-Check `packageVersion()` for every package (`rdrobust` 4.0.0 moved `all`/`detail` to `summary()`, remapped clustered VCEs, and removed `rdbwselect_2014`; 4.1.1 changed bandwidth defaults; `rdlocrand` ≥ 3.0 fixes window-selection bugs; current `rdpower`/`rdhte` require `rdrobust` ≥ 4.0.0).
+Check `packageVersion()` for every package (`rdrobust` 4.0.0 moved `all`/`detail` to `summary()`, remapped clustered VCEs, and removed `rdbwselect_2014`; 4.1.1 changed bandwidth defaults; 4.1.2/4.1.3 and Stata 11.1.2 fix R row-order dependence and Fuzzy RD `scalepar != 1` variance scaling; `rdlocrand` ≥ 3.0 fixes window-selection bugs; current `rdpower`/`rdhte` require `rdrobust` ≥ 4.0.0).
 
 ### `rdrobust` and `rdplot`
 

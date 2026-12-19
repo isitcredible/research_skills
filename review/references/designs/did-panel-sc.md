@@ -20,15 +20,16 @@ Conditional:
 
 ### Software recipes: DiD robust estimators and pre-trend honesty
 
-`csdid` defaults to consecutive pre-treatment comparisons (`short`), whereas `honestdid` requires a common (`universal`) baseline (`csdid …, long2` or R `did::att_gt(..., base_period = "universal")`, enforced by `check_inference.py` F11; `../construction-validity.md`). `pre()`/`post()` take positive column positions in `e(b)` (read from `matrix list e(b)`), never negative event times.
+`honestdid` requires a common (`universal`) baseline; always specify it explicitly (`csdid …, base_period(universal)` on `csdid` ≥ 2.0, `long2` on `csdid` 1.8x where varying is the default, or R `did::att_gt(..., base_period = "universal")`, enforced by `check_inference.py` F11; `../construction-validity.md`). Note that `csdid` ≥ 2.0 changed defaults (now `notyettreated`, `base_period(universal)`, and multiplier bootstrap — pass `rseed(#)` and name the comparison group explicitly), removed `estore()` in favour of `estat event, post`, and includes the zero reference row (`Tm1`) inside `e(b)`. `pre()`/`post()` take positive column positions in `e(b)` (read from `matrix list e(b)`, skipping `Tm1`), never negative event times.
 
 ```stata
-* Callaway–Sant'Anna (name estimand and control group); long2 = universal base for HonestDiD
-csdid y controls, ivar(unit) time(t) gvar(first_treated) method(dripw) long2
-estat event, window(-5 4) estore(cs)   // estat simple for overall ATT
-estimates restore cs
-matrix list e(b)                       // read positions: Pre_avg Post_avg Tm5..Tm2 Tp0..Tp4
-honestdid, pre(3/6) post(7/11) mvec(0.5(0.5)2)   // breakdown M-bar
+* Callaway–Sant'Anna (csdid >= 2.0; name estimand, comparison group, and rseed;
+* on csdid 1.8x use method(dripw) long2 and estat event, estore(cs) + estimates restore cs)
+csdid y controls, ivar(unit) time(t) gvar(first_treated) method(dr) ///
+    base_period(universal) rseed(20260723)
+estat event, window(-5 4) post         // estat simple for overall ATT
+matrix list e(b)                       // v2.0+: Tm5..Tm2 Tm1(=0) Tp0..Tp4 Post_avg — skip Tm1
+honestdid, pre(1/4) post(6/10) mvec(0.5(0.5)2)   // breakdown M-bar
 
 * Sun–Abraham / event-study interaction (control_cohort() required; pass b() and vcov() to honestdid explicitly)
 eventstudyinteract y leads lags, vce(cluster unit) absorb(unit time) ///

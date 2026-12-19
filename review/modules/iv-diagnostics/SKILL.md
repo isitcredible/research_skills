@@ -85,22 +85,23 @@ not run IV diagnostics on an OLS paper to fill a checklist.
   The tool lacking the option is never a reason to skip the computation or to
   log it as a limitation: build it by hand from the leave-out fits.
   `check_inference.py` F6/F7 enforce this.
-- **Null-imposed Anderson–Rubin sets — required, and not what `boottest …, ar`
-  does.** In Stata's `boottest` (`boottest.mata`, `ARubin` branch), the `ar`
-  option sets the bootstrap DGP to the model constraints only (`DGP.SetR(*pR1)`),
-  running an unrestricted wild bootstrap even though the output header prints
-  "null imposed"; and `boottest …, jk` adds an `(M_{gg}^{-1} − I)X_g t₁` term
-  to the jackknife residual that vanishes only at `b₀ = 0`, so any non-zero
-  null or inverted confidence set from `boottest …, jk` is not MNW's WCR-S.
-  Build the AR set by hand: for each candidate `b₀` on a wide grid, form the
-  transformed outcome `y_b0 = y − b₀ · endog`, regress `y_b0` on the
-  instrument(s) and exogenous controls (re-absorbing fixed effects), test the
-  instrument coefficient(s) against `0` with `boottest …, jk noci` (followed
-  immediately by `assert !missing(r(p))`) or with the delete-one-cluster /
-  delete-one-shock jackknife F, and bisect the grid crossings. Never report
-  `boottest`'s own `ar` or `jk` confidence interval as the few-cluster AR or
-  WCR-S set; a `boottest …, ar` call is permitted only as a companion row
-  tagged `AR-boottest-robustness`. `check_inference.py` F8–F10 enforce this.
+- **Null-imposed Anderson–Rubin sets (`boottest` ≥ 4.5.4 or manual grid).**
+  Require Stata `boottest` ≥ 4.5.4 (`which boottest`): from v4.5.4 onward,
+  `boottest …, ar jk` imposes the null in the AR auxiliary regression and
+  matches MNW's WCR-S at all nulls and for inverted AR confidence sets
+  (`boottest …, ar` without `jk` runs null-imposed WCR-C and is a companion
+  row tagged `WCR-C-robustness`; `ar nonull` runs unrestricted WCU and is
+  never primary, enforced by `check_inference.py` F1). When `boottest` refuses
+  the estimator (for example, multiple or interacted absorbed FEs after
+  `ivreghdfe`), when computing a delete-one-cluster / delete-one-shock
+  jackknife AR set, or on environments stuck on `boottest` ≤ 4.5.3 (where
+  `ar` ran an unrestricted DGP and `jk` was WCR-S only at zero), build the
+  AR set by hand: for each candidate `b₀` on a wide grid, form the transformed
+  outcome `y_b0 = y − b₀ · endog`, regress `y_b0` on the instrument(s) and
+  exogenous controls (re-absorbing fixed effects), test the instrument
+  coefficient(s) against `0` with `boottest …, jk` (with `noci` +
+  `assert !missing(r(p))` on ≤ 4.5.3) or with the cluster/shock jackknife F,
+  and bisect the grid crossings.
 - **Weak-IV statistic matched to the VCE.** Under clustered or robust errors
   judge strength by the Montiel Olea–Pflueger effective F (`check_inference.py`
   F13 requires every `iv-diagnostics` report to state the MOP effective F or

@@ -100,24 +100,21 @@ module, as below.
      *variance*, which the battery carries downstream: SE ratios against the paper's
      CV1, VtF/tF inputs, the quantify-inference rule. Its β̂^(g) leave-out distribution
      shows which cluster carries the estimate. The CV1→CV3 gap is the leverage finding.
-  3. **Restricted wild bootstrap, second, led by WCR-S** (`boottest …, jk noci` followed
-     immediately by `assert !missing(r(p))`; R/Python `bootstrap_type = "31"`).
-     `boottest` prints a confidence set by default for a single hypothesis, and its `jk`
-     residual adds an `(M_{gg}^{-1} − I)X_g t₁` term that vanishes only at a null of
-     zero, so `noci` is mandatory (`check_inference.py` F9) and any non-zero null or
-     confidence/Anderson–Rubin set must be inverted by transforming the outcome
-     (`y − b₀·x` or `y − b₀·endog`) and testing zero over a grid (`boottest …, ar`
-     runs an unrestricted bootstrap DGP and fails `check_inference.py` F8 unless tagged
-     `AR-boottest-robustness` as a companion row). Because `boottest` exits with
-     `_rc = 0` and `r(p) = .` when it refuses a model (e.g. multiple or interacted
-     absorbed FEs after `reghdfe`), every Stata `boottest` call must be followed by
-     `assert !missing(r(p))` (`check_inference.py` F10); when `boottest` refuses a
-     multi-way or interacted FE specification, collapse each interacted FE pair into a
-     single group id (`egen fe_ab = group(a b)`), verify the point estimate is
-     identical, and re-run, or fall back to CV3/randomization. Always also run WCR-C
-     and report its p beside WCR-S (MNW advise computing both whenever CV1 and CV3
-     differ, and the cost is one more call); it is never cited alone as the result.
-     WCR-C and unrestricted (WCU) calls are tagged `WCR-C-robustness` / `WCU-robustness`
+  3. **Restricted wild bootstrap, second, led by WCR-S** (Stata `boottest …, jk` on
+     `boottest` ≥ 4.5.4 — confirm with `which boottest`; R/Python
+     `bootstrap_type = "31"`). On `boottest` ≥ 4.5.4 (current 4.5.5), `jk` matches
+     MNW's WCR-S at both zero and non-zero nulls (including inverted confidence sets),
+     `ar jk` imposes the null for WCR-S Anderson–Rubin sets, and refusals propagate a
+     non-zero return code. On `boottest` ≤ 4.5.3, upgrade first; if forced to run on
+     ≤ 4.5.3, pass `noci` + `assert !missing(r(p))` and invert non-zero nulls or AR
+     sets manually on transformed outcomes (`y − b₀·x` or `y − b₀·endog`, tested at
+     zero over a grid). `boottest` still refuses multiple or interacted absorbed FEs
+     after `reghdfe` (`_rc = 198`); collapse each interacted FE pair into a single
+     group id (`egen fe_ab = group(a b)`), verify the point estimate is identical,
+     and re-run, or fall back to CV3/randomization. Always also run WCR-C and report
+     its p beside WCR-S (MNW advise computing both whenever CV1 and CV3 differ, and
+     the cost is one more call); it is never cited alone as the result. WCR-C and
+     unrestricted (WCU, `nonull`) calls are tagged `WCR-C-robustness` / `WCU-robustness`
      in the code. Name the variant, the weights and B ≥ 9999 every time a bootstrap
      number is cited ("WCR-S p .03", never "WCR p .03"). Log its known failure modes
      as pathology evidence: coarse p-value granularity at small G (support bounded by

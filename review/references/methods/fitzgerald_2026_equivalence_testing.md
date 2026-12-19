@@ -50,7 +50,7 @@ outside the ROPE"; rejecting it is evidence that the effect is negligible.
   Where the design's inference is not a t or Wald interval (wild-cluster
   bootstrap with few clusters, robust bias-corrected RD, Anderson–Rubin under
   weak instruments, randomization inference), the ECI is that method's own
-  (1 − 2α) interval: `boottest …, level(90)`, `rdrobust …, level(90)`, the 90%
+  (1 − 2α) interval: `boottest …, jk level(90)` (`boottest` ≥ 4.5.4), `rdrobust …, level(90)`, the 90%
   AR set, the 90% randomization interval. Feeding a conventional SE to the
   equivalence software instead gives an interval the design's literature would
   not accept. An unbounded set bounds nothing: the claim is not established.

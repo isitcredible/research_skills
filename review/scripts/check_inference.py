@@ -10,9 +10,10 @@ shift-share design by randomization over the shocks. Prose rules did not stop th
 so this script checks the run's files.
 
 Checks (FAIL exits 1):
-  F1  every Stata `boottest` call names the jackknifed DGP (`jk` / `jackknife`), or carries a comment
-      tag `<variant>-robustness` naming the variant it actually runs — `WCR-C`, `WCR-V`, `WCR-B`,
-      `WCU` (or `WCU-C` etc.) or `WRE` (companion or robustness rows, never the sole cited result);
+  F1  every Stata `boottest` call (including `ar`) uses the jackknifed, null-imposed DGP
+      (`jk` / `jackknife` without `nonull`), or carries a comment tag `<variant>-robustness` naming the
+      variant it actually runs — `WCR-C`, `WCR-V`, `WCR-B`, `WCU` (or `WCU-C`/`WCU-S` etc.), `WRE`, or
+      `AR-boottest-robustness` (companion or robustness rows, never the sole cited result);
   F2  every R/Python wild-bootstrap call (fwildclusterboot / wildboottest) sets bootstrap_type
       "31" (WCR-S), or carries the robustness tag of its variant ("11" WCR-C, "13" WCR-V, "33" WCR-B);
   F3  report text never cites a bare "WCR" / "wild cluster bootstrap" without its variant
@@ -26,20 +27,17 @@ Checks (FAIL exits 1):
   F7  a run with an IV-diagnostics report carries a VtF set computed on jackknife inputs: a line naming VtF with
       `jackknife` or `CV3` (jackknife covariance of the reduced-form and first-stage coefficients, F-hat and r-hat
       from it), or a line `VtF-jackknife: not applicable — <reason>`.
-  F8  no Stata `boottest` call uses the Anderson–Rubin option (`ar`/`arubin`) unless tagged
-      `AR-boottest-robustness`: its bootstrap DGP applies the model constraints only, not the null, so the
-      AR set comes from the transformed outcome y - b0*endog, tested at zero over a grid;
-  F9  every Stata `boottest` call with `jk` carries `noci`: boottest prints a confidence set by default for one
-      hypothesis, and with `jk` that set inverts nonzero nulls where `jk` is not WCR-S;
-  F10 every Stata `boottest` call is followed within six lines (before the next `boottest` or estimation command)
-      by an unconditional `assert !missing(r(p))` (or `assert r(p) < .`): a refused model exits with rc 0 and a
-      missing r(p), and wrapping the assert inside `if _rc == 0` after `capture boottest` swallows failures;
+  F8–F10 retired: fixed in Stata `boottest` 4.5.4/4.5.5 (2026-10-22/24), where `ar` imposes the null, `jk` matches
+      MNW WCR-S at non-zero nulls and inverted CIs, and `boottest.ado` propagates non-zero `_rc` on refusal.
+      Require `boottest` >= 4.5.4 (`which boottest`).
   F15 every Stata `jackknife …, cluster(…): reghdfe` (or `ivreghdfe`/`ppmlhdfe`) call is followed by an assertion
       that completed replications (`e(N_reps)`) equal the cluster count: `reghdfe`'s singleton dropping can silently
       discard leave-one-cluster replications while exiting with rc 0;
-  F11 a Stata do-file that runs `honestdid` runs every `csdid` in it with `long2` (universal base; `long` reverses
-      the pre-period signs, the default base varies), and passes `pre()`/`post()` as positions in e(b), never
-      negative event times; an R file that runs HonestDiD on `did::att_gt` sets `base_period = "universal"`;
+  F11 a Stata do-file that runs `honestdid` runs every `csdid` in it with an explicit universal base
+      (`base_period(universal)` on csdid >= 2.0, or `long2` on csdid 1.8x — never bare `long` or
+      `base_period(varying)`), and passes `pre()`/`post()` as positive positions in `e(b)` (skipping `Tm1` on
+      csdid >= 2.0), never negative event times; an R file that runs HonestDiD on `did::att_gt` sets
+      `base_period = "universal"`;
   F12 a run with a shift-share report carries a shock-level jackknife (a line naming the shock-level jackknife or
       CV3) or a line `Shock-level jackknife: not applicable — <reason>`;
   F13 a run with an IV-diagnostics report carries the Montiel Olea–Pflueger effective F (a line naming `effective F`,
@@ -58,7 +56,7 @@ Checks (FAIL exits 1):
   module the walk marks fired.
   F5  `inference-superseded.csv` (path,reason,replaced_by), if present, is well formed: every row names an
       existing path, a reason, and an existing replacement. Listed scripts are skipped by the script checks
-      (F1, F2, F6, F8–F11, F14, WARN): they are historical runs whose numbers no report cites as primary inference
+      (F1, F2, F6, F11, F14, F15, WARN): they are historical runs whose numbers no report cites as primary inference
       (a replacement battery recomputes them). Report text (F3) is never exempt.
 Skipped as the authors' deposited code or third-party code: pkg/ and pkg_*/ (the deposit,
 copies of it run under a variant, patch folders), ado/ and ado_*/ (installed Stata packages),
@@ -107,22 +105,12 @@ def walk(root, suffixes):
 
 PREFIX = r"((cap(t|tu|tur|ture)?|qui(e|et|etl|etly)?|n(o|oi|ois|oisi|oisil|oisily)?)\s+)*"
 JK_OPT = re.compile(r"\b(jk|jack|jackk|jackkn|jackkni|jackknif|jackknife)\b")
-AR_OPT = re.compile(r"\bar(u(b(i(n)?)?)?)?\b", re.I)
+NONULL_OPT = re.compile(r"\bnonull\b", re.I)
 AR_TAG = re.compile(r"AR-boottest-robustness", re.I)
-P_ASSERT = re.compile(
-    PREFIX + r"assert\b.*(?:"
-    r"!\s*(?:missing|mi|miss|missi|missin)\(\s*r\(p\)\s*\)"
-    r"|(?:missing|mi|miss|missi|missin)\(\s*r\(p\)\s*\)\s*==\s*0"
-    r"|r\(p\)\s*(?:<|!=|~=|~=)\s*\.(?!\d)"
-    r"|\.(?!\d)\s*(?:>|!=|~=|~=)\s*r\(p\)"
-    r")"
-)
 STATA_EST_BOUNDARY = re.compile(
     PREFIX + r"(?:boottest|reg(?:ress)?|reghdfe|ivreghdfe|ivreg2|ivregress|"
     r"areg|xtreg|ppmlhdfe|logit|probit|glm|qreg|summclust|jackknife|jknife)\b"
 )
-CAPTURE_PREFIX = re.compile(r"^\s*(?:qui(?:e|et|etl|etly)?\s+|n(?:o|oi|ois|oisi|oisil|oisily)?\s+)*cap(?:t|tu|tur|ture)?\b")
-RC_GUARD = re.compile(r"\bif\s*(?:\(\s*)?(?:!\s*_rc|_rc\s*==\s*0|0\s*==\s*_rc)\b")
 JK_CLUSTER_OPT = re.compile(r"\bcl(?:u(?:s(?:t(?:e(?:r)?)?)?)?)?\s*\(")
 JK_HDFE_CMD = re.compile(r":\s*" + PREFIX + r"(?:reghdfe|ivreghdfe|ppmlhdfe)\b")
 N_REPS_ASSERT = re.compile(
@@ -135,29 +123,6 @@ def strip_stata_comments(line):
     if s.startswith("*") or s.startswith("//"):
         return ""
     return re.sub(r"(^|\s)//.*$", "", s).strip()
-
-
-def has_p_assert(after_lines, captured=False):
-    """True when an unconditional `assert !missing(r(p))` follows before the next
-    `boottest` or estimation command. Under `capture boottest`, an assert guarded
-    by `if _rc == 0` swallows failures and does not count."""
-    rc_brace_depth = 0
-    for l in after_lines:
-        s = strip_stata_comments(l)
-        if not s:
-            continue
-        if STATA_EST_BOUNDARY.match(s):
-            return False
-        if captured and rc_brace_depth > 0:
-            rc_brace_depth += s.count("{") - s.count("}")
-            continue
-        if captured and RC_GUARD.search(s):
-            if "{" in s:
-                rc_brace_depth = max(1, s.count("{") - s.count("}"))
-            continue
-        if P_ASSERT.match(s):
-            return True
-    return False
 
 
 def has_nreps_assert(after_lines):
@@ -238,18 +203,21 @@ def vtf_calls(text):
         yield ln, raw
 
 
-def options(call):
-    """The option list of a Stata call: comments removed, text after the first top-level comma, parenthesised
-    arguments blanked (so `cluster(ar)` is not the `ar` option)."""
+def raw_options(call):
+    """The option list of a Stata call: comments removed, text after the first top-level comma."""
     s = re.sub(r"/\*.*?\*/", " ", call)
     s = re.sub(r"(^|\s)//.*$", " ", s)
     depth = 0
     for k, ch in enumerate(s):
         depth += ch in "([{"; depth -= ch in ")]}"
         if ch == "," and depth == 0:
-            s = s[k + 1:]; break
-    else:
-        return ""
+            return s[k + 1:]
+    return ""
+
+
+def options(call):
+    """The option list of a Stata call with parenthesised arguments blanked (so `cluster(jk)` is not `jk`)."""
+    s = raw_options(call)
     prev = None
     while prev != s:
         prev, s = s, re.sub(r"\([^()]*\)", "()", s)
@@ -414,18 +382,13 @@ def main():
         if is_sup(p):
             continue
         text = p.read_text(errors="ignore"); lines = text.splitlines(); rel = p.relative_to(root)
-        for ln, last, call in cmd_calls(text, "boottest"):
+        for ln, _, call in cmd_calls(text, "boottest"):
             o = options(call)
-            captured = bool(CAPTURE_PREFIX.match(strip_stata_comments(call)))
-            if AR_OPT.search(o) and not AR_TAG.search(call):
-                fails.append(f"F8 {rel}:{ln}: boottest `ar` (bootstrap DGP not null-imposed) without `AR-boottest-robustness`: {call.strip()[:120]}")
-            if JK_OPT.search(o) and not re.search(r"\bnoci\b", o):
-                fails.append(f"F9 {rel}:{ln}: boottest `jk` without `noci` (its default confidence set is not WCR-S): {call.strip()[:120]}")
-            if not has_p_assert(lines[last + 1: last + 7], captured=captured):
-                fails.append(f"F10 {rel}:{ln}: boottest not followed by unconditional `assert !missing(r(p))` before next command (a refusal returns rc 0, r(p) missing; `capture ... if _rc==0` swallows failures): {call.strip()[:120]}")
-            if ROBUST_TAG.search(call) or (AR_OPT.search(o) and AR_TAG.search(call)):
+            if ROBUST_TAG.search(call) or AR_TAG.search(call):
                 continue
-            if not JK_OPT.search(o):
+            if NONULL_OPT.search(o):
+                fails.append(f"F1 {rel}:{ln}: boottest with `nonull` (unrestricted WCU) without robustness tag: {call.strip()[:120]}")
+            elif not JK_OPT.search(o):
                 fails.append(f"F1 {rel}:{ln}: boottest without `jk` (WCR-C default): {call.strip()[:120]}")
 
         for ln, last, call in cmd_calls(text, "(?:jackknife|jknife)"):
@@ -447,8 +410,11 @@ def main():
         hd = list(cmd_calls(text, "honestdid"))
         if hd:
             for ln, _, call in cmd_calls(text, "csdid"):
-                if not re.search(r"\blong2\b", options(call)):
-                    fails.append(f"F11 {rel}:{ln}: csdid without `long2` in a file that runs honestdid (needs a universal base): {call.strip()[:120]}")
+                has_univ = bool(re.search(r"\blong2\b", options(call))) or bool(
+                    re.search(r"\bbase_period\s*\(\s*universal\s*\)", raw_options(call), re.I)
+                )
+                if not has_univ:
+                    fails.append(f"F11 {rel}:{ln}: csdid without `base_period(universal)` (or `long2`) in a file that runs honestdid: {call.strip()[:120]}")
             for ln, _, call in hd:
                 if re.search(r"\b(pre|post)\s*\(\s*-", call):
                     fails.append(f"F11 {rel}:{ln}: honestdid pre()/post() given as event times; they are positions in e(b): {call.strip()[:120]}")

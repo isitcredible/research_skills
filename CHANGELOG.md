@@ -7,6 +7,35 @@ changed, newest first. The three skills share one version. Earlier entries (thro
 
 Below 1.0 any release may change what the skills require of a run.
 
+## 0.9.16 — 2026-12-19
+
+Updated `review` inference guidance and `check_inference.py` for upstream fixes
+in Stata `boottest` (≥ 4.5.4), `csdid` (≥ 2.0), and `rdrobust` (R ≥ 4.1.3 /
+Stata ≥ 11.1.2).
+
+- **`boottest` ≥ 4.5.4 (WCR-S non-zero nulls, Anderson–Rubin null imposition,
+  and exit-code propagation).** Retired the `boottest` ≤ 4.5.3 workaround rules
+  (mandatory `noci`, blocking `boottest ..., ar`, and requiring
+  `assert !missing(r(p))` after every call) across `small-n-diagnostics`,
+  `iv-diagnostics`, `few-clusters.md`, `iv-shift-share.md`,
+  `construction-validity.md`, `fitzgerald_2026_equivalence_testing.md`, and
+  `check_inference.py` (F8–F10 retired; `boottest ..., jk` and
+  `boottest ..., ar jk` now pass directly). Require `boottest` ≥ 4.5.4 (retaining
+  the fallback notes for environments stuck on ≤ 4.5.3 and the note on
+  collapsing interacted `reghdfe` absorbed FEs), while tightening F1 to reject
+  untagged `nonull` (WCU) calls alongside plain WCR-C calls.
+- **`csdid` ≥ 2.0 and `honestdid`.** Updated `did-event-study-diagnostics`,
+  `did-panel-sc.md`, `construction-validity.md`, and `check_inference.py` (F11)
+  to accept `base_period(universal)` alongside `long2`, document `csdid` ≥ 2.0's
+  new defaults (`notyettreated`, `base_period(universal)`, multiplier bootstrap
+  with `rseed(#)`), switch the recipe from removed `estore()` to
+  `estat event, post`, and warn that `csdid` ≥ 2.0 places the zero reference
+  row (`Tm1`) inside `e(b)`, which must be skipped in `honestdid`'s
+  `pre()`/`post()` positions.
+- **`rdrobust` 4.1.2/4.1.3 and Stata 11.1.2.** Noted in `rdd.md` that these
+  releases fix the R row-order dependency (`4.1.2`) and Fuzzy RD `scalepar != 1`
+  variance scaling (`4.1.3` / Stata `11.1.2`).
+
 ## 0.9.15 — 2026-12-18
 
 Integrated the Stata PRNG detector from Dan Elton and the Metascience

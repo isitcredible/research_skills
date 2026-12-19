@@ -150,48 +150,58 @@ class InferenceGateTest(unittest.TestCase):
         (d / "iv-diagnostics-REPORT.md").write_text("VtF on CR1: [-.59, -.21]\nVtF, state jackknife inputs (F 2.98): unbounded\nMOP effective F = 3.1.\n")
         code, out = run(self.root); self.assertEqual(code, 0, out)
 
-    def test_boottest_ar_fails_unless_tagged(self):
+    def test_boottest_ar_and_nonull_follow_f1(self):
         f = self.root / "work/scripts/ar.do"
-        f.write_text("boottest x, ar reps(9999)\nassert !missing(r(p))\n")
-        code, out = run(self.root); self.assertEqual(code, 1); self.assertIn("F8", out)
-        # Tagged AR companion row does not use jk and must pass both F8 and F1
-        f.write_text("boottest x, ar reps(9999) // AR-boottest-robustness\nassert !missing(r(p))\n")
+        # boottest >= 4.5.4 fixes AR null imposition and jk non-zero nulls/CIs: ar jk passes directly
+        f.write_text("boottest x, ar jk reps(9999)\n")
         code, out = run(self.root); self.assertEqual(code, 0, out)
-        # cluster(ar) is a cluster varname, not the ar option
-        f.write_text("boottest x, cluster(ar) jk noci reps(9999)\nassert !missing(r(p))\n")
+        # ar without jk is null-imposed WCR-C: fails F1 unless tagged as robustness
+        f.write_text("boottest x, ar reps(9999)\n")
+        code, out = run(self.root); self.assertEqual(code, 1); self.assertIn("F1", out)
+        f.write_text("boottest x, ar reps(9999) // WCR-C-robustness\n")
+        code, out = run(self.root); self.assertEqual(code, 0, out)
+        # Legacy AR-boottest-robustness tag stays accepted for backwards compatibility
+        f.write_text("boottest x, ar reps(9999) // AR-boottest-robustness\n")
+        code, out = run(self.root); self.assertEqual(code, 0, out)
+        # nonull with jk (WCU-S) fails F1 unless tagged as WCU robustness
+        f.write_text("boottest x, ar jk nonull reps(9999)\n")
+        code, out = run(self.root); self.assertEqual(code, 1); self.assertIn("F1", out)
+        f.write_text("boottest x, ar jk nonull reps(9999) // WCU-S-robustness\n")
+        code, out = run(self.root); self.assertEqual(code, 0, out)
+        # cluster(ar) is a cluster varname, not an option
+        f.write_text("boottest x, cluster(ar) jk reps(9999)\n")
         code, out = run(self.root); self.assertEqual(code, 0, out)
 
     def test_boottest_jk_in_comment_or_cluster_arg_fails_f1(self):
         f = self.root / "work/scripts/jk_trap.do"
-        f.write_text("boottest x, reps(9999) // jk omitted\nassert !missing(r(p))\n")
+        f.write_text("boottest x, reps(9999) // jk omitted\n")
         code, out = run(self.root); self.assertEqual(code, 1); self.assertIn("F1", out)
-        f.write_text("boottest x, cluster(jk) reps(9999)\nassert !missing(r(p))\n")
+        f.write_text("boottest x, cluster(jk) reps(9999)\n")
         code, out = run(self.root); self.assertEqual(code, 1); self.assertIn("F1", out)
 
-    def test_boottest_jk_requires_noci_and_p_assert(self):
+    def test_boottest_jk_ci_without_noci_or_p_assert_passes(self):
+        # F8–F10 retired once boottest >= 4.5.4 fixed jk CIs, AR null imposition, and _rc exit
         f = self.root / "work/scripts/jk.do"
         f.write_text("boottest x, jk reps(9999)\n")
-        code, out = run(self.root); self.assertEqual(code, 1); self.assertIn("F9", out); self.assertIn("F10", out)
-        f.write_text("boottest x, jk noci reps(9999)\n")
-        code, out = run(self.root); self.assertEqual(code, 1); self.assertNotIn("F9", out); self.assertIn("F10", out)
-        f.write_text("boottest x, jk noci reps(9999)\nlocal p = r(p)\nassert `p' < .\n")
-        code, out = run(self.root); self.assertEqual(code, 1); self.assertIn("F10", out)
-        # Commented or un-negated missing(r(p)) must fail F10
-        f.write_text("boottest x, jk noci reps(9999)\n// assert !missing(r(p))\n")
-        code, out = run(self.root); self.assertEqual(code, 1); self.assertIn("F10", out)
-        f.write_text("boottest x, jk noci reps(9999)\nassert missing(r(p))\n")
-        code, out = run(self.root); self.assertEqual(code, 1); self.assertIn("F10", out)
-        f.write_text("boottest x, jk noci reps(9999)\nassert r(p) < .\n")
         code, out = run(self.root); self.assertEqual(code, 0, out)
-        f.write_text("boottest x, jk noci reps(9999)\nassert !mi(r(p))\n")
+        f.write_text("boottest x = 0.2, jk level(90) reps(9999)\n")
+        code, out = run(self.root); self.assertEqual(code, 0, out)
+        # Legacy noci + assert !missing(r(p)) scripts remain green
+        f.write_text("boottest x, jk noci reps(9999)\nassert !missing(r(p))\n")
         code, out = run(self.root); self.assertEqual(code, 0, out)
 
     def test_honestdid_requires_universal_base_and_positive_positions(self):
         f = self.root / "work/scripts/did.do"
-        f.write_text("csdid y, ivar(i) time(t) gvar(g)\nestat event, estore(cs)\nhonestdid, pre(3/6) post(7/11)\n")
+        f.write_text("csdid y, ivar(i) time(t) gvar(g)\nestat event, post\nhonestdid, pre(1/3) post(5/8)\n")
         code, out = run(self.root); self.assertEqual(code, 1); self.assertIn("F11", out)
-        f.write_text("csdid y, ivar(i) time(t) gvar(g) long2\nestat event, estore(cs)\nhonestdid, pre(-4/-1) post(0/4)\n")
+        f.write_text("csdid y, ivar(i) time(t) gvar(g) base_period(varying)\nestat event, post\nhonestdid, pre(1/3) post(5/8)\n")
         code, out = run(self.root); self.assertEqual(code, 1); self.assertIn("F11", out)
+        f.write_text("csdid y, ivar(i) time(t) gvar(g) base_period(universal)\nestat event, post\nhonestdid, pre(-4/-1) post(0/4)\n")
+        code, out = run(self.root); self.assertEqual(code, 1); self.assertIn("F11", out)
+        # csdid >= 2.0 canonical base_period(universal) passes
+        f.write_text("csdid y, ivar(i) time(t) gvar(g) base_period(universal)\nestat event, post\nhonestdid, pre(1/3) post(5/8)\n")
+        code, out = run(self.root); self.assertEqual(code, 0, out)
+        # csdid 1.8x / legacy long2 also passes
         f.write_text("csdid y, ivar(i) time(t) gvar(g) long2\nestat event, estore(cs)\nhonestdid, pre(3/6) post(7/11)\n")
         code, out = run(self.root); self.assertEqual(code, 0, out)
         r = self.root / "work/scripts/did.R"
@@ -279,33 +289,6 @@ class InferenceGateTest(unittest.TestCase):
         code, out = run(self.root); self.assertEqual(code, 0, out); self.assertIn("spatial_prewhiten()", out)
         f.write_text("fit <- feols(y ~ x | state, d)\npw <- spatial_prewhiten(d$y, d$x, d[c('X', 'Y')], fe = d['state'])\n")
         code, out = run(self.root); self.assertEqual(code, 0, out); self.assertNotIn("spatial_prewhiten()", out)
-
-    def test_boottest_f10_stops_at_next_command_and_catches_rc_guard(self):
-        f = self.root / "work/scripts/bt_window.do"
-        # First call lacks assert; second call's assert within 6 lines must NOT rescue first call
-        f.write_text(
-            "boottest x, reps(9999) // WCR-C-robustness\n"
-            "boottest x, jk noci reps(9999)\n"
-            "assert !missing(r(p))\n"
-        )
-        code, out = run(self.root)
-        self.assertEqual(code, 1, out); self.assertIn("F10", out); self.assertIn(":1:", out)
-        # capture noisily boottest followed by `if _rc == 0 { assert !missing(r(p)) }` swallows errors
-        f.write_text(
-            "capture noisily boottest x, jk noci reps(9999)\n"
-            "if _rc == 0 {\n"
-            "    assert !missing(r(p))\n"
-            "}\n"
-        )
-        code, out = run(self.root)
-        self.assertEqual(code, 1, out); self.assertIn("F10", out)
-        # Unconditional assert after capture noisily boottest still passes
-        f.write_text(
-            "capture noisily boottest x, jk noci reps(9999)\n"
-            "assert !missing(r(p))\n"
-        )
-        code, out = run(self.root)
-        self.assertEqual(code, 0, out)
 
     def test_stata_jackknife_cluster_reghdfe_requires_nreps_assert(self):
         f = self.root / "work/scripts/jk_hdfe.do"

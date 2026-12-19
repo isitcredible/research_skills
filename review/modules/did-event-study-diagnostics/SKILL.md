@@ -100,12 +100,14 @@ assumption to defend, not a free robustness argument.
   normalization defended as above). Pre-period coefficients test the design;
   post-period dynamics test the story's timing. Two readings:
   (a) read the pre-period coefficients against their base period. Under a
-  universal base (one omitted reference period; `csdid, long2`;
-  `did` with `base_period = "universal"`), a common non-zero offset is a
+  universal base (one omitted reference period; `csdid` ≥ 2.0 default
+  `base_period(universal)`, `csdid` 1.8x `long2`, R `did`
+  `base_period = "universal"`), a common non-zero offset is a
   step at the reference period — anticipation or a violation, not a pass;
   test the *slope* (last 2–3 pre-period coefficients equal to each other,
   or a linear pre-trend) and the step against the reference period
-  separately. Under a varying base (the `csdid`/`did` default), each
+  separately. Under a varying base (the `csdid` 1.8x / R `did` default;
+  `base_period(varying)` in `csdid` ≥ 2.0), each
   pre-period coefficient is a one-period change, so a common non-zero
   offset is a linear trend: test the coefficients' equality to zero —
   equality to each other passes a trend; (b) when the published "post"
@@ -122,14 +124,15 @@ assumption to defend, not a free robustness argument.
   HonestDiD sensitivity — the breakdown M̄/Δ (Rambachan–Roth 2023) at which
   the headline conclusion flips — as the quantified version of "how much
   trend violation does this survive". **When feeding `csdid` or R `did` into
-  HonestDiD, a universal base period is mandatory** (`csdid …, long2`, never
-  default varying base and never `long`, which reverses the pre-period signs;
-  R `did::att_gt(..., base_period = "universal")`): running `honestdid` after
-  default `csdid` executes without error on period-to-period first differences
-  rather than cumulative deviations from the reference period. In Stata
+  HonestDiD, pass an explicit universal base period** (`csdid …, base_period(universal)`
+  on `csdid` ≥ 2.0, `long2` on 1.8x; R `did::att_gt(..., base_period = "universal")`):
+  running `honestdid` on a varying base executes without error on period-to-period
+  first differences rather than cumulative deviations from the reference period
+  (and on `csdid` 1.8x, `long` reverses pre-period signs). In Stata
   `honestdid`, `pre()` and `post()` take positive vector positions in `e(b)`
-  (read from `matrix list e(b)` after `estat event`), never negative event
-  times (`pre(-4/-1)`). `check_inference.py` F11 enforces both; (iii) read the
+  (read from `matrix list e(b)` after `estat event, post` on `csdid` ≥ 2.0,
+  skipping the zero `Tm1` reference column that v2.0+ places in `e(b)`), never
+  negative event times (`pre(-4/-1)`). `check_inference.py` F11 enforces both; (iii) read the
   path under the paper's
   transform AND under the claim's required scale — parallel trends in levels
   does not imply parallel trends in logs/asinh (Roth–Sant'Anna 2023), so a

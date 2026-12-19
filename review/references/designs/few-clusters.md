@@ -14,7 +14,7 @@ Core:
 Do not reduce "wild bootstrap" to a command name. Record:
 - nominal cluster count G AND partial-leverage effective count G* (Carter et al. 2017; $\rho = 0$ when the spec carries cluster fixed effects; without cluster FEs, report both $\rho = 0$ and $\rho = 1$ and take the smaller as the worst case), plus cluster-size distribution and top-leverage clusters;
 - statistic and null hypothesis;
-- bootstrap variant: WCR-S (`boottest …, jk noci` + `assert !missing(r(p))`; R/Python `bootstrap_type = "31"`) is the only primary bootstrap; WCR-C (plain `boottest`, tagged `WCR-C-robustness`) is always reported beside it, never alone; WCU (unrestricted, tagged `WCU-robustness`) is a robustness row; the bootstrap ranks below CV3 and below randomization inference when treated clusters or effective shocks are few (`../../SKILL.md` Rule 9; `../../modules/small-n-diagnostics/SKILL.md`);
+- bootstrap variant: WCR-S (Stata `boottest …, jk` on `boottest` ≥ 4.5.4; R/Python `bootstrap_type = "31"`) is the only primary bootstrap; WCR-C (plain `boottest`, tagged `WCR-C-robustness`) is always reported beside it, never alone; WCU (unrestricted / `nonull`, tagged `WCU-robustness`) is a robustness row; the bootstrap ranks below CV3 and below randomization inference when treated clusters or effective shocks are few (`../../SKILL.md` Rule 9; `../../modules/small-n-diagnostics/SKILL.md`);
 - weight distribution, repetitions or exact enumeration, random seed, finite-sample adjustment, p-value and interval construction, software and version, and validation against a test case or independent implementation.
 
 If no validated implementation is available, mark the check `NOT_RUN` and the module `INTERIM`.
@@ -34,8 +34,8 @@ summclust y treatment controls, cluster(state) fevar(year) jackknife gstar table
 3. **Restricted wild bootstrap, second, led by WCR-S** (always run WCR-C beside it tagged `WCR-C-robustness`; tag WCU as `WCU-robustness`; cite the variant, weights, B ≥ 9,999 (or full enumeration where the weights allow fewer distinct draws, such as 2^G Rademacher draws with G = 12, reported with Webb weights at B ≥ 9,999 beside it), and seed every time — "WCR-S p .03", never bare "WCR p .03"):
 
 ```stata
-boottest treatment = 0, jk noci weight(webb) reps(9999) seed(20260723)   // WCR-S
-assert !missing(r(p))
+* Require boottest >= 4.5.4 (`which boottest`)
+boottest treatment = 0, jk weight(webb) reps(9999) seed(20260723)   // WCR-S
 ```
 
 ```r
@@ -50,13 +50,12 @@ boot <- fwildclusterboot::boottest(
 )
 ```
 
-Python: `wildboottest(model, param=..., cluster=..., B=9999, bootstrap_type="31")`. Note: R's `fwildclusterboot` `bootstrap_type = "31"` can error on single-regressor (`y ~ treatment`) models; use Stata `boottest …, jk noci` or CV3 / randomization inference there and record the limitation.
+Python: `wildboottest(model, param=..., cluster=..., B=9999, bootstrap_type="31")`. Note: R's `fwildclusterboot` `bootstrap_type = "31"` can error on single-regressor (`y ~ treatment`) models; use Stata `boottest …, jk` or CV3 / randomization inference there and record the limitation.
 
-**Packaged-command traps (`../construction-validity.md`, `check_inference.py` F8–F10):**
-- `boottest …, jk` is WCR-S only at a zero null (at $b_0 \ne 0$ its `X_g * t1` residual term breaks MNW WCR-S, and `boottest` prints a CI by default → `noci` is mandatory).
-- `boottest …, ar` applies model constraints only (`SetR(*pR1)`), running an unrestricted DGP despite printing "null imposed" (fails F8 unless tagged `AR-boottest-robustness`).
-- For non-zero nulls, CIs, or Anderson–Rubin sets, transform the outcome (`y - b0*x` or `y - b0*endog`), test zero with `jk noci` across a grid, and bisect boundaries with large B.
-- A refused `boottest` (e.g. interacted absorbed FEs after `reghdfe`) exits `_rc = 0` with `r(p) = .` → `assert !missing(r(p))` is mandatory; collapse interacted FEs via `egen fe_ab = group(a b)`, verify identical point estimate, and re-run (or use CV3/RI and record the substitution).
+**Packaged-command version and limits (`../construction-validity.md`, `check_inference.py` F1):**
+- Require Stata `boottest` ≥ 4.5.4 (`which boottest`; current 4.5.5). From v4.5.4 onward, `boottest …, jk` matches MNW WCR-S at all nulls and for inverted confidence intervals, `boottest …, ar jk` imposes the null for WCR-S Anderson–Rubin sets, and refusals return a non-zero `_rc`.
+- `boottest` still refuses multiple or interacted absorbed FEs after `reghdfe` (`_rc = 198`); collapse interacted FEs via `egen fe_ab = group(a b)`, verify an identical point estimate, and re-run (or use CV3/RI and record the substitution).
+- If stuck on `boottest` ≤ 4.5.3 (upgrade first whenever possible), `jk` is WCR-S only at zero (pass `noci`), `ar` runs an unrestricted DGP, and refusals exit `_rc = 0` with `r(p) = .` (require `assert !missing(r(p))`); invert non-zero nulls or AR sets manually on `y - b0*x` / `y - b0*endog` tested at zero over a grid.
 
 4. **One or few treated clusters, or shift-share with few effective shocks:** randomization inference over actual assignment (clusters or shocks across industries), naming both studentized and raw permuted statistics. In shift-share, the unit is the shock, never the region.
 5. **IV with weak or leverage-dependent first stage:** tF/VtF or null-imposed AR set built on CV3/WCR-S inputs; grid the null and invert (an unbounded set is the correct answer, not a bug).

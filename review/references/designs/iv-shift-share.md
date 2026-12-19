@@ -7,7 +7,7 @@ Design-specific checklists and tested Stata recipes (`ivreg2`, `weakivtest`, `we
 Core:
 - First-stage coefficient and strength with design-consistent inference (Montiel Olea–Pflueger effective F; `check_inference.py` F13).
 - Reduced form (probe confounding on instrument → outcome directly).
-- Weak-instrument-robust confidence set or test (Anderson–Rubin / CLR; jackknife VtF under few/unequal clusters, `check_inference.py` F6–F8).
+- Weak-instrument-robust confidence set or test (Anderson–Rubin / CLR; jackknife VtF under few/unequal clusters, `check_inference.py` F1, F6–F7).
 - Cluster count at the assignment or instrument-variation level (nominal G and partial-leverage G*).
 - Sensitivity to plausible controls and influential groups (leave-group-out first stages; FS vs RF source accounting via `../../scripts/source_accounting.py --mode iv`).
 

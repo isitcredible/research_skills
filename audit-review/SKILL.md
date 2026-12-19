@@ -7,7 +7,7 @@ description: >-
   correction a verdict rests on goes back to the review. Use after a review or to
   add new evidence to a finished review.
 metadata:
-  version: "0.9.15"
+  version: "0.9.16"
 ---
 
 # Audit a review
