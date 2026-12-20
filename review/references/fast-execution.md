@@ -49,7 +49,7 @@ matrices, the same coefficient names, the same stored objects).
 
 | Slow pattern | Fast replacement | Check |
 |---|---|---|
-| `reghdfe` with many absorbed effects or slopes on a large panel (minutes to an hour per call) | `fixest::feols` in R, `pyfixest` in Python, or a faster HDFE command in Stata; the `translate` skill's mapping table gives the small-sample and singleton conventions | Printed or shipped coefficients, SEs and N |
+| `reghdfe` with many absorbed effects or slopes on a large panel (minutes to an hour per call) | `fixest::feols` in R, `pyfixest` in Python, or a faster HDFE command in Stata; the `code-translator` skill's mapping table gives the small-sample and singleton conventions | Printed or shipped coefficients, SEs and N |
 | A bootstrap whose statistic refits a full model object (`lm`, `glm`, `regress`) every draw | Precompute the model matrix once; refit with `qr.coef(qr(X[i, ]), y[i])`, `lm.fit`, or `.lm.fit`; in Stata, `mata` on the kept sample | Same B and resampling unit; distributions compared, not draws |
 | A bootstrap of a difference in means or proportions, called in a loop | Vectorized resampling (a matrix of indices, or multinomial counts per unit, which give the same distribution); report the analytic SE beside it as a sanity check | Distribution and interval endpoints against the original routine |
 | Retry loops: when a bootstrap or its interval fails, lower B or add draws and rerun the whole thing | Run once, record the failed draws (count and share), and compute the interval on the finite draws, as the code-and-data stage's resampling audit already requires | The failure count is reported; it is information about the original, which hid it |

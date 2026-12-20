@@ -8,3 +8,5 @@ README.md:\[isitcredible\]: git clone https://github\.com/isitcredible/research_
 CHANGELOG.md:\[claude\]: .*Claude, OpenAI and a lead-and-worker harness\. What a run produces is unchanged\.
 review-digest/scripts/check_style.py:\[(claude|chatgpt|Opus)\]: .*(claude\|anthropic\|openai\|gemini\|chatgpt|MODEL_TIER = re\.compile)
 review-digest/scripts/tests/test_check_style.py:\[(claude|gemini|gpt-4|chatgpt)\]: .*(claude_check|Claude models only|Gemini and GPT-4|Lévi-Strauss, Claude|assert "gemini"|ChatGPT prompts)
+code-translator/lib/common.R:\[\[\[[a-z]+_[a-z0-9_]+\]\]\]: .*[A-Za-z0-9_]+\[\[[a-z]+_[a-z0-9_]+\]\]
+code-translator/lib/common.py:\[\[\[var_hat\]\]\]: .*pd\.DataFrame\(\[\[var_hat\]\]

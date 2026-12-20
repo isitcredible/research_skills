@@ -2,12 +2,14 @@
 
 Agent skills developed by The Catalogue of Errors Ltd
 ([isitcredible.com](https://isitcredible.com)). Each top-level folder is one skill.
-For now the repository holds three, which together review a research paper.
+The repository holds four skills: three that together review a research paper, and
+one (`code-translator`) that translates Stata and MATLAB replication packages into
+licence-free R, Python, and Octave code.
 
 ## What they do
 
 Give an agent a published economics paper, its appendix, and its replication package,
-and these skills find out what the paper's evidence actually supports.
+and the review skills find out what the paper's evidence actually supports:
 
 - **`review`** reads the paper and its earlier drafts, checks the code against the
   text, re-runs the replication package, audits how the data were built, and tests the
@@ -20,6 +22,14 @@ and these skills find out what the paper's evidence actually supports.
 - **`review-digest`** turns the audited review into a short digest for readers: the
   paper's headline claims, the issues that bear on them, most important first, and
   what the evidence leaves standing.
+
+Standalone companion skill:
+
+- **`code-translator`** translates Stata `.do`/`.ado` replication packages into
+  readable, licence-free R or Python code (and runs MATLAB `.m` files under GNU
+  Octave with shims), backed by a SQLite knowledge base of Stata commands and
+  conventions (`references/ports.sqlite`) and a bundled R/Python port library
+  (`lib/common.R` and `lib/common.py`, about 330 public functions across 91 modules).
 
 ## What you get
 
@@ -63,17 +73,19 @@ them into your agent's skills folder. An update is then one `git pull`. Set
 
 ```
 git clone https://github.com/isitcredible/research_skills.git ~/research_skills
-ln -s ~/research_skills/review ~/research_skills/audit-review ~/research_skills/review-digest "$SKILLS_DIR"/
+ln -s ~/research_skills/review ~/research_skills/audit-review ~/research_skills/review-digest ~/research_skills/code-translator "$SKILLS_DIR"/
 ```
 
-The three skills must sit side by side, because `audit-review` and `review-digest`
-call the `review` skill's scripts by name:
+The three review skills must sit side by side, because `audit-review` and
+`review-digest` call the `review` skill's scripts by name (`code-translator` is
+standalone and can also be installed on its own):
 
 ```
 skills/
 ├── review/
 ├── audit-review/
-└── review-digest/
+├── review-digest/
+└── code-translator/
 ```
 
 To use `ai-sweep` (the prose checker inside `review-digest`) on its own, also link
@@ -107,6 +119,10 @@ returns to the latest. Each run records the version it was made under.
 - **An agent harness that can start fresh subagents.** The challenge and verdict
   stages must run in contexts that never saw the work they test; without that, the
   review is marked unfinished. The digest's final reader check should also run fresh.
+- **For `code-translator`:** R 4.4+ (`fixest`, `sandwich`, `survival`, `quantreg`,
+  `jsonlite`, `ivreg2r`) and/or Python 3.11+ (`numpy`, `pandas`, `scipy`,
+  `statsmodels`, `pyfixest`, `linearmodels`), plus GNU Octave 11+ when running
+  MATLAB `.m` files.
 
 Optional: a passage scanner. If the environment variable `PASSAGE_SCANNER` names one,
 the digest's prose check uses it for a closer reading. Without it the prose check
@@ -188,16 +204,32 @@ root; `-p no:cacheprovider` keeps pytest from leaving a cache folder inside the
 skills:
 
 ```
-python3 -m pytest -q -p no:cacheprovider review/scripts/tests review/assets/tests audit-review/scripts/tests review-digest/scripts/tests review-digest/ai-sweep/scripts/tests
+python3 -m pytest -q -p no:cacheprovider review/scripts/tests review/assets/tests audit-review/scripts/tests review-digest/scripts/tests review-digest/ai-sweep/scripts/tests code-translator/scripts/tests
 ```
 
 ## Licence
 
 MIT. Copyright (c) 2026 The Catalogue of Errors Ltd ([isitcredible.com](https://isitcredible.com)).
 
-The Stata PRNG stream generators in `review/scripts/check_rng_streams.py` are
-adapted from Dan Elton and the Metascience Observatory's
-[`rngdetect`](https://github.com/The-Metascience-Observatory/metascience-observatory-rng-detector)
-(Apache License, Version 2.0); see
-[`review/THIRD_PARTY_NOTICES.md`](review/THIRD_PARTY_NOTICES.md) for
-attribution, modifications, and the full Apache-2.0 licence text.
+This MIT licence covers `review`, `audit-review`, `review-digest`, and the skill
+text, scripts, and knowledge base of `code-translator`. Exceptions and third-party
+components:
+
+- **Bundled port library (`code-translator/lib/common.R` and
+  `code-translator/lib/common.py`):** distributed under the **GNU General Public
+  License, Version 3 (GPL-3)** because several ports adapt GPL-3 packages
+  (`ivreg2r`, `xtabond2`, `boottest`, plus R's `nmath` and `survival`); see
+  [`code-translator/lib/LICENSE`](code-translator/lib/LICENSE) and
+  [`code-translator/lib/NOTICE`](code-translator/lib/NOTICE) for full attributions,
+  clean-room notes, and MIT notices for `reghdfe` and `bfmcorr`. The other skills
+  in this repository do not link against `code-translator/lib/` and remain under
+  the MIT licence.
+- **Stata PRNG stream generators (`review/scripts/check_rng_streams.py`):**
+  adapted from Dan Elton and the Metascience Observatory's
+  [`rngdetect`](https://github.com/The-Metascience-Observatory/metascience-observatory-rng-detector)
+  (Apache License, Version 2.0); see
+  [`review/THIRD_PARTY_NOTICES.md`](review/THIRD_PARTY_NOTICES.md) for
+  attribution, modifications, and the full Apache-2.0 licence text.
+
+Stata is a registered trademark of StataCorp LLC; this project is not affiliated
+with or endorsed by StataCorp.

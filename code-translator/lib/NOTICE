@@ -1,0 +1,80 @@
+code-translator port library: R and Python ports of Stata estimation and data commands.
+Copyright (C) 2026 The Catalogue of Errors Ltd.
+
+This program is free software: you can redistribute it and/or modify it under the terms of the GNU General
+Public License as published by the Free Software Foundation, either version 3 of the License, or (at your
+option) any later version. See LICENSE in this directory.
+
+Stata is a registered trademark of StataCorp LLC. This project is not affiliated with or endorsed by
+StataCorp. It contains no StataCorp code.
+
+1. Third-party code the library follows or adapts
+
+- ivreg2r 0.1.0 (Francis DiTraglia; an R port of ivreg2 by Christopher F. Baum, Mark E. Schaffer and Steven Stillman). Licence: GPL-3.
+  The ivreg2_stata module in common.py follows ivreg2r function by function; common.R calls the ivreg2r package (CRAN).
+- xtabond2 3.7.2 (David Roodman). Licence: GPL-3.
+  The xtabond2_stata modules in common.R and common.py follow xtabond2's Mata code.
+- boottest 4.5.3 (David Roodman). Licence: GPL-3.
+  The boottest modules in common.R and common.py follow boottest's search and wild-weight routines.
+- reghdfe (Sergio Correia). Licence: MIT.
+  The conjugate-gradient partial-out helpers in the reghdfe modules (and the did_multiplegt module's demeaning) follow reghdfe's Mata code.
+- bfmcorr 0.0.0.9000 (Thomas Blanchet, Ignacio Flores, Marc Morgan). Licence: MIT.
+  The bfmcorr_stata modules in common.R and common.py follow bfmcorr's calibration, regrouping and isotonic-regression steps.
+- R nmath qnorm (R Core Team; Wichura's AS241). Licence: GPL-2 or later.
+  stata_qnorm in common.py follows R's qnorm5.
+- R survival (Terry Therneau). Licence: LGPL-2 or later.
+  The stcox_robust module in common.py follows the score-residual computation of survival's coxscore2.c.
+
+The GPL-3 components above are why the port library (common.R and common.py) is distributed under GPL-3.
+The MIT notices for the parts that follow reghdfe and bfmcorr are reproduced in section 3.
+
+2. Clean-room rewrites
+
+Routines whose first implementation consulted the source of Stata or of community packages that state no
+compatible licence were rewritten in two separated stages: a functional specification (mathematics and
+black-box behaviour, with no code, identifiers or structure from the source), followed by an implementation
+by a developer who never saw the source or earlier port, accepted on agreement with Stata on freshly drawn
+data. Rewritten this way:
+
+- Stata routines: the derivative step search used by numerical gradients; the Newton-Raphson maximiser and
+  its starting-value search (ml; poisson start values); constrained linear regression (cnsreg); the
+  bivariate-probit likelihood derivatives and its perfect-prediction rule; the negative-binomial likelihood
+  derivatives (nbreg); dfuller and the xtivreg first-stage F statistic.
+- Community packages: synth's quadratic-programming solver (replacing a port of pr_loqo); acreg; cem;
+  did_multiplegt (2021 version); ebalance; felsdvreg; reg2hdfe's iteration; lassoShooting and lassopack's
+  rlasso engine; psacalc; psmatch2's matching walk; ritest's permutation step; ols_spatial_HAC (spatial HAC);
+  weakiv.
+
+Other ports implement published estimators and documented behaviour.
+
+3. MIT licence notices
+
+The parts of the library that follow reghdfe (Sergio Correia) and bfmcorr (Thomas Blanchet, Ignacio Flores
+and Marc Morgan) are also available under the MIT licence of those packages:
+
+reghdfe: Sergio Correia.
+Licence: MIT, as stated in the author's repository github.com/sergiocorreia/reghdfe.
+
+MIT License
+
+Copyright (c) Sergio Correia
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+
+bfmcorr: Thomas Blanchet, Ignacio Flores and Marc Morgan.
+Licence: MIT, as stated in the authors' repository github.com/thomasblanchet/bfmcorr.
+
+MIT License
+
+Copyright (c) Thomas Blanchet, Ignacio Flores and Marc Morgan
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.

@@ -7,6 +7,26 @@ changed, newest first. The three skills share one version. Earlier entries (thro
 
 Below 1.0 any release may change what the skills require of a run.
 
+## 0.9.17 — 2026-12-19
+
+Added the standalone `code-translator` skill (`v0.4.0`) for translating Stata and
+MATLAB replication packages into licence-free R, Python, and Octave code.
+
+- **New skill: `code-translator` (`v0.4.0`).** Includes the intake scanner
+  (`scripts/scan_package.py`), SQLite command/convention knowledge base
+  (`scripts/ports.py`, `references/ports.sqlite`, `references/ports.sql`,
+  `references/COMMANDS.md`, `references/CONVENTIONS.md` with 75 verified Chicago
+  author–year references), unit tests (`scripts/tests/test_code_translator.py`),
+  and the bundled GPL-3 port library (`lib/common.R`, `lib/common.py`,
+  `lib/LICENSE`, `lib/NOTICE` — about 330 public functions across 91 modules,
+  including a compatibility guard for `pyfixest` ≥ 0.70).
+- **`review/references/fast-execution.md`.** Updated the cross-reference to point
+  to the `code-translator` skill's mapping table.
+- **Documentation and licence notices.** Updated `README.md` and `scrub-allow.txt`
+  to cover `code-translator` and document the GPL-3 licence on
+  `code-translator/lib/common.{R,py}` alongside the MIT licence on the rest of
+  the repository.
+
 ## 0.9.16 — 2026-12-19
 
 Updated `review` inference guidance and `check_inference.py` for upstream fixes
