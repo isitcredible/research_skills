@@ -151,7 +151,7 @@ def expand_pdfs(root, spec, default_glob):
     pat = spec or default_glob
     if spec and not any(ch in spec for ch in "*?["):
         return [spec]
-    return sorted(str(p.relative_to(root)) for p in root.glob(pat) if p.is_file())
+    return sorted(p.relative_to(root).as_posix() for p in root.glob(pat) if p.is_file())
 
 
 INTAKE_NO_DEPOSIT = re.compile(r"^[\s>#*_+-]*deposit[\s*_]*:[\s*_]*none\b", re.I | re.M)
@@ -211,7 +211,7 @@ def extract_text(root, extdir):
     use = published or files
     out = []
     for f in use:
-        rel = str(f.relative_to(root))
+        rel = f.relative_to(root).as_posix()
         skind = "appendix" if f.name.startswith("02_") or "appendix" in f.name.lower() else "main"
         out.append((rel, skind, f.read_text(errors="replace")))
     return out, bool(published)
@@ -297,8 +297,8 @@ def default_ledgers(root):
     specs = []
     adir = root / "analysis"
     if adir.is_dir():
-        specs += sorted(str(p.relative_to(root)) for p in adir.rglob("*.csv"))
-        specs += sorted(str(p.relative_to(root))
+        specs += sorted(p.relative_to(root).as_posix() for p in adir.rglob("*.csv"))
+        specs += sorted(p.relative_to(root).as_posix()
                         for p in adir.rglob("construction-ledger.md"))
     if (root / "review/claims-REPORT.md").is_file():
         specs.append("review/claims-REPORT.md")
@@ -336,7 +336,7 @@ def main():
     excluded = handoff_excluded(root)
 
     def is_excluded(path):
-        rel = str(path.relative_to(root))
+        rel = path.relative_to(root).as_posix()
         return rel in excluded or any(rel.startswith(e.rstrip("/") + "/") for e in excluded)
 
     # --- printed surface -----------------------------------------------------
@@ -471,7 +471,7 @@ def main():
                 ext = (frow.get("ext") or "").lower()
                 if ext not in CODE_EXTS and ext not in DATA_EXTS:
                     continue
-                path = frow.get("path", "")
+                path = frow.get("path", "").replace(os.sep, "/")
                 if ".ipynb_checkpoints/" in path:  # editor autosave copies
                     continue
                 base = os.path.basename(path.split("::")[-1])
@@ -505,7 +505,7 @@ def main():
                 ok = tgt.is_file() and root in tgt.parents
             if ok:
                 continue
-            rel = f.relative_to(root)
+            rel = f.relative_to(root).as_posix()
             frag = line.strip()[:80]
             if DEFERRAL.search(line):
                 rows.append({"ref": f"{rel}:{ln}", "kind": "deferral",

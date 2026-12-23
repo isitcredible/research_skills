@@ -626,6 +626,14 @@ def test_primary_or_subdirectory_apparatus_names_still_flag_drift(
     assert "STALE" in out and f"{rel} changed since the handoff" in out
 
 
+def test_check_sources_resolves_bare_name_to_posix_path(tmp_path):
+    """Manifest paths use `/`, so a resolved path must too on every OS."""
+    write(tmp_path, {"work/logs/results.log": "x\n"})
+    issues = [{"rank": 1, "fields": {"sources": "results.log"}}]
+    assert rd.check_sources(issues, str(tmp_path)) == []
+    assert issues[0]["resolved"] == [("results.log", "work/logs/results.log")]
+
+
 def test_check_sources_strips_line_numbers(tmp_path):
     write(tmp_path, {
         "data/estimation.csv": "id,y\n1,2\n",

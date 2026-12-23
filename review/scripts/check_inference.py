@@ -375,13 +375,13 @@ def main():
             else:
                 superseded.append(path.rstrip("/"))
     def is_sup(p):
-        rel = str(p.relative_to(root))
+        rel = p.relative_to(root).as_posix()
         return any(rel == s_ or rel.startswith(s_ + "/") for s_ in superseded)
 
     for p in walk(root, {".do"}):
         if is_sup(p):
             continue
-        text = p.read_text(errors="ignore"); lines = text.splitlines(); rel = p.relative_to(root)
+        text = p.read_text(errors="ignore"); lines = text.splitlines(); rel = p.relative_to(root).as_posix()
         for ln, _, call in cmd_calls(text, "boottest"):
             o = options(call)
             if ROBUST_TAG.search(call) or AR_TAG.search(call):
@@ -430,7 +430,7 @@ def main():
     for p in walk(root, {".r", ".py"}):
         if is_sup(p):
             continue
-        t = p.read_text(errors="ignore"); rel = p.relative_to(root)
+        t = p.read_text(errors="ignore"); rel = p.relative_to(root).as_posix()
         code = "\n".join(l if not l.lstrip().startswith("#") else "" for l in t.splitlines())
         code = re.sub(r'(\'\'\'|""")(.|\n)*?\1', lambda m_: "\n" * m_.group(0).count("\n"), code)
         for m in re.finditer(r"(fwildclusterboot::)?\bboottest\s*\(|wildboottest\s*\(", code):
@@ -555,10 +555,10 @@ def main():
     for g in REPORT_GLOBS:
         for p in root.glob(g):
             if p in seen or not p.is_file() or skipped(p.relative_to(root).parts[:-1]) \
-                    or str(p.relative_to(root)) in excluded:
+                    or p.relative_to(root).as_posix() in excluded:
                 continue
             seen.add(p)
-            rel_s = str(p.relative_to(root))
+            rel_s = p.relative_to(root).as_posix()
             in_plain_prose = (rel_s == "ISSUES.md")
             for i, line in enumerate(p.read_text(errors="ignore").splitlines(), 1):
                 if rel_s == "SYNTHESIS.md" and line.startswith("## "):
@@ -570,10 +570,10 @@ def main():
     def stub(p):
         return bool(NA_STUB.search(p.read_text(errors="ignore")))
     ss = [p for p in (list(root.glob("analysis/code-and-data/shift-share*REPORT.md")) + list(root.glob("review/*shift-share*.md")))
-          if str(p.relative_to(root)) not in excluded and not stub(p)]
+          if p.relative_to(root).as_posix() not in excluded and not stub(p)]
     sjk = re.compile(r"shock[- ]level\s+jackknif|delete-one-shock|jackknif.*shock|shock.*jackknif|CV3.*shock|shock.*CV3|Shock-level jackknife:\s*not applicable", re.I)
     for p in ss:
-        rel = str(p.relative_to(root))
+        rel = p.relative_to(root).as_posix()
         txt = p.read_text(errors="ignore")
         sec = extract_section(txt, r"Placebo-shock rejection rates")
         if sec is None:
@@ -586,12 +586,12 @@ def main():
     ivr_cands = list(root.glob("analysis/code-and-data/iv-diagnostics*REPORT.md")) + list(root.glob("analysis/code-and-data/iv-REPORT.md")) + list(root.glob("review/*iv-diagnostics*.md"))
     ivr = []
     for p in ivr_cands:
-        if p not in ivr and str(p.relative_to(root)) not in excluded and not stub(p):
+        if p not in ivr and p.relative_to(root).as_posix() not in excluded and not stub(p):
             ivr.append(p)
     vjk = re.compile(r"VtF.*(jackknif|CV3)|(jackknif|CV3).*VtF|VtF-jackknife:\s*not applicable", re.I)
     eff = re.compile(r"(?:(?i:effective\s+F|F[_~]?eff\b|Montiel\s+Olea|Olea.{0,20}Pflueger|weakivtest|Effective-F:\s*not applicable)|\bMOP\b)")
     for p in ivr:
-        rel = str(p.relative_to(root))
+        rel = p.relative_to(root).as_posix()
         txt = p.read_text(errors="ignore")
         if not any(vjk.search(l) for l in txt.splitlines()):
             fails.append(f"F7 IV-diagnostics report without a VtF set on jackknife inputs: {rel}")

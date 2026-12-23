@@ -352,7 +352,7 @@ def corpus_lines(review_dir, ledger_path, max_data_mb=5, max_any_mb=25,
             ext = os.path.splitext(name)[1].lower()
             if ext not in CORPUS_EXT:
                 continue
-            rel = os.path.relpath(p, review_dir)
+            rel = os.path.relpath(p, review_dir).replace(os.sep, "/")
             if too_big(p, ext, max_data_mb, max_any_mb):
                 if skipped is not None:
                     skipped.append(rel)

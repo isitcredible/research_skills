@@ -275,8 +275,9 @@ def check_sources(issues, review_dir):
     index = {}
     for root, _, files in os.walk(review_dir):
         for fn in files:
-            index.setdefault(fn, []).append(os.path.relpath(os.path.join(root, fn),
-                                                            review_dir))
+            index.setdefault(fn, []).append(
+                os.path.relpath(os.path.join(root, fn),
+                                review_dir).replace(os.sep, "/"))
     missing = []
     for iss in issues:
         for src in iss["fields"]["sources"].split(";"):
