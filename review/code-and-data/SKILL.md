@@ -27,6 +27,7 @@ Classify each result family (headline, mechanism, balance, placebo, robustness, 
 
 ## B. Run the package and reproduce
 
+- **Original software first (`../references/software-examples.md`):** exhaust and log native search before translating. If Stata or MATLAB is genuinely unavailable, use the `code-translator` skill (when installed) to translate into `work/pkg_fast/` keeping author defects intact, verify against author logs and print, and log the missing native engine and any `GAP` or convention differences in `EQUIVALENCE.md`.
 - **Fast copy first (`../references/fast-execution.md`):** profile on a slice, optimize in `work/pkg_fast/` keeping author defects intact, and log equivalence, seeds, and timings in `work/pkg_fast/EQUIVALENCE.md`. On mismatch against both print and shipped output, run unmodified code before calling `NONREPRODUCED`. Slowness is never a finding.
 - **Tables and figures alike ("descriptive" is no exemption):** rebuild every printed exhibit from drawing code or named data; audit figure filters, panel scales, encoding, and text hung on counts; redraw distorting figures; recompute code-free curves. Every exhibit ends in `battery-manifest.csv` as `done`, `NONREPRODUCED`, `PROXY`, `BLOCKED` (with proof), or `NOT_APPLICABLE` (with reason) — never `NOT_RUN` alone.
 - **Tolerances:** N and df exact; estimates/SEs within `1e-4` relative or printed rounding (never widen). Unseeded stochastic numbers are `NONREPRODUCED` only outside ≥ 199 seeded runs (log missing seed).

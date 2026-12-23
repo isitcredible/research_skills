@@ -41,7 +41,7 @@ Get-Command StataMP-64.exe, StataSE-64.exe, Stata-64.exe -ErrorAction SilentlyCo
 Get-ChildItem 'C:\Program Files' -Directory -Filter 'Stata*' -ErrorAction SilentlyContinue
 ```
 
-Inspect shell config, environment modules, package managers, containers, and launch scripts; record locations checked, chosen executable, version/edition, and licence status. Do not install or activate software without authorization; request permission if a sandbox blocks an installed executable; translate only after exhausting and logging native search.
+Inspect shell config, environment modules, package managers, containers, and launch scripts; record locations checked, chosen executable, version/edition, and licence status. Do not install or activate software without authorization; request permission if a sandbox blocks an installed executable; translate only after exhausting and logging native search. When Stata or MATLAB is genuinely absent, use the `code-translator` skill (if installed) to scan commands (`scripts/scan_package.py`), query `references/ports.sqlite` (`scripts/ports.py`), and draw on its bundled R/Python port library (`lib/common.R`, `lib/common.py`) or Octave shims, keeping author defects intact and verifying against author logs and print.
 
 ## Shared cross-design idioms
 

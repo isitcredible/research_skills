@@ -46,9 +46,11 @@ paper:
 > established: the canal parishes were already growing faster before the canals opened.
 
 The review's full statement is `SYNTHESIS.md`, in the review folder. The digest,
-`DIGEST.html`, is a self-contained page of up to 3,000 words (typically under 2,000) that
-you can read in a sitting or send to someone else. Each issue in it opens by saying what it
-means for the paper's claim, then gives the decisive numbers.
+`DIGEST.html`, is a self-contained page of up to 4,000 words that you can read in
+a sitting or send to someone else. Each issue in it opens by saying what it means
+for the paper's claim, then gives the decisive numbers. For `code-translator`, you
+get ordinary R, Python, or Octave scripts (calling `lib/common.{R,py}` where needed)
+and a per-file report of command mappings, verified matches, and open gaps.
 
 ## How to run it
 
@@ -65,6 +67,12 @@ updates only the issues they change.
 
 A long run can be resumed: each stage records where it has got to in `PROGRESS.md`.
 
+**Without Stata or MATLAB (or standalone translation):** if `code-translator` is
+installed beside `review`, the review falls back to it automatically once a native
+search confirms Stata or MATLAB is absent, keeping author defects intact in
+`work/pkg_fast/`. To use it on its own, point your agent at an unzipped replication
+package and ask it to translate the package to R, Python, or Octave.
+
 ## Installation
 
 The skills change often, so install them from a clone of this repository and link
@@ -78,7 +86,8 @@ ln -s ~/research_skills/review ~/research_skills/audit-review ~/research_skills/
 
 The three review skills must sit side by side, because `audit-review` and
 `review-digest` call the `review` skill's scripts by name (`code-translator` is
-standalone and can also be installed on its own):
+standalone and can also be installed on its own; placing it beside `review` lets
+`review` fall back to it when Stata or MATLAB is unavailable):
 
 ```
 skills/
@@ -161,6 +170,11 @@ into the built-in screener.
 - **Some procedures are named in Stata or R terms**, and some packages fail on edge
   cases. The skills then require the procedure to be coded by hand from its
   definition, with the substitution stated.
+- **Translation is not an interpreter (`code-translator`).** Unported Stata commands
+  (`GAP` in `references/COMMANDS.md`) and MATLAB gaps are flagged rather than
+  guessed, and random-number-dependent routines match only within simulation error
+  across engines; always check translated outputs against author logs or printed
+  tables.
 
 ## What the labels in the files mean
 

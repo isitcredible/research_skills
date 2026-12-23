@@ -19,8 +19,8 @@ replications. Anything else is a variant (review rule 6), not a speed repair.
 - Record peak memory on the same slice and scale it. A process that the kernel kills
   for memory late in a run wastes the whole run; size it before launching.
 - Fix every inefficiency you find, starting with the calls that carry the time.
-  Rewrite freely, in another language if that is faster; what has to stay fixed is
-  what is computed, not how.
+  Rewrite freely, in another language if that is faster (for Stata or MATLAB, use
+  the `code-translator` skill); what has to stay fixed is what is computed, not how.
 
 ## Swapping an estimator
 

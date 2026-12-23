@@ -1,11 +1,30 @@
 # Changelog
 
-What each release of the review skills (`review`, `audit-review`, `review-digest`)
-changed, newest first. The three skills share one version. Earlier entries (through
-`0.9.12`) cite rows from the retired pre-1.0 `review/spec-changes.csv` log; from
-`0.9.13` onward this file is the sole release log.
+What each release of the repository (`review`, `audit-review`, `review-digest`,
+and standalone `code-translator`) changed, newest first. The three review skills
+share one suite version; `code-translator` carries its own version. Earlier entries
+(through `0.9.12`) cite rows from the retired pre-1.0 `review/spec-changes.csv` log;
+from `0.9.13` onward this file is the sole release log.
 
 Below 1.0 any release may change what the skills require of a run.
+
+## 0.9.19 — 2026-12-23
+
+Integrated `code-translator` as `review`'s explicit fallback when native Stata
+or MATLAB is unavailable, and aligned repository documentation across all four
+skills.
+
+- **Missing-Stata/MATLAB fallback (`review`, `code-translator`).** Updated
+  `review/SKILL.md`, `review/code-and-data/SKILL.md`,
+  `review/references/software-examples.md`, `review/references/fast-execution.md`,
+  and `code-translator/SKILL.md` so `review` invokes `code-translator` (when
+  installed) after exhausting native search, writing translated code into
+  `work/pkg_fast/` with author defects intact and recording missing-engine status
+  and any `GAP`s in `EQUIVALENCE.md`.
+- **Documentation (`README.md`, `CHANGELOG.md`).** Added `code-translator`
+  outputs, standalone and fallback usage, and limits to `README.md`, updated the
+  digest ceiling note in `README.md` from 3,000 to 4,000 words, and updated the
+  `CHANGELOG.md` header to cover all four released skills.
 
 ## 0.9.18 — 2026-12-23
 

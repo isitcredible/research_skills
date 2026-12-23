@@ -7,12 +7,12 @@ description: >-
   context, and records what the evidence establishes claim by claim. Use when asked
   to review a paper, audit a draft, or start a replication.
 metadata:
-  version: "0.9.18"
+  version: "0.9.19"
 ---
 
 # Review
 
-Establishes what an academic paper's evidence supports, claim by claim. Inputs: published article, online appendix, earlier drafts, and replication package (`references/coordinator-protocol.md`). Outputs: `SYNTHESIS.md`, `analysis/claims/claim-ledger.csv`, and stage reports. `audit-review` checks the run; `review-digest` distils an HTML digest.
+Establishes what an academic paper's evidence supports, claim by claim. Inputs: published article, online appendix, earlier drafts, and replication package (`references/coordinator-protocol.md`). Outputs: `SYNTHESIS.md`, `analysis/claims/claim-ledger.csv`, and stage reports. `audit-review` checks the run; `review-digest` distils an HTML digest; when Stata or MATLAB is unavailable, `code-translator` translates the deposit.
 
 **Stance.** The strongest critique is *"the data and analysis do not provide good evidence for the claim."* Assert the gap, never the negation. A full investigation finding no fault is valid, reported as survival. The review records what holds and assigns no severity (assigned in `review-digest`).
 

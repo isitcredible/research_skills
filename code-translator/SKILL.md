@@ -11,6 +11,10 @@ Port-and-translate, never interpret: the output is ordinary R/Python/.m code
 a human can read and rerun, not a Stata runtime. R is the default target for
 estimation (fixest, ivreg2r are ahead of linearmodels/pyfixest on IV and FE
 diagnostics); Python is the default for data plumbing when pandas is clearer.
+When called from a `review` run because Stata or MATLAB is unavailable, write
+into `work/pkg_fast/` leaving the deposit read-only, keep author defects intact
+so baseline outputs match print/logs, and record the missing engine and any
+`GAP`s in `EQUIVALENCE.md`.
 
 ## Workflow
 
