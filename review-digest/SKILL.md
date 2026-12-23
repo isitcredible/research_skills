@@ -6,7 +6,7 @@ description: >-
   human evaluators. Use when asked to "make the reviewer digest", "write the issues
   file", "render the review", or produce an evaluator-facing version of a review.
 metadata:
-  version: "0.9.17"
+  version: "0.9.18"
 ---
 
 # Review digest
@@ -18,7 +18,7 @@ Distils an audited review (`SYNTHESIS.md`, `analysis/claims/claim-ledger.csv`, s
 - **Paper is the subject, never the review.** No rendered sentence narrates checking, re-runs, review files, IDs, status words, model/vendor names, or workflow choices. Provenance stays in hidden `sources:`. Name sections by substance ("the wage simulation (Section 3.6, p. 48)", never "§3.6").
 - **Extract, never re-decide.** Grades, kernels, and findings come from handed-off files; upstream errors go to `ERRATA.md`.
 - **Failures only; no scorecards.** Omit passing baseline checks; state missing deposits as findings and `unverified-here` limits in Caveats; never count claims by grade ("Of 39 claims, 6 hold…").
-- **Short — no minimum:** As brief as the evidence allows (no minimum words or issue count; target <= 2,000 rendered words for most papers; `--finalize` refuses > 3,000 words excluding References). Merge coupled findings; cross-reference ("see issue 3").
+- **Concise, not telegraphic — no minimum:** As brief as the evidence allows without compressing prose into shorthand (no minimum words or issue count; target <= 2,500 rendered words for most papers; `--finalize` refuses > 4,000 words excluding References). Write plain, unpacked sentences rather than cramming numbers and qualifiers into parenthetical stacks to save words. Merge coupled findings; cross-reference ("see issue 3").
 - **Readable & consistent:** Use a short Markdown table only when comparing several estimates or checks is clearer than prose; always state in plain English what quantity the table compares, use plain column headers and row labels, and state the takeaway rather than dropping an unexplained grid of numbers. In prose, report the baseline and the single decisive test at the deciding inference level — do not stack multiple parallel SE variants and method citations in one sentence (full ladders belong in `SYNTHESIS.md`). Spell out specialist shorthand on first use (e.g. cluster-jackknife, spatial-lag controls). Reserve code backticks for variable/file names and literal `*`/`_` — never wrap ordinary numbers, percentages, or *p*-values in backticks. Keep notation consistent within a digest (never mix `%` and `per cent`).
 
 ## Steps
@@ -41,12 +41,12 @@ Run `scripts/render_digest.py ISSUES.md` and fix any `RENDER` (leaked internal f
 - **Bottom line & coverage:** matches `SYNTHESIS.md`'s lead and conclusions without softening; every non-holding headline/supporting claim and design-level finding is covered at proportionate severity.
 - **Facts & attributions:** quantities match sources (no level/rate or %/pp mix-ups, accurate attributions, material exceptions beside conclusions, external works in References).
 - **Fairness & motive:** no motive/intent attribution without documentary evidence (timing/asymmetry ≠ motive); rewrite descriptively.
-- **Readability:** plain prose about the paper, clear order, scannable summaries.
+- **Readability:** plain, unpacked prose about the paper (not telegraphic number-stacks), clear order, scannable summaries, a real evaluative synthesis in Assessment rather than a list of issue numbers, and a bigger-picture **What we know** focused on the substantive takeaway rather than a list of surviving coefficients.
 
 Fix findings or log upstream errors in `ERRATA.md`. Later trims/rewordings do not re-open the reader check unless claims change.
 
 ### 4. Finalize and report
-Run `scripts/render_digest.py ISSUES.md --finalize` (re-runs `check_facts.py` and `check_style.py`; refuses only on unfinished audit, unaccepted source, open finding-bearing erratum, failing check, leaked markup, or > 3,000 words). Make `--finalize` and `scripts/render_digest.py ISSUES.md --stale-check` (`CURRENT`) your very last commands — any later edit to `ISSUES.md` or a cited source/log makes `DIGEST.html` stale and requires re-running `--finalize` before sending the plain final message naming `DIGEST.html`.
+Run `scripts/render_digest.py ISSUES.md --finalize` (re-runs `check_facts.py` and `check_style.py`; refuses only on unfinished audit, unaccepted source, open finding-bearing erratum, failing check, leaked markup, or > 4,000 words). Make `--finalize` and `scripts/render_digest.py ISSUES.md --stale-check` (`CURRENT`) your very last commands — any later edit to `ISSUES.md` or a cited source/log makes `DIGEST.html` stale and requires re-running `--finalize` before sending the plain final message naming `DIGEST.html`.
 
 **New evidence on a finished digest:** after `audit-review`'s short path, edit only affected issues/Summary/Assessment, re-run both checks, run reader check on changed issues, and finalize.
 
@@ -67,7 +67,7 @@ date: <yyyy-mm-dd>                     # optional
 ---
 
 ## Summary
-Orientation + **Headline claims under review** (`**Claim:** short verdict (issue N).`, <= 200 words).
+Orientation + **Headline claims under review** (`**Claim:** short verdict (issue N).`, <= 250 words).
 
 ## Issues                              # required even when empty
 
@@ -81,11 +81,20 @@ evidence: established|strong|plausible|unresolved   # internal
 summary: <one crisp sentence, <= 30 words; renders on collapsed card>
 sources: <;-separated paths relative to review root; internal>
 
-First sentence: what the issue means for the paper's claim. Then the decisive numbers (using a brief, clearly introduced table only when it clarifies comparisons) and authors' main defence. Code spans for `*`/`_`; HTML renders plain Markdown without KaTeX (use Unicode/code spans, never `$...$`). Guide: High <= 180w, Med <= 120w, Low <= 70w (shorter is better; no minimum).
+First sentence: what the issue means for the paper's claim. Then the decisive numbers (using a brief, clearly introduced table only when it clarifies comparisons) and authors' main defence. Code spans for `*`/`_`; HTML renders plain Markdown without KaTeX (use Unicode/code spans, never `$...$`). Guide: High <= 220w, Med <= 150w, Low <= 90w (shorter is fine when the evidence is simple; never compress plain English into shorthand to hit a count).
 
 ## Assessment
-Synthesis (<= 250 words, errors apart from reach), **Avenues the evidence leaves open**
-(3–5 lines tied to issues), **What we know** (2–4 sentences with numbers), **Caveats**.
+Plain-English synthesis (about 200–350 words for a multi-issue paper; shorter if only
+1–2 issues): explain what the paper's argument comes down to, separate verified errors
+from limits of design and reach, weigh which failures are decisive and which are
+secondary, and show how the pieces interact — never reduce this to a one-paragraph
+index of issue numbers. Follow with **Avenues the evidence leaves open** (3–5 clear
+questions or checks tied to issues), **What we know** (a bigger-picture substantive
+paragraph explaining what survives, how it relates to the paper's wider question or
+debate, and where that leaves the topic — written in plain prose without distracting
+regression coefficients, estimator jargon, or table numbers, leaving exact figures in
+the issues and using a number only where a plain real-world scale genuinely helps),
+and **Caveats**.
 
 ## References                          # Harvard-style for external works relied on
 ```

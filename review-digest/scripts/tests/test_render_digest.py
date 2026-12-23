@@ -448,27 +448,56 @@ def test_digest_warnings_flag_bloat_and_missing_summary():
          "fields": {"severity": "Low"}},
     ]
     sections = {
-        "Summary": "word " * 300,
-        "Assessment": "word " * 380,
-        "References": "ref " * 3500,  # excluded from prose word count
+        "Summary": "word " * 340,
+        "Assessment": "word " * 480,
+        "References": "ref " * 4500,  # excluded from prose word count
     }
     total, warns = rd.digest_warnings(issues, sections)
-    assert total < 3000  # References excluded
+    assert total < rd.WORD_CEILING  # References excluded
     joined = "\n".join(warns)
     assert "## Summary is" in joined
-    assert "## Assessment is" in joined
+    assert "## Assessment synthesis is" in joined
     assert "body is" not in joined  # per-issue lengths are guidance only
     assert "issue #1 'summary:' is" in joined
     assert "issue #2 omits one-line 'summary:'" in joined
 
-    # Pushing total prose past 3,000 triggers whole-digest warning
+    # A substantive synthesis (~280w) plus Avenues / What we know / Caveats (~600w total)
+    # stays clean rather than getting squeezed by a whole-section 350w limit.
+    rich_asmt = (
+        ("word " * 280)
+        + "\n\n**Avenues the evidence leaves open**\n\n- " + ("word " * 90)
+        + "\n\n**What we know**\n\n" + ("word " * 130)
+        + "\n\n**Caveats**\n\n- " + ("word " * 90)
+    )
+    _, clean_warns = rd.digest_warnings(
+        [{"rank": 1, "title": "First", "body_raw": "Short body.",
+          "fields": {"severity": "High", "summary": "Short one-liner."}}],
+        {"Summary": "Short summary.", "Assessment": rich_asmt},
+    )
+    assert clean_warns == [], clean_warns
+
+    # A bloated whole Assessment (>850w) still warns even if synthesis <= 450w.
+    bloated_subblocks = (
+        ("word " * 250)
+        + "\n\n**Avenues the evidence leaves open**\n\n- " + ("word " * 250)
+        + "\n\n**What we know**\n\n" + ("word " * 200)
+        + "\n\n**Caveats**\n\n- " + ("word " * 200)
+    )
+    _, bloat_warns = rd.digest_warnings(
+        [{"rank": 1, "title": "First", "body_raw": "Short body.",
+          "fields": {"severity": "High", "summary": "Short one-liner."}}],
+        {"Summary": "Short summary.", "Assessment": bloated_subblocks},
+    )
+    assert any("## Assessment is" in w for w in bloat_warns), bloat_warns
+
+    # Pushing total prose past WORD_CEILING triggers whole-digest warning
     huge_issues = [
-        {"rank": k, "title": f"Issue {k}", "body_raw": "word " * 290,
+        {"rank": k, "title": f"Issue {k}", "body_raw": "word " * 350,
          "fields": {"severity": "High", "summary": "Short one-liner."}}
         for k in range(1, 13)
     ]
     total2, warns2 = rd.digest_warnings(huge_issues, {"Summary": "s", "Assessment": "a"})
-    assert total2 > 3000
+    assert total2 > rd.WORD_CEILING
     assert any("total rendered prose is" in w for w in warns2), warns2
 
 

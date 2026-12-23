@@ -48,7 +48,7 @@ Modes:
         `severity-reason:`, `ground:`, `evidence:`, `verdict:` or `status:` line in
         a body or section, or Markdown left as literal text outside code
         (`**`, `__`, a backtick, `](`, `<!--`);
-      * the digest is over 3,000 rendered words excluding References.
+      * the digest is over 4,000 rendered words excluding References.
 
     It prints, without refusing, a NOTE for an accepted file that changed
     since the handoff and for a report file HANDOFF.md does not mention.
@@ -349,7 +349,7 @@ IMPORT_MISSING = ("ModuleNotFoundError", "ImportError")
 FAIL_LINE = re.compile(r"FAIL:|^\s*FAIL\s", re.M)
 # The whole digest, excluding References, must fit in this many rendered
 # words before --finalize will write it.
-WORD_CEILING = 3000
+WORD_CEILING = 4000
 
 
 def sha256_file(path):
@@ -458,6 +458,22 @@ def _rendered_words(raw):
     return len(txt.split())
 
 
+ASSESSMENT_SUBHEAD = re.compile(
+    r"^(?:\*\*(?:Avenues\b|What we know\b|Caveats\b)[^*]*\*\*|#{3,}\s+)",
+    re.I | re.M,
+)
+
+
+def _assessment_synthesis_words(raw):
+    """Word count of the opening synthesis of ## Assessment, before the first
+    sub-block (**Avenues…**, **What we know**, **Caveats**, or ### heading)."""
+    if not raw or not raw.strip():
+        return 0
+    m = ASSESSMENT_SUBHEAD.search(raw)
+    lead = raw[:m.start()] if m else raw
+    return _rendered_words(lead)
+
+
 def digest_warnings(issues, sections):
     """Return (total_words, warnings): section lengths, missing or
     overlong one-line summaries, and the whole-digest word count
@@ -465,14 +481,20 @@ def digest_warnings(issues, sections):
     a digest over WORD_CEILING."""
     warnings = []
     sum_w = _rendered_words(sections.get("Summary", ""))
-    asmt_w = _rendered_words(sections.get("Assessment", ""))
-    if sum_w > 280:
+    asmt_raw = sections.get("Assessment", "")
+    asmt_w = _rendered_words(asmt_raw)
+    asmt_syn_w = _assessment_synthesis_words(asmt_raw)
+    if sum_w > 320:
         warnings.append(
-            f"## Summary is {sum_w} words (target <= 200)")
-    if asmt_w > 350:
+            f"## Summary is {sum_w} words (target <= 250)")
+    if asmt_syn_w > 450:
         warnings.append(
-            f"## Assessment is {asmt_w} words (target <= 250; avoid "
-            "walking through issues again)")
+            f"## Assessment synthesis is {asmt_syn_w} words (target <= 350; "
+            "avoid walking through issues again)")
+    elif asmt_w > 850:
+        warnings.append(
+            f"## Assessment is {asmt_w} words (keep synthesis, avenues, "
+            "what we know, and caveats concise)")
     total = sum_w + asmt_w
     for iss in issues:
         f = iss["fields"]
@@ -490,9 +512,9 @@ def digest_warnings(issues, sections):
     if total > WORD_CEILING:
         warnings.append(
             f"total rendered prose is {total:,} words excluding References; "
-            f"--finalize refuses over {WORD_CEILING:,} (target <= 2,000; "
-            "shorter is better — merge coupled issues, cut repetition and "
-            "secondary detail)")
+            f"--finalize refuses over {WORD_CEILING:,} (target <= 2,500 for "
+            "most papers — merge coupled issues and cut repetition without "
+            "compressing prose into shorthand)")
     return total, warnings
 
 

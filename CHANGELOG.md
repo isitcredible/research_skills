@@ -7,6 +7,31 @@ changed, newest first. The three skills share one version. Earlier entries (thro
 
 Below 1.0 any release may change what the skills require of a run.
 
+## 0.9.18 — 2026-12-23
+
+Fixed digest over-compression and coefficient-cluttered summaries in
+`review-digest`.
+
+- **Separate Assessment synthesis check and 4,000-word ceiling (`render_digest.py`).**
+  Restored `WORD_CEILING` from 3,000 to 4,000 rendered words (excluding
+  `## References`), raised the `## Summary` warning threshold to 320 words
+  (target `<= 250`), and added `_assessment_synthesis_words()` so the opening
+  synthesis of `## Assessment` is measured separately from **Avenues**,
+  **What we know**, and **Caveats** (warning above 450 words, target `<= 350`;
+  whole Assessment warns above 850 words). Previously, bundling all four
+  sub-blocks under a 350-word warning squeezed multi-issue Assessment syntheses
+  below 100 words.
+- **Unpacked prose, evaluative Assessment, and bigger-picture What we know
+  (`review-digest/SKILL.md`).** Updated principles, format guidance, and Step 3
+  reader-check criteria to require unpacked plain English rather than
+  telegraphic number-stacks, a plain-English evaluative synthesis in Assessment
+  rather than an issue-number roll-call, and a bigger-picture **What we know**
+  paragraph connecting surviving results to the paper's wider question without
+  distracting regression coefficients, estimator jargon, or table numbers.
+- **Tests.** Updated `review-digest/scripts/tests/test_render_digest.py` to
+  cover the 4,000-word ceiling and the separate Assessment synthesis vs
+  full-Assessment warning thresholds.
+
 ## 0.9.17 — 2026-12-19
 
 Added the standalone `code-translator` skill (`v0.4.0`) for translating Stata and
