@@ -7,8 +7,8 @@ Trigger: a target result whose truth rests on a **proof** (theorem, proposition,
 ## Formal-theory checklist (`theory-diagnostics`)
 
 Core:
-- Re-derivation of each load-bearing result from the paper's own primitives (skipped algebraic steps checked symbolically and saved as an artefact).
-- Counterexample construction — an object meeting every stated hypothesis and violating the conclusion.
+- Re-derivation of each load-bearing result and derived equation from the paper's own primitives in a saved script pairing `sympy` (with explicit stated domains and both `derived - printed` and `derived / printed`) with seeded randomized and boundary numerical evaluation plus finite-difference gradient checks — never prose algebra alone, including for any proposed correction (`../software-examples.md`).
+- Counterexample construction — an object meeting every stated hypothesis and violating the conclusion, hunted computationally (seeded randomized, boundary, and optimization search over the hypothesis region) with every hypothesis asserted numerically before reporting.
 - Weaker-statement check — matching quantifiers, domain, inequality strength, existence vs uniqueness, mode of convergence, and solution concept.
 - Assumption stress test — each stated assumption's use and sufficiency, plus hunting for missing/stronger-property-drift assumptions.
 - Cited-result misuse — invoked theorems whose hypotheses are unmet or that deliver a weaker/converse conclusion than the proof uses.

@@ -198,6 +198,48 @@ python3 <review skill>/scripts/source_accounting.py \
     --json work/results/sa_compare.json
 ```
 
+### Symbolic and numerical algebra checks (SymPy + NumPy)
+
+Verify every load-bearing closed-form derivation, FOC, comparative static, decomposition, and reviewer-proposed correction in a saved script — never in prose alone. Pair symbolic manipulation with randomized and boundary numerical evaluation: `sympy.simplify` can miss zero on radicals/logs or apply complex principal-branch rules when domain flags are omitted, while single "nice" test points (e.g. all parameters equal to 1 or 2) hide errors behind accidental cancellations.
+
+```python
+import numpy as np
+import sympy as sp
+from scipy.optimize import minimize
+
+# 1. Declare exact paper domains and derive independently from primitives
+a, b, s = sp.symbols("a b s", positive=True, real=True)
+x = sp.Symbol("x", positive=True, real=True)
+obj = a * x**(1 - 1/s) - b * x          # primitive objective (domain: s > 1)
+x_star = sp.solve(sp.diff(obj, x), x)[0]
+printed = ((a / b) * (1 - 1/s))**s      # paper's printed closed-form claim
+
+diff_sym = sp.simplify(x_star - printed)
+ratio_sym = sp.simplify(x_star / printed)  # spots dropped constant factors immediately
+
+# 2. Seeded asymmetric randomized + near-boundary numerical check & gradient check
+f_der = sp.lambdify((a, b, s), x_star, "numpy")
+f_prt = sp.lambdify((a, b, s), printed, "numpy")
+rng = np.random.default_rng(20261223)
+A = 10.0**rng.uniform(-2, 2, 100)
+B = 10.0**rng.uniform(-2, 2, 100)
+S = np.concatenate([rng.uniform(1.05, 8.0, 96), [1.001, 1.01, 20.0, 50.0]])  # include edges
+rel_err = np.max(np.abs(f_der(A, B, S) - f_prt(A, B, S)) / np.maximum(np.abs(f_der(A, B, S)), 1e-12))
+
+# Central finite-difference check on a claimed comparative static dx*/da:
+dx_da_printed = sp.lambdify((a, b, s), sp.diff(printed, a), "numpy")
+eps = 1e-6 * A
+fd = (f_der(A + eps, B, S) - f_der(A - eps, B, S)) / (2 * eps)
+grad_err = np.max(np.abs(fd - dx_da_printed(A, B, S)) / np.maximum(np.abs(fd), 1e-12))
+
+# 3. Counterexample search for a sign/inequality claim g(theta) >= 0 on stated bounds
+# Minimize g over the stated hypothesis region; assert all hypotheses hold at any candidate.
+# res = minimize(g_fn, x0, bounds=stated_bounds, method="L-BFGS-B")
+# assert hypotheses_hold(res.x) and g_fn(res.x) < -1e-9
+```
+
+Check any proposed corrected formula with the same randomized/boundary block before citing it in a report.
+
 ## Design-specific software recipes
 
 | Design family | File (checklist + record + code + docs) |

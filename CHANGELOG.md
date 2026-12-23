@@ -8,6 +8,34 @@ from `0.9.13` onward this file is the sole release log.
 
 Below 1.0 any release may change what the skills require of a run.
 
+## 0.9.20 — 2026-12-23
+
+Tightened symbolic and numerical algebra verification in `review` for derived
+equations, formal proofs, and reviewer-proposed algebraic corrections.
+
+- **Formula-map algebra checks (`review/code-and-data/SKILL.md`).** Required
+  load-bearing derived equations — first-order conditions, comparative statics,
+  decompositions, and welfare or variance formulas, including in empirical and
+  hybrid papers — to be verified in a saved Python script (`sympy` plus seeded
+  randomized and boundary numerical checks) rather than eyeballed in prose,
+  routing full proofs and theorems to `theory-diagnostics`.
+- **Paired symbolic-and-numeric proof discipline
+  (`review/modules/theory-diagnostics/SKILL.md`,
+  `review/references/designs/theory-and-models.md`).** Replaced the brief SymPy
+  note with explicit rules across attacker, defender, and judge roles: derive
+  from primitives in code rather than prose (including any proposed
+  correction), declare stated parameter domains explicitly (`real=True`,
+  `positive=True`, bounds), check both `derived - printed` and
+  `derived / printed`, pair symbolic simplification with seeded asymmetric
+  randomized and near-boundary numerical evaluation plus central
+  finite-difference gradient checks, search computationally for counterexamples
+  while asserting every stated hypothesis numerically, and audit attacker
+  scripts for hidden domain or principal-branch slips.
+- **Runnable recipe and optional dependencies
+  (`review/references/software-examples.md`, `README.md`).** Added a
+  `Symbolic and numerical algebra checks (SymPy + NumPy)` recipe and noted
+  optional `sympy` and `scipy` packages in `README.md`.
+
 ## 0.9.19 — 2026-12-23
 
 Integrated `code-translator` as `review`'s explicit fallback when native Stata

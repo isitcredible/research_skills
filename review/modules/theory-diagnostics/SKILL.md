@@ -57,14 +57,29 @@ result, not a missing issue. The construction ledger separates the two:
 attacked-and-held is evidence; never-attacked is a hole. For each load-bearing
 result:
 
-- **Re-derive from the paper's own stated premises and definitions.** Check
-  every skipped step and every "it follows trivially." When the text says an
-  expression "is," "corresponds to," or "is the [named object] of" something —
-  build that object independently and compare term by term; a constant-factor
-  mismatch (the factor-of-2 that nobody re-derives) is a finding. For
-  algebraic steps a symbolic check (SymPy/Mathematica simplify–differentiate–
-  compare, saved as an artifact) is stronger evidence than an eyeballed
-  derivation — use it where the hunt is a skipped step or a factor.
+- **Re-derive from the paper's own stated premises and definitions — in code,
+  never prose alone.** Check every skipped step and every "it follows
+  trivially." When the text says an expression "is," "corresponds to," or "is
+  the [named object] of" something — build that object independently from the
+  primitives and compare term by term; a constant-factor mismatch (the
+  factor-of-2 that nobody re-derives) is a finding. Verify every load-bearing
+  algebraic step, derivative, first-order condition, comparative static,
+  decomposition, and reviewer-proposed correction in a saved Python script
+  pairing symbolic (`sympy`) and numerical (`numpy`/`scipy`) checks
+  (`../../references/software-examples.md`):
+  - declare every symbol's stated domain explicitly (`real=True`,
+    `positive=True`, parameter bounds) so `sympy` does not silently apply
+    principal-branch or complex-domain rules the paper excludes;
+  - check both `simplify(derived - printed)` and `simplify(derived / printed)`
+    so dropped constant factors surface immediately;
+  - pair every symbolic check with seeded randomized numerical evaluation
+    across the full stated domain (asymmetric draws spanning orders of
+    magnitude plus near-boundary and limit cases such as $\sigma \to 1$ or
+    $x \to 0^+$), and verify claimed derivatives or comparative statics against
+    central finite differences — `sympy.simplify` can fail to reduce an
+    equivalent non-polynomial expression to zero, while testing a single "nice"
+    point (such as all parameters equal to 1 or 2) hides bugs behind accidental
+    cancellations.
 - **Treat the skip-words as the attack surface.** "It is easy to see,"
   "clearly," "obviously," "it follows trivially," "the other case is
   similar," "by symmetry" — each marks a step the author declined to write,
@@ -79,12 +94,18 @@ result:
   "analogous" with no explicit substitution carrying the proved case onto
   them; existence asserted with neither a construction nor a named theorem
   whose hypotheses are checked here.
-- **Construct a counterexample.** For each theorem or proposition, actively try
-  to build an object that satisfies *every* stated hypothesis and *violates*
-  the conclusion — a specific function, sequence, or parameter value. A
-  concrete counterexample is the single most powerful refutation available;
-  a theorem that survives a serious construction attempt is far stronger
-  evidence than one you read and nodded along to.
+- **Construct a counterexample.** For each theorem, proposition, sign claim, or
+  inequality, actively try to build an object that satisfies *every* stated
+  hypothesis and *violates* the conclusion — a specific function, sequence, or
+  parameter vector. Where the claim has computable content, run a saved seeded
+  search over the stated hypothesis region (randomized asymmetric draws,
+  boundary and corner cases, and numerical optimization targeting the
+  inequality margin) rather than hand-picking one or two points, and assert
+  every stated hypothesis holds numerically at any reported counterexample. A
+  concrete verified counterexample is the single most powerful refutation
+  available; a result that survives a serious computational and analytic
+  counterexample search is far stronger evidence than one you read and nodded
+  along to.
 - **Proof of a weaker statement.** Does the proof establish *exactly* the
   claim, or something weaker — the same quantifiers, domain, strict-vs-weak
   inequality, existence-vs-uniqueness strength, mode of convergence, and notion
@@ -166,7 +187,7 @@ Then, for each attacker finding:
 
 - **Check scope.** Does the counterexample violate a condition the paper
   imposed (attacking "suppose n ≥ 3" at n = 1)? The conditions are the result.
-- **Simulate where informative.** Implement the disputed model and verify the code against its definitions and assumptions. Code can encode the same misreading as prose. Record the exact parameter/domain case, numerical tolerance, and the proposition being tested. A valid counterexample refutes a universal claim; successful examples do not prove it or invalidate a counterexample elsewhere. A successful example can refute an assertion that the procedure *always* fails. For asymptotic claims, finite-sample behavior alone is not a counterexample to the limit result. Return discrepancies for source-grounded resolution.
+- **Simulate and recompute where informative.** Implement the disputed model or expression independently from the paper's definitions and audit the attacker's symbolic/numeric script for hidden domain slips (wrong `sympy` assumptions, omitted paper hypotheses, principal-branch artifacts, or arithmetic errors in the attacker's proposed correction). Code can encode the same misreading as prose. Record the exact parameter/domain case, numerical tolerance, and the proposition being tested. A valid counterexample refutes a universal claim; successful examples do not prove it or invalidate a counterexample elsewhere. A successful example can refute an assertion that the procedure *always* fails. For asymptotic claims, finite-sample behavior alone is not a counterexample to the limit result. Return discrepancies for source-grounded resolution.
 
 - Default to defending; make the paper's case as strongly as it can honestly be
   made. Your most dangerous miss is a defence you skip because you reproduced
@@ -194,7 +215,7 @@ hand. Rule **CONFIRMED** (a real error), **DISCARDED** (a demonstrated false pos
   Defenders invent verbatim quotes; if the claimed statement is not there, the
   defence has fabricated its grounding — it does not dissolve the finding, so
   rule on the remaining merits.
-- **Adjudicate the construction.** Check that the numerical or analytic example implements the paper's definitions, meets every hypothesis, and contradicts the actual conclusion. Do not infer a universal result from successful sampled cases. If the attacker and defender use different objects or domains, resolve that difference from the source or mark the finding UNRESOLVED; numbers alone do not resolve it.
+- **Adjudicate the construction.** Check that the numerical or analytic example implements the paper's definitions, meets every hypothesis, and contradicts the actual conclusion, and confirm that every claimed algebraic error, counterexample, or proposed corrected formula is verified by a saved script and log rather than prose algebra alone (an unverified prose correction cannot stand as a confirmed fix). Do not infer a universal result from successful sampled cases. If the attacker and defender use different objects or domains, resolve that difference from the source or mark the finding UNRESOLVED; numbers alone do not resolve it.
 
 - **Headline vs residual.** Discard a false grand claim but keep a real typo or
   sign error riding inside it. A retracted "the whole method fails" does not
@@ -232,9 +253,11 @@ paper location it rests on. Account for coverage: which core results you
 attacked, which survived a serious counterexample attempt (report survival
 plainly — a result that withstands the battery is a strong result, and
 fabricating a failure to satisfy the adversarial mandate is itself a failed
-check), the numerical coverage — for each load-bearing claim with computable
-content, name the check that ran (simulation, symbolic, gradient,
-equilibrium computation); a claim audited only by eyeball is under-attacked,
+check), the symbolic and numerical coverage — for each load-bearing claim or derived
+equation with computable content, name the saved script and check that ran
+(symbolic re-derivation with explicit domains, seeded randomized and boundary
+numerical evaluation, finite-difference gradient check, counterexample search,
+or equilibrium computation); a claim audited only in prose is under-attacked,
 not survived — and any UNVERIFIED cited dependencies. Hand every confirmed error and
 every unresolved foundational threat to the module report and to `claims`
 as it appears — a false or weaker-than-claimed theorem bears directly on what

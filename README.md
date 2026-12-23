@@ -116,7 +116,8 @@ returns to the latest. Each run records the version it was made under.
 ## Requirements
 
 - **Python 3.10 or later**, with `numpy`, `mistune` (the digest renderer), and
-  `pytest` (the tests). `pandas` (for `.dta` and `.parquet` inputs) and `matplotlib`
+  `pytest` (the tests). `pandas` (for `.dta` and `.parquet` inputs),
+  `matplotlib`, and `sympy`/`scipy` (for symbolic and numerical algebra checks)
   are optional. Where the skills write `python3`, they mean an interpreter with these
   packages, which may not be the one your operating system provides; a virtual
   environment is fine.

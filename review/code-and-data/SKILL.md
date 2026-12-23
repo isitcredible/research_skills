@@ -21,7 +21,7 @@ Classify each result family (headline, mechanism, balance, placebo, robustness, 
 ## A. Code against text (before running)
 
 1. **Trace specifications** from displayed table rows (not notes) to estimation lines; log hidden drops, undocumented trims, differing controls/FEs/clustering, and convergence workarounds at `file:line`.
-2. **Formula map (`analysis/code-and-data/formula-map.csv`):** one row per printed equation, appendix definition, and data-construction rule (`printed_ref | implementing file:line | identical/differs/not-implemented/no-code | exact discrepancy`). Grep the deposit for mirrors of every `differs` row.
+2. **Formula map (`analysis/code-and-data/formula-map.csv`):** one row per printed equation, appendix definition, and data-construction rule (`printed_ref | implementing file:line | identical/differs/not-implemented/no-code | exact discrepancy`). Grep the deposit for mirrors of every `differs` row. For load-bearing derived equations — first-order conditions, comparative statics, decompositions, and welfare or variance formulas, including in empirical and hybrid papers — check the algebra in a saved Python script (`sympy` plus seeded randomized and boundary numerical checks, `../references/software-examples.md`) rather than eyeballing prose; route full proofs and theorems to `theory-diagnostics`.
 3. **Feasibility and provenance:** check `review/deposit-inventory.json` (probe `unknown` files before calling them simulated/restricted) and document available inputs per exhibit in the report before declaring anything unverifiable.
 4. **Precise corrections:** confirm native baseline reproduces print, make one named edit, and propagate shared-input fixes across all consuming result families.
 
