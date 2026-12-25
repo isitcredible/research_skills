@@ -276,6 +276,100 @@ def do_commands(path):
         yield from _commands_in(raw.strip())
 
 
+_IF_BINOP = re.compile(r'^(?:==|!=|~=|<=|>=|<|>|&|\||\+|-|\*|/|\^)')
+_IF_UNARY = re.compile(r'^(?:!|~|-|\+)')
+_IF_ATOM = re.compile(r'^(?:(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+\-]?\d+)?|\.[a-zA-Z]?|[A-Za-z_][A-Za-z0-9_.]*)')
+
+
+def _after_if_expr(s):
+    """Return the inline command following a Stata `if <expr>` condition, or '' for a block header."""
+    i, n = 0, len(s)
+    expect_operand = True
+    while i < n:
+        while i < n and s[i].isspace():
+            i += 1
+        if i >= n:
+            return ''
+        ch = s[i]
+        if ch == '{':
+            return s[i:]
+        if expect_operand:
+            m = _IF_UNARY.match(s[i:])
+            if m:
+                i += m.end()
+                continue
+            if ch == '(':
+                depth = 1
+                i += 1
+                while i < n and depth:
+                    if s[i] == '"':
+                        i += 1
+                        while i < n and s[i] != '"':
+                            i += 1
+                    elif s[i] == '(':
+                        depth += 1
+                    elif s[i] == ')':
+                        depth -= 1
+                    i += 1
+                expect_operand = False
+            elif s[i:i + 2] == '`"':
+                end = s.find('"\'', i + 2)
+                if end < 0:
+                    return ''
+                i = end + 2
+                expect_operand = False
+            elif ch == '"':
+                i += 1
+                while i < n and s[i] != '"':
+                    i += 1
+                i = min(i + 1, n)
+                expect_operand = False
+            elif ch == '`':
+                k = i
+                while k < n and s[k] == '`':
+                    k += 1
+                ticks = k - i
+                end = s.find("'" * ticks, k)
+                if end < 0:
+                    return ''
+                i = end + ticks
+                expect_operand = False
+            elif ch == '$':
+                m = re.match(r'^\$(?:\{[\w.]+\}|[\w.]+)', s[i:])
+                if not m:
+                    return ''
+                i += m.end()
+                expect_operand = False
+            else:
+                m = _IF_ATOM.match(s[i:])
+                if not m:
+                    return ''
+                i += m.end()
+                while i < n and s[i] in '([':
+                    open_c, close_c = s[i], (')' if s[i] == '(' else ']')
+                    depth = 1
+                    i += 1
+                    while i < n and depth:
+                        if s[i] == '"':
+                            i += 1
+                            while i < n and s[i] != '"':
+                                i += 1
+                        elif s[i] == open_c:
+                            depth += 1
+                        elif s[i] == close_c:
+                            depth -= 1
+                        i += 1
+                expect_operand = False
+        else:
+            m = _IF_BINOP.match(s[i:])
+            if m:
+                i += m.end()
+                expect_operand = True
+            else:
+                return s[i:]
+    return ''
+
+
 def _commands_in(line):
     if not line or line.startswith('*'):
         return
@@ -326,6 +420,16 @@ def _commands_in(line):
             continue
         cmd = ALIASES.get(t, t)
         yield cmd, rest
+        if cmd == 'else':
+            after = tail.strip()
+            if after:
+                yield from _commands_in(after)
+            break
+        if cmd == 'if':
+            after = _after_if_expr(tail.strip())
+            if after:
+                yield from _commands_in(after)
+            break
         colon = _top(rest, ':') if cmd in COLON_PREFIX else -1
         if colon >= 0:
             yield from _commands_in(rest[colon + 1:].strip())

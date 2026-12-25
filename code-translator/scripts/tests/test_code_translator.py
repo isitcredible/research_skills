@@ -155,6 +155,13 @@ class ScanPackageTest(unittest.TestCase):
             ("$qui: gsem (y <- x)", "gsem"),
             ("``qui'' gsem (y <- x)", "gsem"),
             ("{ gsem (y <- x) }", "gsem"),
+            ("if r(N) > 0 gsem (y <- x)", "gsem"),
+            ("if `flag' == 1 xtreg y x, re", "xtreg, re"),
+            ('if "`x\'" != "" qui: gsem (y <- x)', "gsem"),
+            ("if (a == 1 & b == 2) gsem (y <- x)", "gsem"),
+            ("if x == 1 { gsem (y <- x) }", "gsem"),
+            ("} else gsem (y <- x)", "gsem"),
+            ("} else if x == 2 gsem (y <- x)", "gsem"),
         ):
             with self.subTest(stmt):
                 r = self.scan(stmt + "\n")

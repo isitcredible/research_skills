@@ -7,7 +7,7 @@ description: >-
   context, and records what the evidence establishes claim by claim. Use when asked
   to review a paper, audit a draft, or start a replication.
 metadata:
-  version: "0.9.22"
+  version: "0.9.23"
 ---
 
 # Review
@@ -45,7 +45,7 @@ Establishes what an academic paper's evidence supports, claim by claim. Inputs: 
    - `unverified-here`: source unobtainable after every logged route (caveat on the review, not against the paper); request in final message and reopen if obtained. Exception: in an interactive run where that source alone decides a `headline` claim, hold `INTERIM` until answered or waived (unattended runs use `unverified-here`).
    - `untested-here`: feasible test left unrun under the `claims` stopping rule (`supporting` or `peripheral` rows only; unrun `headline` tests are `INTERIM`).
 8. **Two-sided evidentiary bar.** Evidence for and against meets the same bar; tests that cannot fail support nothing. State precision at the design's required inference level.
-   - **Variant movement (`references/construction-validity.md`):** test the paired difference $\hat{\beta}_1 - \hat{\beta}_0$ with its own 95 per cent CI on matched cluster resamples or stacked equations (whether the variant's CI covers $\hat{\beta}_0$ decides nothing, and a significant control is not a significant movement). Pre-specify `matters: <bare number>` in the estimate's units before running (default: half the estimate if the sentence asserts an effect without a size; sign only when indifferent to the other direction, with reason in brackets), then record `movement: <est> [<lo>, <hi>]; case: ...` in `notes`. Classify in order:
+   - **Variant movement (`references/construction-validity.md`):** test the paired difference $\hat{\beta}_1 - \hat{\beta}_0$ with its own 95 per cent CI on matched cluster resamples or stacked equations (whether the variant's CI covers $\hat{\beta}_0$ decides nothing, and a significant control is not a significant movement). Read the size of movement that would matter from the claim — a change of sign, or of the size or comparison the paper's sentence asserts (default: half the estimate if the sentence asserts an effect without a size; write another figure only with the reason for it). Pre-specify it before running as `matters: <bare number>` in the estimate's units (put a sign on it only when indifferent to the other direction, with the reason in brackets), then record `movement: <est> [<lo>, <hi>]; case: ...` in `notes`. Classify in order:
      1. *Stable*: movement CI excludes every movement that would matter and the effect is not lost. Passed check (even if SE grew).
      2. *Moved* (towards / across / away from zero): movement CI excludes zero and the point movement matters. Give direction and note if the CI reaches immaterial sizes; reserve "collapses", "breaks", "fails", "disappears", "refuted" for movements whose CI excludes negligible shifts (or lost effects).
      3. *Cannot separate*: anything else (undecided; state whether CI excludes zero; grading impact in `claims/SKILL.md`).

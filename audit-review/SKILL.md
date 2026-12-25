@@ -8,7 +8,7 @@ description: >-
   back to the review's verdict stage. Use after a review, before a digest, or to
   add new evidence to a finished review.
 metadata:
-  version: "0.9.22"
+  version: "0.9.23"
 ---
 
 # Audit a review

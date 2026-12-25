@@ -530,6 +530,10 @@ class InferenceGateTest(unittest.TestCase):
             "WCR-S p = 0.04; residuals show AR(1) autocorrelation; effective F = 12.1\n",
             "WCR-S p = 0.04; residuals follow AR(p) errors; effective F = 12.1\n",
             "Null-imposed AR confidence set with ordinary CR1 clustered errors; effective F = 12.1\n",
+            "The jackknife AR set was not computed; effective F = 12.1\n",
+            "Could not compute WCR-S Anderson-Rubin CI; effective F = 12.1\n",
+            "No jackknife AR set reported; effective F = 12.1\n",
+            "Jackknife VtF: omitted; effective F = 12.1\n",
         ):
             rep.write_text(bad_line)
             code, out = run(self.root)
@@ -538,7 +542,8 @@ class InferenceGateTest(unittest.TestCase):
         for good_line in (
             "Null-imposed Anderson-Rubin set via WCR-S (`boottest y, ar jk`); effective F = 12.1\n",
             "`boottest y, ar jk`: 95% CI [-0.2, 0.8]; effective F = 12.1\n",
-            "Delete-one-cluster jackknife AR set is unbounded; effective F = 4.5\n",
+            "Delete-one-cluster jackknife AR set is unbounded (does not exclude zero); effective F = 4.5\n",
+            "Jackknife AR set computed after dropping missing rows; effective F = 12.1\n",
             "Randomization inference on the Anderson-Rubin statistic p = 0.08; effective F = 9.2\n",
         ):
             rep.write_text(good_line)

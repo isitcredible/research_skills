@@ -307,8 +307,8 @@ _DESIGN_PARTITION_RE = re.compile(
 )
 _LOO_OR_DATA_EXEMPT_RE = re.compile(
     r"single[- ]unit|leave[- ]one(?:[- ][a-z]+)?[- ]out|\bloo\b|drop[- ]one|"
-    r"(?:leave|drop)[- ](?:two|three|2|3)[- ]clusters?(?:[- ]out)?|"
-    r"(?:1|2|3|one|two|three)[- ]clusters?|"
+    r"\b(?:leave|drop(?:ping)?|omit(?:ting)?|exclud(?:e|ing))[- ]+(?:one|two|three|1|2|3)[- ]+clusters?(?:[- ]out)?\b|"
+    r"(?<![\d.])\b(?:1|2|3|one|two|three)[- ]+clusters?[- ]+(?:dropped|omitted|excluded|left[- ]out)\b|"
     r"single[- ]country|single[- ]observation|measured[- ]only|data[- ]quality|"
     r"non[- ]imputed|source[- ]only|complete[- ]case", re.I,
 )

@@ -725,18 +725,28 @@ def main():
     for p in ivr_cands:
         if p not in ivr and not is_excluded(p) and not stub(p):
             ivr.append(p)
+    vjk_na = re.compile(r"[*_`]*(?:VtF|AR|Anderson.?Rubin)[- ]*jackknife[*_`]*:\s*not applicable", re.I)
     vjk = re.compile(
-        r"VtF.*(jackknif|CV3)|(jackknif|CV3).*VtF|[*_`]*VtF-jackknife[*_`]*:\s*not applicable|"
+        r"VtF.*(jackknif|CV3)|(jackknif|CV3).*VtF|"
         r"boottest[^\n]*(?:\bar\b[^\n]*\bjk\b|\bjk\b[^\n]*\bar\b)|"
         r"(?:jackknif|CV3|WCR-S|delete-one-shock|delete-one-cluster|randomi[sz]ation\s+inference|permutation|\bRI\b).*(?:Anderson.?Rubin|\bAR\b(?!\s*\(\s*[0-9pq]\b))|"
         r"(?:Anderson.?Rubin|\bAR\b(?!\s*\(\s*[0-9pq]\b)).*(?:jackknif|CV3|WCR-S|delete-one-shock|delete-one-cluster|randomi[sz]ation\s+inference|permutation|\bRI\b)",
+        re.I,
+    )
+    vjk_neg = re.compile(
+        r"\b(?:was|were|is|are|been)\s+not\s+(?:computed|run|estimated|calculated|constructed|reported|available|feasible|possible|performed)\b|"
+        r"\b(?:not\s+(?:computed|run|estimated|calculated|constructed|reported|performed)|uncomputed)\b|"
+        r"\b(?:was|were|is|are)\s+(?:missing|omitted|skipped)\b|"
+        r":\s*(?:missing|omitted|skipped|none|n/?a)\b|"
+        r"\b(?:could\s+not|cannot|can't|unable\s+to|failed\s+to|did\s+not)\s+(?:compute|run|estimate|calculate|construct|obtain|produce|report|perform)\b|"
+        r"\bno\s+(?:jackknife|CV3|WCR-S|delete-one-shock|delete-one-cluster)\s+(?:VtF|AR|Anderson.?Rubin)\b",
         re.I,
     )
     eff = re.compile(r"(?:(?i:effective\s+F|F[_~]?eff\b|Montiel\s+Olea|Olea.{0,20}Pflueger|weakivtest|Effective-F:\s*not applicable)|\bMOP\b)")
     for p in ivr:
         rel = str(p.relative_to(root))
         txt = p.read_text(errors="ignore")
-        if not any(vjk.search(l) for l in txt.splitlines()):
+        if not any(vjk_na.search(l) or (vjk.search(l) and not vjk_neg.search(l)) for l in txt.splitlines()):
             fails.append(f"F7 IV-diagnostics report without a jackknife/WCR-S Anderson-Rubin or jackknife VtF set: {rel}")
         if not any(eff.search(l) for l in txt.splitlines()):
             fails.append(f"F13 IV-diagnostics report without Montiel Olea-Pflueger effective F: {rel}")

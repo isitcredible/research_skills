@@ -1341,18 +1341,26 @@ class SensitivityDisciplineTest(ManifestSchemaTest):
 
     def test_leave_two_to_three_clusters_exempt_four_clusters_warns(self):
         (self.root / "work/sub.json").write_text(MOMENTS_OK)
+        cases = (
+            ("two_c", "F1", "leave-two-clusters-out"),
+            ("three_c", "F2", "drop 3 clusters"),
+            ("four_c", "F3", "drop 4 clusters"),
+            ("twelve_c", "F4", "drop 12 clusters"),
+            ("thirteen_c", "F5", "drop 13 clusters"),
+            ("twentyone_c", "F6", "drop 21 clusters"),
+            ("incidental_c", "F7", "sample has 3 clusters; drop north region"),
+        )
         man = SENS_HEADER + "".join(
             f"{rid},{fam},h,drop clusters,work/out.txt,NA,done,clean,verdict-bearing,,,work/sub.json,,,"
             f"{words}; {RECORD},subsample,,na,\n"
-            for rid, fam, words in (("two_c", "F1", "leave-two-clusters-out"),
-                                    ("three_c", "F2", "drop 3 clusters"),
-                                    ("four_c", "F3", "drop 4 clusters")))
+            for rid, fam, words in cases)
         self.write_results(RES_SENS_HEADER + "".join(
-            f"{rid},work/out.txt,1.0,2.0,0.62,-2.92,4.92,10.0,2.0\n" for rid in ("two_c", "three_c", "four_c")))
+            f"{rid},work/out.txt,1.0,2.0,0.62,-2.92,4.92,10.0,2.0\n" for rid, _, _ in cases))
         proc = self.run_manifest(man)
         self.assertNotIn("Check 13 (two_c): multi-unit", proc.stdout)
         self.assertNotIn("Check 13 (three_c): multi-unit", proc.stdout)
-        self.assertIn("Check 13 (four_c): multi-unit subsample row has no paired interaction", proc.stdout)
+        for rid in ("four_c", "twelve_c", "thirteen_c", "twentyone_c", "incidental_c"):
+            self.assertIn(f"Check 13 ({rid}): multi-unit subsample row has no paired interaction", proc.stdout)
 
     def test_subsample_without_moments_and_family_without_baseline_warn(self):
         for name in ("p.diff",):

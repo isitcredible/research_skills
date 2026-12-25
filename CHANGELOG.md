@@ -8,6 +8,28 @@ from `0.9.13` onward this file is the sole release log.
 
 Below 1.0 any release may change what the skills require of a run.
 
+## 0.9.23 — 2026-12-25
+
+Follow-up fixes for four gaps caught after `v0.9.22`:
+
+- **Cluster-count exemption (`review/scripts/check_manifest.py`).** Required a
+  word boundary and drop/leave/omit/exclude context around 1–3 clusters so
+  multi-cluster exclusions such as `"drop 12 clusters"` or `"drop 13 clusters"`
+  and incidental mentions of 3 clusters no longer skip the Check 13 interaction
+  warning.
+- **Negated IV-diagnostics lines (`review/scripts/check_inference.py`).** F7 now
+  rejects negated lines reporting a missing test (such as `"The jackknife AR set
+  was not computed"`, `"Could not compute WCR-S Anderson-Rubin CI"`, or
+  `"Jackknife VtF: omitted"`), while still accepting valid unbounded results and
+  explicit `not applicable` waivers.
+- **Restored Rule 8 guidance (`review/SKILL.md`).** Restored the rule for choosing
+  `matters:` from the claim (a change of sign, or of the size or comparison the
+  paper's sentence asserts, with the half-estimate default when no size is given
+  and a reason required for any other figure).
+- **`code-translator` 0.5.2 (`code-translator/scripts/scan_package.py`).** Added
+  single-line `if <expr>` and `else` prefix parsing so inline commands on the same
+  line as `if` or `else` are scanned rather than skipped.
+
 ## 0.9.22 — 2026-12-25
 
 Post-audit hardening and a compression pass across the core review-suite skills.

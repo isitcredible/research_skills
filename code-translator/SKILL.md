@@ -2,7 +2,7 @@
 name: code-translator
 description: "Translate a Stata or MATLAB replication package to run licence-free: Stata to R (fixest-first) or Python, MATLAB under GNU Octave with shims; verify against author logs, paper tables, and fixtures with planted edge cases. Use when the operator says \"translate this package\", \"run this without Stata\", or \"port this to R/Octave\", or converts a replication package to open-source code. Whole packages only, not one-line command lookups."
 metadata:
-  version: "0.5.1"
+  version: "0.5.2"
 ---
 
 # code-translator — Stata/MATLAB → R/Python/Octave
