@@ -110,10 +110,11 @@ def test_derived_number_ruled_in_facts_md_passes(tmp_path):
     assert rc == 0, out
 
 
-def test_excluded_file_inside_accepted_dir_not_accepted(tmp_path):
+@pytest.mark.parametrize("entry", ["review/extracts/01_paper.txt", "review/extracts/", "review/extracts"])
+def test_excluded_file_inside_accepted_dir_not_accepted(tmp_path, entry):
     man = json.dumps({
         "inputs": {"review/": {"dir": True}},
-        "excluded": {"review/extracts/01_paper.txt": {"disposition": "superseded"}},
+        "excluded": {entry: {"disposition": "superseded"}},
     })
     write(tmp_path, {
         "HANDOFF.manifest.json": man,
@@ -157,6 +158,20 @@ def test_precision_upgrade_fails(tmp_path, ledger_val, corpus, ok):
         assert "upgrades precision" in out
 
 
+@pytest.mark.parametrize("said,checked", [
+    ("7%", True), ("7 per cent", True), ("7 percent", True), ("7 Per Cent", True), ("7-per-cent", True),
+    ("7 percentage points", True), ("a 7-percentage-point", True), ("7 percentage point", True),
+    ("7 times", True), ("**7** per cent", True), ("7\nper cent", True), ("7\u00a0per cent", True),
+    ("7 regions", False), ("7 percentiles", False), ("7 timescales", False), ("7", False),
+])
+def test_small_whole_number_with_a_unit_is_checked(tmp_path, said, checked):
+    body = f"The effect is {said} of the wage."
+    rc, out = facts(tmp_path, body, {"review/extracts/01_paper.txt": "Wages rose by 9 per cent.\n"})
+    assert ("value 7 not found in corpus" in out) == checked and rc == int(checked), out
+    rc, out = facts(tmp_path, body, {"review/extracts/01_paper.txt": "Wages rose by 7 per cent.\n"})
+    assert rc == 0, out
+
+
 def test_digest_outputs_never_join_the_corpus(tmp_path):
     body = f'The estimate is 0.437, and the paper says "{QUOTE}".'
     files = {"work/digest/facts.r1.txt": f"L12 The estimate is 0.437 {QUOTE}\n"}
@@ -166,6 +181,20 @@ def test_digest_outputs_never_join_the_corpus(tmp_path):
     files["review/extracts/01_paper.txt"] = f"We find {QUOTE} at all.\n"
     rc, out = facts(tmp_path, body, files)
     assert rc == 0, out
+
+
+@pytest.mark.parametrize("where", [
+    "bin/SYNTHESIS.md", "work/bin/est.log", "review/bin/claims-REPORT.md",
+    "work/audit/before/SYNTHESIS.md", "work/audit/before/review/claims-REPORT.md",
+])
+def test_binned_work_and_before_copies_lend_no_number(tmp_path, where):
+    body = "The corrected estimate is 0.437."
+    rc, out = facts(tmp_path, body, {where: "corrected estimate 0.437\n"})
+    assert rc == 1 and "value 0.437 not found" in out, out
+    # the same line in a live file resolves, and a folder merely named like one is read
+    for live in ("work/logs/est.log", "work/audit/est.log", "work/before/est.log"):
+        rc, out = facts(tmp_path / live.replace("/", "_"), body, {live: "corrected estimate 0.437\n"})
+        assert rc == 0, (live, out)
 
 
 def test_references_numbers_and_titles_not_swept(tmp_path):

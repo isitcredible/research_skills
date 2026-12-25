@@ -8,6 +8,8 @@ skip_dir(): directories never walked when enumerating report-class
 files — scratch/computation trees, the untouched deposit, the
 literature folder, and a copy of the skill tree a job carries
 (`_skill/`) or its bulk scratch (`_bulk/`) hold no review findings.
+is_excluded(): whether a path is one of the handoff's exclusions or lies
+beneath an excluded folder.
 errata_field(): the value of an ERRATA.md item field (`status:`,
 `finding-bearing:`).
 """
@@ -39,6 +41,14 @@ def skip_dir(name):
     """True for a directory the report-class walk must not enter."""
     return (name.startswith(".") or name in SKIP_DIRS
             or name.startswith(SKIP_DIR_PREFIXES))
+
+
+def is_excluded(rel, excluded):
+    """True when `rel` is an entry of the handoff's `## excluded` list or lies
+    beneath one that names a folder (written with or without its final `/`)."""
+    rel = rel.rstrip("/")
+    return any(rel == e.rstrip("/") or rel.startswith(e.rstrip("/") + "/")
+               for e in excluded)
 
 
 def errata_field(chunk, key):

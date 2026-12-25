@@ -87,10 +87,13 @@ secondhand can be canonized through citation (the Yangtze boat-pullers' hired
 whipper: a mother's tale → McManus 1975 → Jensen & Meckling → a "famous fable"
 recruited to illustrate the theory it was invented to fit). A citation that
 terminates in a retold story or an unsourced number is not a source; record
-the finding as *provenance failure* and mark the proposition UNRESOLVED or
-unsupported, noting whether the authors could have known the chain was
-unevidenced. Citing a story as evidence while knowing it may be false is a
-misrepresentation finding, not a lapse of taste.
+the finding as *provenance failure* and mark the proposition unsupported (in
+the claim-test matrix, `not addressed` by any source). Say nothing about what
+the authors knew unless a document shows it: their own text, correspondence,
+or a cited source that itself calls the story apocryphal. With such a
+document, citing the story as evidence is a misrepresentation finding;
+without one it is a documentation gap or an error, because the citation chain
+shows what the sources contain and not what the authors believed.
 
 ## Acquisition block
 
@@ -103,8 +106,10 @@ When a required work is unavailable, log:
 - likely holdings or access route;
 - what the requester/operator must supply.
 
-The overall story status remains `INTERIM` if the missing work could materially
-change the coherence verdict.
+Where the missing work could change a claim's grade, the rows resting on it
+follow the one rule in `source-protocol.md`: `unverified-here`, with the
+request in the final message, and `INTERIM` only where the work alone decides
+a `headline` claim and the operator can answer before the run ends.
 
 ## Quote and page verification
 

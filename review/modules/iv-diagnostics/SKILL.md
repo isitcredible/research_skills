@@ -33,10 +33,16 @@ not run IV diagnostics on an OLS paper to fill a checklist.
   repairs the first-stage's precision and leaves the estimate untouched.
   Where the instrument is donor-substituted, interpolated, or otherwise
   constant within a coarser unit, drop-to-source (or average genuine
-  replicates) and re-read the first-stage F and the 2SLS coefficient: an F
-  that collapses is lost identification, and the estimate bends toward OLS
-  under the weak instrument. See `../../references/designs/few-clusters.md`,
-  "Collapse-test record".
+  replicates) and re-read the first-stage F and the 2SLS coefficient.
+  Compare the collapsed F with the original F *clustered at the
+  instrument's level*, never with the unclustered one: averaging rows to
+  the assigned unit lowers an unclustered F mechanically, and where the
+  clustered F was already low nothing has been lost by collapsing. A fall
+  between those two after dropping imputed rows is lost identification,
+  and the estimate then bends towards OLS under the weak instrument. A fall
+  after equal-weight averaging of genuine rows reflects a change of
+  weights. An F that was high and stays high shows no problem. See
+  `../../references/designs/few-clusters.md`, "Collapse-test record".
 - **The IV-precision sanity check.** The analogous-OLS comparison is a
   free diagnostic: with homoskedastic SEs on the same sample, 2SLS cannot
   beat OLS on precision, so a 2SLS standard error *below* the comparable
@@ -54,23 +60,31 @@ not run IV diagnostics on an OLS paper to fill a checklist.
   instrument, so "is the IV confounded by X" is tested as instrument→outcome
   with X controlled — not endogenous→outcome.
 - **Weak-instrument-robust inference** — an Anderson–Rubin confidence set or
-  equivalent, reported beside the conventional interval. If the robust set is
-  unbounded or much wider, that is the finding. Under a weak first stage
-  (MOP effective F below its critical value, or below the claim-matched
-  threshold in the weak-IV guides crib, whichever the claim needs) the 2SLS
-  point and t-interval are unstable under trivial spec changes: say what "the
-  IV does" from the AR/tF set, and quote a 2SLS point only from a column that
-  reproduces exactly. When clusters are few or
-  unequal in leverage, report the first-stage F under **both** the CV1 the
-  paper prints and the CV3/jackknife variance the leverage warrants — the
-  same instrument can read F ≈ 2,400 on CV1 and F ≈ 26 on CV3, and the
-  honest number is the second — then pair the AR set with a tF/VtF set:
-  critical values
-  are a function of the first-stage F̂ and, for VtF, the null-imposed
-  residual correlation r̂ — computed on cluster-robust inputs (CV3 SEs and a
-  cluster-consistent first-stage F);
-  see `../../references/methods/mackinnon_nielsen_webb_2023_few_clusters.md`
-  — the AR set inherits the cluster asymptotics that G* measures.
+  equivalent, reported beside the conventional interval. For any instrumented
+  estimate the robust set is the one that decides (`../../SKILL.md` Rule 9):
+  it is valid whatever the strength of the first stage, and the 2SLS
+  t-interval is not.
+  - *Reading the set.* If the robust set is unbounded or much wider, that is
+    the finding. An unbounded set can still reject zero: where the accepted
+    values are those outside a gap, check whether zero lies in the gap, and if
+    it does, report that the test rejects a zero effect while fixing neither
+    sign nor size.
+  - *Under a weak first stage* (MOP effective F below its critical value, or
+    below the claim-matched threshold in the weak-IV guides crib, whichever
+    the claim needs) the 2SLS point and t-interval are unstable under trivial
+    spec changes: say what "the IV does" from the AR/tF set, and quote a 2SLS
+    point only from a column that reproduces exactly.
+  - *When clusters are few or unequal in leverage,* report the first-stage F
+    under **both** the CV1 the paper prints and the CV3/jackknife variance
+    the leverage warrants — the same instrument can read F ≈ 2,400 on CV1 and
+    F ≈ 26 on CV3, and the honest number is the second. Then pair the AR set
+    with a tF/VtF set: critical values are a function of the first-stage F̂
+    and, for VtF, the null-imposed residual correlation r̂ — computed on
+    cluster-robust inputs (CV3 SEs and a cluster-consistent first-stage F);
+    see `../../references/methods/mackinnon_nielsen_webb_2023_few_clusters.md`
+    — the AR set inherits the cluster asymptotics that G* measures. The
+    jackknife VtF set of the next check is then the deciding one, with the
+    null-imposed AR set beside it (`../../SKILL.md` Rule 9).
 - **VtF on jackknife inputs — required, and not what `vtf` does.** In any
   design with few or unequal clusters or shocks, the VtF set is computed from
   the jackknife covariance of the reduced-form and first-stage coefficients
@@ -84,7 +98,11 @@ not run IV diagnostics on an OLS paper to fill a checklist.
   of strength. With jackknife F̂ ≤ 3.84 the VtF set is unbounded; report it so.
   The tool lacking the option is never a reason to skip the computation or to
   log it as a limitation: build it by hand from the leave-out fits.
-  `check_inference.py` F6/F7 enforce this.
+  `check_inference.py` F6/F7 enforce this. The VtF set is defined for one
+  instrument and one endogenous regressor: where the estimate has more of
+  either, write the line `VtF-jackknife: not applicable — <reason>` in the
+  report, which F7 accepts, and let the null-imposed AR set on jackknife
+  inputs decide.
 - **Null-imposed Anderson–Rubin sets (`boottest` ≥ 4.5.4 or manual grid).**
   Require Stata `boottest` ≥ 4.5.4 (`which boottest`): from v4.5.4 onward,
   `boottest …, ar jk` imposes the null in the AR auxiliary regression and
@@ -142,13 +160,37 @@ not run IV diagnostics on an OLS paper to fill a checklist.
   t-test even at strong first stages — t/Wald IV output alone is a gap
   whatever F says.
 - **Sensitivity to plausible controls.** Add the controls the exclusion
-  story implies should be innocuous; movement in the IV estimate is evidence
-  about exclusion, not a nuisance. The sharp version: when the paper
+  story implies should be innocuous, and judge the movement on the reduced
+  form, by its own paired interval (Rule 8). A reduced form that moves
+  materially and distinguishably under such a control is evidence that the
+  instrument reaches the outcome through what the control measures.
+  Movement in the 2SLS point alone is not: the ratio moves erratically
+  whenever the first stage weakens, and it also moves when the control
+  changes who the compliers are. The sharp version: when the paper
   controls a continuous confounder with coarse bins, re-run varying only
-  that control to finer bins or continuous — if significance dies AND the
-  first-stage F collapses, the instrument was proxying the confounder (its
-  strength was between-bin variation). That is an exclusion red flag, not a
-  power loss.
+  that control to finer bins or continuous, and report the first stage, the
+  reduced form, and the weak-instrument-robust set under the finer control.
+  A reduced form that moves materially and distinguishably is evidence that
+  the coarse control left confounding. If only the first-stage F has
+  collapsed, the instrument's usable variation lay within the confounder's
+  bins: the finding is lost identification, and movement in the 2SLS point
+  shows nothing about exclusion. An estimate that stays put inside a wider
+  robust set has not been shown to move, nor shown to be stable: a wider
+  set is not by itself a case, and the case is read from the interval of
+  the movement
+  (`../../references/construction-validity.md`).
+- **A rebuilt variable in an instrumented regression.** Where the review
+  rebuilds a constructed variable the regression uses (a recoded treatment
+  series, another deflator), record two rows: the variable itself, as a
+  measurement (`change:`, `../measurement-diagnostics/SKILL.md`), and the
+  regression run on it (`movement:`, Rule 8). Test the movement in each
+  regression the variable enters. A rebuilt treatment does not enter the
+  reduced form, which therefore cannot move and would record every recoding
+  as stable: test the movement in the first stage, where what matters is the
+  change in its coefficient that would move the ratio by the amount that
+  matters to the claim, and recompute the weak-instrument-robust set on the
+  rebuilt series. A rebuilt outcome enters the reduced form only, and a
+  rebuilt instrument enters both the reduced form and the first stage.
 - **Instrument validity has a test where it applies — run it, don't assume
   exclusion.** For a binary treatment with a discrete instrument
   (randomized-encouragement designs are the canonical case), the LATE
@@ -156,9 +198,13 @@ not run IV diagnostics on an OLS paper to fill a checklist.
   outcome densities must be nonnegative, and Kitagawa's variance-weighted
   KS statistic tests this with a single instrument — no overidentifying
   restriction needed, so it works exactly where Sargan/Hansen is vacuous.
-  A rejection means exclusion/monotonicity fails; a paper that asserts
-  "the instrument is plausibly exogenous" where this test applies and does
-  not run it has an unchecked assumption. Crib:
+  A rejection means at least one of the identifying assumptions fails:
+  exclusion, monotonicity, or the instrument not being as good as randomly
+  assigned; the test does not say which. A non-rejection does not validate
+  the instrument, because the implication tested is necessary and not
+  sufficient. A paper that asserts "the instrument is plausibly exogenous"
+  where this test applies and does not run it has an unchecked assumption.
+  Crib:
   `../../references/methods/kitagawa_2015_instrument_validity.md` (scope:
   binary treatment, discrete instrument; Huber–Mellace and Mourifié–Wan
   are alternative tests for the same binary/discrete case, Mourifié–Wan
@@ -210,12 +256,21 @@ not run IV diagnostics on an OLS paper to fill a checklist.
   for the wrong reason — the genuine signal is partialled out. Re-run it
   exactly as the note describes, without the hidden control, before
   believing it.
-- **Magnitude–validity non-separation.** An implausible elasticity on a
-  weak or placebo-leaking instrument — especially IV running above OLS — is
-  the invalidity surfacing as a number, not a cosmetic blemish on a valid
-  design. Never conclude "the magnitude is meaningless but the effect
-  exists"; the defensible object is the reduced-form correlation, stated as
-  a fact about the units, not the treatment.
+- **Implausible magnitudes: weakness and invalidity read apart.** They are
+  separate defects, as the opening of this module says, and they leave
+  different things standing. An implausible elasticity from a *weak*
+  instrument is what weakness produces, because the 2SLS point is erratic
+  under a weak first stage, and it is not evidence of invalidity. From an
+  instrument that also fails a placebo or balance test, it is consistent
+  with invalidity. IV above OLS is not by itself a sign of either, since
+  measurement error in the treatment and larger effects for compliers both
+  produce it: it counts against validity only beside a failed placebo or
+  balance test. Then say what remains. If the instrument is valid and the
+  weak-identification-robust test rejects zero, the evidence is against no
+  effect, while the size (and, if the robust set is unbounded, the sign)
+  is not established: say that, and do not quote the
+  2SLS point as the magnitude. If validity fails, only the reduced-form
+  association remains, stated as a fact about the units, not the treatment.
 - **Omitted-variable-bias sensitivity on the exclusion restriction** — when
   identification rests on an assumed-as-good-as-random instrument. Compute
   the robustness value for the instrument (the `iv.sensemakr` approach on
@@ -237,6 +292,6 @@ checklists and tested weak-IV command patterns.
 
 Lead with what each check found and what it costs the claim, not a row for
 every check. Still account for coverage: say what you ran, what was
-`NOT_APPLICABLE` and why, and what was blocked (exact file, command, error). Record exclusion threats and identification findings in the module report's `## Leads for later stages` (folded into the `code-and-data` report) for `claims` as design-validity evidence the
-moment they appear — they bear on what story the estimate can support, not
-only on the battery verdict.
+`NOT_APPLICABLE` and why, and what was blocked (exact file, command, error). State exclusion threats and identification results as findings under the module report's `## Findings`, the section the challenge packet is built from —
+they bear on what story the estimate can support, not
+only on the battery verdict. List under `## Leads for later stages` only the checks a later stage must still run.

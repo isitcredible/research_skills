@@ -36,8 +36,8 @@ first outcome survives — and its IV fails the added overidentification test.*
 
 *Case: a validation table. The validation outcome is capped at its top bin and
 filled from a different denominator where the target denominator is missing:
-two in five estimation cells censored, several imputed. The finding sat in the
-construction ledger as a defect bearing on the table. The audit's
+two in five estimation cells censored, several imputed. The review filed the
+finding with its data-construction findings, as a defect bearing on the table. The audit's
 quantification re-ran the table four ways: printed coefficient (marginal);
 uncapped (roughly tripled, significant); uncapped and unfilled (tripled, more
 significant); capped and unfilled (≈ printed). Decomposition: the cap does all
@@ -61,8 +61,10 @@ headline outcome and a downstream shock estimate. The review's "printed-formula
 variant" regenerated the corrected quantity by formula on every row of an
 extract, then collapsed: rows the defect never touched were re-imputed too, so
 industries with no defect-borne cells acquired a different estimand (total
-window growth where the outcome should be an annualized rate). The reported
-corrected headline was an order of magnitude off and insignificant — the
+window growth where the outcome should be an annualized rate). The variant was
+marked `executed` on one of its two named consumers; the other leg shipped no
+artifact. The reported corrected headline was an order of magnitude off and
+insignificant — the
 opposite substantive read of the faithful propagation (higher, still
 significant). The audit later re-ran the downstream leg correctly — patching
 the defective line inside a clone, `replace … if <defect-condition>` — and
@@ -74,7 +76,8 @@ correction; (b) a variant artifact is a re-implementation claim — audit checks
 must validate the producing script (does it gate where the original gates?)
 not merely confirm the number traces to a file. A cheap tripwire: compare the
 variant's outcome moments against baseline — a regression intercept 40× the
-outcome's documented mean means the variant, not the paper, is the suspect.*
+outcome's documented mean means the variant, not the paper, is the suspect, and
+here that contradiction was visible inside the same report.*
 
 ## Challenge cases — inference and construction validity
 
@@ -82,7 +85,7 @@ Real failures in review-built tests and calculations, kept for the challenge sta
 
 ### Inference validity
 
-- The named modes are all committed examples: a CI including zero written as "refutes"; an "exact correction" for a threshold-sensitive proxy; a fabrication charge on an error with no intent evidence; a blanket-survival verdict the honest resolution did not support. Each flattered the critique's thesis.
+- Four errors that earlier reviews made: a CI including zero written as "refutes"; an "exact correction" for a threshold-sensitive proxy; a fabrication charge on an error with no intent evidence; a blanket-survival verdict the honest resolution did not support. Each flattered the critique's thesis.
 
 ### Construction validity
 
@@ -92,8 +95,8 @@ Real failures in review-built tests and calculations, kept for the challenge sta
 
 ### Direction errors
 
-- **The understated defect.** An outcome capped at its top bin on two in five cells was filed as a defect bearing on a headline table; the audit's own rerun showed uncapping *tripled* the printed coefficient — the defect understated the paper's own validation association threefold. The effect run is what classifies the finding.
+- **The understated defect.** The capped validation outcome under "Construction findings must carry measured effects" above: the effect run, not the filing, classifies the finding.
 
 ### Corrected-variant propagation
 
-A review's "printed-formula variant" regenerated a corrected back-cast on every row of an extract instead of patching the shipped builder — a case-gating condition on the shipped code was dropped, so untouched cells acquired a different estimand. The variant was marked `executed` on one of two named consumers; the other leg shipped no artifact. The audit validated the variant's *provenance* (the number traced to a file) but not its *construction* — and quoted the buggy artifact into the verdict while correctly executing the other leg itself. The corrected number was off by an order of magnitude and wrong-signed in implication; the outcome-moment contradiction (a regression intercept ~40× the outcome's documented mean) was visible inside the same report.
+The back-cast case under "Corrected-construction variants" above: the audit checked where the number came from and not how the script built it.

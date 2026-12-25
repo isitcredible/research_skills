@@ -8,7 +8,7 @@ Core:
 - Adoption/timing inventory (absorbing vs reversible treatment).
 - Estimator valid for the observed timing structure (staggered / clean-control / switching estimators).
 - Event-time coefficient path with uncertainty, plus Roth pre-test power (`pretrends`) and HonestDiD breakdown $\bar{M}$ (a non-rejected pre-trend is not validation).
-- In-sample placebo cutoff: with > 2 pre-treatment dates, re-run the headline specification on the pre-period alone with the cutoff moved inside it (`../../modules/did-event-study-diagnostics/SKILL.md`).
+- In-sample placebo cutoff: with > 2 pre-treatment dates, re-run the headline specification on the pre-period alone with the cutoff moved inside it; a placebo effect of the headline's size shows that a pre-existing difference could account for it, and a null placebo clears the design only as far as its interval excludes effects of that size (`../../modules/did-event-study-diagnostics/SKILL.md`).
 - Alternative comparison groups.
 - Cluster level aligned with treatment assignment (report treated/control clusters separately plus G*).
 - Anticipation and terminal-period sensitivity.
@@ -100,4 +100,4 @@ Conditional:
 
 ## Primary documentation
 
-- `scpi`: Cattaneo, Feng, Palomba, and Titiunik, "Prediction Intervals for Synthetic Control Methods," *JASA* 116(536), 2021, 1865–1880; staggered-adoption software in Cattaneo, Feng, Palomba, and Titiunik, "scpi: Uncertainty Quantification for Synthetic Control Methods" (rdpackages / nppackages).
+- `scpi`: Cattaneo, Feng, and Titiunik, "Prediction Intervals for Synthetic Control Methods," *JASA* 116(536), 2021, 1865–1880; staggered-adoption software in Cattaneo, Feng, Palomba, and Titiunik, "scpi: Uncertainty Quantification for Synthetic Control Methods" (rdpackages / nppackages).

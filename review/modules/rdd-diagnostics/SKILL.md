@@ -51,8 +51,11 @@ gap survives it; run the current release for the review's own estimates and say 
   `rdrobust` ≥ 4.0.0 default `summary()` prints conventional point + robust z/p/CI
   (`summary(f, all = TRUE)` prints all three rows; `f$coef`/`se`/`pv`/`ci` keep the
   same order across versions; `vcov()` is diagonal placeholder zeros — never use for
-  cross-row tests). Conventional SEs at MSE/CER bandwidths are invalid (diagnostic
-  only). Watch four traps: (1) conventional coef / robust SE mixes rows (check
+  cross-row tests). Conventional SEs at the MSE bandwidth are invalid, because the
+  smoothing bias does not vanish there (diagnostic only). At a CER bandwidth, which
+  shrinks faster, they are asymptotically valid but cover less accurately than RBC:
+  report RBC, and do not call a paper's interval invalid on this ground alone. Watch
+  four traps: (1) conventional coef / robust SE mixes rows (check
   printed *z*/*p* against midpoint and half-width/1.96 of printed RBC CI); (2) point
   estimates from `cerrd`/`certwo` are undersmoothed, not MSE-optimal; (3) local
   quadratic at local-linear $h_{\text{MSE}}$ is just RBC with $\rho = 1$, not an
@@ -61,7 +64,8 @@ gap survives it; run the current release for the review's own estimates and say 
 - **Bandwidth and order sensitivity (`rd_practice_guide.md` §6.5).** Report $\hat{\tau}$
   and RBC CI at $h_{\text{CER}}$, $h_{\text{MSE}}$, $2\cdot h_{\text{CER}}$,
   $2\cdot h_{\text{MSE}}$, and $p = 1, 2$, passing `b` or `rho` explicitly whenever
-  `h` is set manually. Judge point stability and interval overlap: wider CIs at
+  `h` is set manually. Judge the movement between bandwidths on the paired difference
+  (Rule 8), never on whether the intervals overlap: wider CIs at
   $h_{\text{CER}}$ are not fragility, drift far above $h_{\text{MSE}}$ is smoothing
   bias, and significance confined to a hand-picked bandwidth far from $h_{\text{MSE}}$
   is fragile (kernel choice carries little weight).
@@ -85,9 +89,12 @@ gap survives it; run the current release for the review's own estimates and say 
   every covariate expected to move under manipulation at its **own** bandwidth
   (CER preferred, MSE acceptable), plus at the **headline bandwidth** as a labelled
   supplement (which determines the exact covariate-adjustment shift). Grade rejections
-  by magnitude and outcome relevance; covariate imbalance with continuous density is
-  standalone sorting evidence. In `rd2d`, test covariates point by point along the
-  border.
+  by magnitude and outcome relevance, and count the covariates tested: one rejection
+  among many is expected by chance. A joint test that rejects, or a jump that survives
+  adjustment for the number of covariates, is evidence of sorting or of a second
+  discontinuity at the cutoff (another policy that changes there), and it counts even
+  where the density is continuous; say which the setting makes likelier. In `rd2d`,
+  test covariates point by point along the border.
 - **Placebo cutoffs.** Estimate at artificial cutoffs on each side using **only that
   side's observations** (re-do any paper placebo pooling across the true cutoff),
   reselecting bandwidths and reporting effective $N$. Scan IMSE-binned means for jumps
@@ -116,8 +123,12 @@ extrapolation live in `../../references/designs/rdd.md`.
   shifts driven by unbalanced covariates are design-validity findings, not better
   controls. Check sample shrinkage from missing covariates.
 - **Fuzzy RD (`rd_practice_guide.md` §7).** Report first stage first with RBC CI and
-  stated $F$ definition; below $F = 20$ the ratio is uninterpretable and falls back to
-  ITT. Estimate the ratio at one bandwidth with RBC (`rdrobust(..., fuzzy = d)`), run
+  stated $F$ definition. At any $F$, report the weak-identification-robust set for the
+  ratio (`iv-diagnostics`, which asks for it whatever $F$ says) beside the RBC ratio
+  and the ITT, since the ratio's magnitude is established only as far as that set is
+  bounded. An $F$ below about 20 is the source's rule of thumb for RD, given without
+  saying which $F$ it means, for when the ratio should not be the headline at all and
+  the ITT leads. Estimate the ratio at one bandwidth with RBC (`rdrobust(..., fuzzy = d)`), run
   falsification on assignment, plot first stage beside reduced form, and keep the
   complier-at-cutoff estimand explicit. Where the bandwidth sample spans natural
   groups (cutoffs, regions, cohorts, sites), run kernel-weighted source accounting on
@@ -156,9 +167,12 @@ extrapolation live in `../../references/designs/rdd.md`.
   $K$. Continuous-score heaping goes to the donut check.
 - **Boundary-discontinuity designs (`rd_boundary_designs_guide.md`,
   `../../references/designs/rdd.md`).** **GATE: incomplete until WBATE is on disk
-  (`estimand_id` per estimator/weighting in `results.csv`, keyed by
-  `check_manifest.py`: `rd2d_WBATE_density_location`, `rd2d_WBATE_equal_location`,
-  `rd2d_WBATE_density_distance`, `rd2d_BATEC_point`, `rd2d_LBATE`).**
+  (one `results.csv` row per estimator/weighting, each under its own `estimand_id`:
+  `rd2d_WBATE_density_location`, `rd2d_WBATE_equal_location`,
+  `rd2d_WBATE_density_distance`, `rd2d_BATEC_point`; `rd2d_LBATE` is optional and
+  owed only where the paper makes a largest-effect claim).** No script
+  checks for these rows, so confirm them by reading `results.csv`; the IDs stay
+  distinct because `check_manifest.py` compares rows that share an `estimand_id`.
   1. Classify pooled border specs under Cattaneo–Titiunik–Yu (segment FEs alone ≠ RD;
      missing treatment × polynomial, ad hoc bandwidth, or conventional inference at
      MSE+ bandwidth are findings; contiguous pairs still owe compound-treatment,
@@ -226,6 +240,8 @@ extrapolation live in `../../references/designs/rdd.md`.
 ## Report back
 
 Lead with findings and what each costs the claim; still account for coverage (ran,
-`NOT_APPLICABLE` with reason, `BLOCKED` with exact command/error). Record sorting,
+`NOT_APPLICABLE` with reason, `BLOCKED` with exact command/error). State sorting,
 confounded boundaries, estimand shifts (complier, window, density-weighted,
-non-manipulator), and extrapolation claims in `## Leads for later stages` for `claims`.
+non-manipulator), and extrapolation claims as findings under `## Findings`, the section
+the challenge packet is built from; list under `## Leads for later stages` only the
+checks a later stage must still run.

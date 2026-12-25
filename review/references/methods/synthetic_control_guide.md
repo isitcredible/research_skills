@@ -59,8 +59,9 @@ the distribution of placebo ratios (§3.3). Two audit points:
 - The grid's resolution is the number of admissible placebos — with J
   donors the finest achievable two-sided resolution is ~1/(J+1). A
   placebo "p-value" near that floor is resolution-limited, not evidence
-  of a null. Report the attainable grid, and where the grid is coarse,
-  conformal inference (§4) is the sharper instrument.
+  of a null. Report the attainable grid; where the grid is coarse and the
+  pre-period is long, conformal inference (§4) can be the sharper
+  instrument (its own grid is about 1/T).
 
 ## 3. The all-pre-outcomes pathology — Kaul et al. 2022
 
@@ -132,7 +133,11 @@ effect intervals by test inversion. (`scpi` is a different object:
 Cattaneo–Feng–Palomba–Titiunik prediction intervals for the synthetic
 counterfactual — `cattaneo_feng_titiunik_2021_sc_intervals.md`.) Use when the placebo grid is
 coarse, the estimator is augmented/ML-flavored, or the exchangeability of
-naive in-space placebos is doubtful.
+naive in-space placebos is doubtful. It permutes residuals over time, so
+its validity rests on stationary, weakly dependent errors and not on how
+treatment was assigned, and with moving-block permutations its smallest
+p-value is about 1/T: prefer it to a coarse placebo grid only when the
+pre-period is long.
 
 ## 7. SDID — Arkhangelsky et al. 2021
 

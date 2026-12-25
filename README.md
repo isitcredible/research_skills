@@ -16,12 +16,18 @@ and the review skills find out what the paper's evidence actually supports:
   results for fragility. A fresh agent then challenges every finding. Last, one agent
   decides, claim by claim, whether the paper's evidence supports it as printed, only in
   a narrower form, or not at all.
-- **`audit-review`** checks the finished review for gaps and mechanical errors (a
-  number that does not match its log, a misquoted page), and corrects them. It also
-  takes in new evidence added to a review after the fact.
+- **`audit-review`** asks whether the finished review is complete, accurate, and
+  sound. Fresh agents read the paper before the review and rule on each finding and
+  on each claim the review says holds: does the paper say what the finding alleges,
+  does the reason support the conclusion, does the test fit the kind of claim, and
+  would the paper's strongest answer survive? The same bar applies for and against
+  the paper. The audit corrects what is wrong, sends a changed finding back to the
+  review's verdict stage, and takes in new evidence added after the fact.
 - **`review-digest`** turns the audited review into a short digest for readers: the
   paper's headline claims, the issues that bear on them, most important first, and
-  what the evidence leaves standing.
+  what the evidence leaves standing. Before it is final, one fresh reader checks each
+  issue for fairness to the article and another checks it against the review; a
+  finding that fails goes back to the audit and is not reworded in place.
 
 Standalone companion skill:
 
@@ -58,7 +64,8 @@ and a per-file report of command mappings, verified matches, and open gaps.
    appendix, any working-paper versions, and the unzipped replication package. The
    `review` skill's intake section gives the file names.
 2. **Ask your agent to review the paper.** A full review takes several hours.
-3. **Ask it to audit the review.**
+3. **Ask it to audit the review.** The audit rules on every finding, so it takes an
+   hour or more.
 4. **Ask it for the digest.**
 
 If you later have new results to add (a new test, a corrected dataset), ask the agent
@@ -187,28 +194,34 @@ here for anyone who opens the review folder.
 | Field | Values and meaning |
 |---|---|
 | centrality | `headline` (title, abstract, or stated contribution), `supporting` (a result a headline rests on), `peripheral` (an implication the paper does not test) |
+| kind | `causal effect`, `measurement`, `association or prediction`, `description`, `argued interpretation`, `model result`: each kind owes a different test |
 | holds | `holds` (the evidence supports it as printed), `narrower` (only a narrower version is supported, stated as the kernel), `not established` (the evidence does not deliver it; the review never says "refuted" unless an estimate excludes the claim) |
 | ground | `error` (a verified mistake in data, code, construction, arithmetic, or citation), `reach` (the claim goes beyond what the design, data, or precision can show), `none` (the claim holds) |
 | kernel, not established | what the evidence does support, and what the claim asserts beyond it |
-| status | `settled`; `INTERIM` (a decisive test can still be run); `untested`; `unverifiable` (the authors never deposited the materials, which is a finding about the paper); `unverified-here` (a source the review could not obtain, which is a limit on the review) |
+| status | `settled`; `INTERIM` (a decisive test can still be run); `untested` (the paper offers no test of the kind the claim owes and the review could not supply one); `untested-here` (a test the review left unrun, which is a limit on the review); `unverifiable` (the authors never deposited the materials, which is a finding about the paper); `unverified-here` (a source the review could not obtain, which is a limit on the review) |
+| evidence | for a claim that holds, a `test:` entry naming a test the claim could have failed |
 
 **For a run:**
 - `COMPLETE`: every applicable check ran and was read.
 - `INTERIM`: work the review can still do is unfinished, and it is named.
 - `BLOCKED`: nothing could be anchored, with the evidence.
 
-The audit's replication word rates the review's own evidence, never the paper:
-- `TRUSTWORTHY`: every result the findings rest on re-ran and matches.
-- `UNSOUND`: one still fails after correction.
-- `OPEN`: anything else.
+The audit's replication word rates the review's own evidence and reasoning, never
+the paper:
+- `TRUSTWORTHY`: every result the findings rest on re-ran and matches, and every
+  finding and every claim that holds was ruled sound.
+- `UNSOUND`: a result a finding rests on fails, or a finding the audit ruled unsound
+  still stands and bears on a headline claim.
+- `OPEN`: anything else, with the reason stated.
 
 **Severity** (in the digest only) tells a reader where to look first:
 - High: a headline claim is not established on a verified error or core design break (or a data-integrity finding at undisclosed discretion or worse affecting a headline).
 - Medium: a headline claim holds only in a narrower form, or a secondary reach limit on a headline or supporting claim is not established.
 - Low: a supporting claim holds only in a narrower form, a peripheral claim fails or narrows, or an issue maps to no claim.
 
-The digest may depart from this with a stated reason, and orders issues by the logic
-of the case.
+The digest may depart from this with a stated reason. Within a severity it orders
+issues by how much each removes from the paper's main claims. A fault that is a limit
+of the review, not of the paper, is rated one step lower and said to be so.
 
 Release changes are recorded in [`CHANGELOG.md`](CHANGELOG.md).
 

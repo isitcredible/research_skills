@@ -12,14 +12,19 @@ description: >-
 
 Measure how much the claim depends on choices the reader cannot see — which
 controls, which functional form, which observations, which error structure —
-and how much unobserved confounding it could absorb. A cross-sectional
-regression with controls is the weakest design in the battery, so audit it
-on the evidence's terms, not the paper's: the control set is itself a claim
-to be tested, not a given.
+and, where the claim is causal, how much unobserved confounding it could
+absorb. A causal reading of a cross-sectional regression rests wholly on its
+control set, so the control set is a claim to be tested, not a given.
 
-Trigger: a cross-sectional observational claim among the target results.
-`NOT_APPLICABLE` for results whose identification another module covers;
-OLS columns the claim leans on stay in scope.
+Trigger: a cross-sectional regression behind a target result. Where the claim
+is causal and rests on the control set, every check below applies. Where the
+regression describes, predicts, or constructs (a hedonic, a conditional mean
+reported as such, an imputation), it owes the functional-form, influence,
+dependence, and collapse checks only, because it claims no effect to confound:
+negative controls, the robustness value, and the selection-on-observables
+finding are `NOT_APPLICABLE` there. `NOT_APPLICABLE` for results whose
+identification another module covers; OLS columns the claim leans on stay in
+scope.
 
 ## Core checks
 
@@ -40,10 +45,10 @@ OLS columns the claim leans on stay in scope.
   observations; report the full leave-out range. Leverage is a property of
   the functional form, not of the observation: reproduce the exact
   published column first, then run DFBETA/influence on *that* spec — the
-  influential tail can sit at opposite ends under levels versus logs, and a
-  "leverage" unit whose deletion *strengthens* the authors is a fragility
-  story that self-destructs. Check the sign of `b_full − b_drop` before
-  pitching the finding.
+  influential tail can sit at opposite ends under levels versus logs. Report
+  the sign of `b_full − b_drop` with the range: a unit whose deletion
+  strengthens the estimate is influence working against the result, not
+  fragility of it.
 - **Within-estimator source accounting and across-link alignment.** Decompose
   the residual identifying variance ($\sum w_i \tilde{x}_i^2$) and covariance
   numerator ($\sum w_i \tilde{x}_i \tilde{y}_i$) across natural groups
@@ -61,17 +66,31 @@ OLS columns the claim leans on stay in scope.
   `battery-manifest.csv` and `results.csv`.
 - **Dependence structure, including geography.** Neighbors resemble
   neighbors; unit-level robust errors on spatially smooth data fake
-  precision. The gate has two tiers: for **every** spatially exposed result
-  the SE-side record is Conley **and** Müller–Watson SCPC — a non-smooth
-  regressor does not exempt it, because spatially correlated errors fake
-  precision either way. When the regressor is *smooth or interpolated* over
-  space, add the coefficient-side and noise rows: a spatial-lag/SLX refit,
-  the Kelly matched-noise placebo, **and** Conley–Kelly–Kozbur
-  pre-whitening — the "full spatial record" is all five rows (`../../references/designs/spatial.md`). Conley only repairs the standard errors; SLX/SAR test
-  whether the *point estimate* is spillover-inflated (in gap audits it has
-  halved the own-unit coefficient while inference held). An SE-only pass
-  that reports "spatial dependence doesn't overturn it" can hide a
-  magnitude twice the honest value. For CKK pre-whitening, select the basis
+  precision. What fakes it is spatial correlation in the score, x̃·ε̂ (the
+  regressor after controls, times the residual): the variance of the
+  coefficient depends on correlation in that product, so it needs both the
+  regressor and the error to be correlated over space. Spatially correlated
+  errors alone do not do it. Report Moran's *I*, with its permutation *p*, of
+  x̃ and of the score, over distance bands out to the long range. The gate
+  then has three tiers. (1) Where the regressor was assigned independently
+  across units (a randomization or lottery documented in the design, not
+  inferred from a low Moran's *I*, which has little power), say so, give the
+  evidence, and mark the spatial record `NOT_APPLICABLE`: unit-level robust
+  errors are then valid however smooth the outcome's errors are. (2)
+  Otherwise the SE-side record is Conley **and** Müller–Watson SCPC. A
+  regressor that merely looks rough is not exempt, since weak correlation
+  at long range still matters. (3) When the regressor is *smooth or
+  interpolated* over space, add the coefficient-side and noise rows: a
+  spatial-lag/SLX refit, the Kelly matched-noise placebo, **and**
+  Conley–Kelly–Kozbur pre-whitening — the "full spatial record" is all five
+  rows (`../../references/designs/spatial.md`). Conley only repairs the standard errors; SLX/SAR
+  split the association between a unit's own regressor and its neighbours'.
+  Report the own-unit and spillover coefficients with their intervals, their
+  sum, and the correlation of $X$ with $WX$. A smaller own-unit coefficient
+  bears on a claim about a unit's own exposure; it does not show the published
+  coefficient overstates a total effect, and where the regressor is spatially
+  smooth the two terms are near-collinear, so the split is poorly determined.
+  For CKK pre-whitening, select the basis
   on the estimated model's full design with fixed effects included
   (`../../assets/prewhiten.R`, argument `fe`) in projected planar
   coordinates, compute focal Conley SEs with the Bartlett kernel and no
@@ -94,9 +113,12 @@ OLS columns the claim leans on stay in scope.
   regressor is often one coarse value spread across many finer rows (a
   regional figure assigned to each country, a donor-substituted or
   interpolated value). Clustering the standard error does not touch the
-  coefficient; collapse to the genuine independent units — average, or
-  drop-to-source for donor/imputed values — and report whether the estimate
-  moves. See `../../references/designs/few-clusters.md`, "Collapse-test record".
+  coefficient; name the collapse mode and report the coefficient before and
+  after. For genuine rows carrying a coarse value, the collapse that keeps the
+  original weights should reproduce the coefficient, and an equal-weight
+  collapse gives one vote per unit, a different estimand, so its movement is a
+  sensitivity and not a correction. For donor-substituted or imputed copies,
+  drop-to-source is the correction. See `../../references/designs/few-clusters.md`, "Collapse-test record".
 - **Transparent covariate sensitivity.** Report how the estimate moves
   across the defensible control sets — not the paper's preferred ladder
   only, and with shrinkage distinguished from standard-error inflation when
@@ -124,5 +146,5 @@ OLS columns the claim leans on stay in scope.
 
 Lead with what each check found and what it costs the claim, not a row for
 every check. Still account for coverage: say what you ran, what was
-`NOT_APPLICABLE` and why, and what was blocked (exact file, command, error). Record the selection-on-observables verdict and any geography-carries-it finding in the module report's `## Leads for later stages` (folded into the `code-and-data` report) for `claims` — a cross-sectional contrast that is really a
-between-continent contrast is a story finding as much as a statistical one.
+`NOT_APPLICABLE` and why, and what was blocked (exact file, command, error). State the selection-on-observables result (for a causal claim) and any geography-carries-it result as findings under the module report's `## Findings`, the section the challenge packet is built from — a cross-sectional contrast that is really a
+between-continent contrast is a story finding as much as a statistical one. List under `## Leads for later stages` only the checks a later stage must still run.

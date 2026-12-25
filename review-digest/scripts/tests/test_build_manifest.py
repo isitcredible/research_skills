@@ -72,13 +72,35 @@ def test_excluded_none_accepted(tmp_path):
 
 
 @pytest.mark.parametrize("status,ok", [("settled", True), ("INTERIM", False),
-                                       ("interim", False)])
+                                       ("interim", False),
+                                       ("INTERIM - deposit test unrun", False),
+                                       ("INTERIM # deposit test unrun", False),
+                                       ("INTERIM: awaiting data", False),
+                                       ("`INTERIM`", False),
+                                       ("Interim (one test left)", False),
+                                       ("settled - was INTERIM until the rerun", True),
+                                       ("INTERIM-deposit test unrun", False),
+                                       ("unverified-here", True),
+                                       ("untested-here", True),
+                                       ("unverifiable", True)])
 def test_interim_claims_block_complete(tmp_path, status, ok):
     rc, out = _handoff(tmp_path, ledger=f"claim,severity,status\nc1,HIGH,settled\n"
                                         f"c2,MEDIUM,{status}\n")
     assert (rc == 0) == ok, out
     if not ok:
         assert "INTERIM claim(s) at row(s) 3" in out
+
+
+@pytest.mark.parametrize("status,ok", [("provisional", False), ("Provisional", False),
+                                       ("provisional - awaiting the verdict re-run", False),
+                                       ("provisional (audit row)", False),
+                                       ("provisionally settled", True),
+                                       ("untested", True)])
+def test_provisional_claims_block_complete_by_first_word(tmp_path, status, ok):
+    rc, out = _handoff(tmp_path, ledger=f"claim,status\nc1,settled\nc2,{status}\n")
+    assert (rc == 0) == ok, out
+    if not ok:
+        assert "provisional claim(s) at row(s) 3" in out
 
 
 def test_interim_allowed_when_status_interim(tmp_path):
@@ -197,3 +219,47 @@ def test_excluded_folder_and_provisional_claims_and_redirected_log(tmp_path):
     write(tmp_path, {"analysis/claims/claim-ledger.csv": "claim,status\nc1,provisional\n"})
     rc2, out2 = run("build_manifest.py", tmp_path / "HANDOFF.md")
     assert rc2 == 1 and "provisional claim(s)" in out2, out2
+
+
+FOLDER = {"SYNTHESIS.md": "s", "01_paper.pdf": b"%PDF", "review/claims-REPORT.md": "c",
+          "work/logs/a.log": "a", "work/logs/old/b.log": "b", "work/logs/old/sub/c.log": "c",
+          "work/logs/older.log": "kept", "review/old/claims-REPORT.md": "o", "review/old/notes.md": "n"}
+
+
+def _folder_handoff(tmp_path, entry, inputs=("work/logs/",), primaries=("01_paper.pdf",)):
+    write(tmp_path, {**FOLDER, "HANDOFF.md": "status: COMPLETE\n\n## inputs\n- SYNTHESIS.md\n"
+                     "- review/claims-REPORT.md\n" + "".join(f"- {i}\n" for i in inputs)
+                     + "\n## primaries\n" + "".join(f"- {p}\n" for p in primaries)
+                     + f"\n## excluded\n- {entry}\n\n## conflicts\n- none\n"})
+    return run("build_manifest.py", tmp_path / "HANDOFF.md")
+
+
+@pytest.mark.parametrize("folder", ["work/logs/old/", "work/logs/old"])
+def test_an_excluded_folder_excludes_everything_beneath_it(tmp_path, folder):
+    rc, out = _folder_handoff(tmp_path, f"{folder} | superseded | rerun as work/logs/a.log")
+    assert rc == 0, out
+    man = json.loads((tmp_path / "HANDOFF.manifest.json").read_text())
+    assert {p for p in man["inputs"] if p.startswith("work/")} == {"work/logs/a.log", "work/logs/older.log"}
+    assert list(man["excluded"]) == [folder]
+
+
+@pytest.mark.parametrize("entry,inputs,primaries,needle", [
+    ("work/logs/gone/ | superseded | x", ("work/logs/",), ("01_paper.pdf",), "excluded path(s) not found"),
+    ("work/logs/old/ | superseded | x", ("work/logs/old/b.log",), ("01_paper.pdf",), "both input and excluded"),
+    ("work/logs/old | superseded | x", ("work/logs/old/",), ("01_paper.pdf",), "both input and excluded"),
+    ("work/logs/old/ | superseded | x", ("work/logs/old/sub/",), ("01_paper.pdf",), "both input and excluded"),
+    ("work/logs/old/ | superseded | x", (), ("01_paper.pdf", "work/logs/old"), "also declared excluded"),
+])
+def test_an_excluded_folder_must_exist_and_hold_no_declared_path(tmp_path, entry, inputs, primaries, needle):
+    rc, out = _folder_handoff(tmp_path, entry, inputs, primaries)
+    assert rc == 1 and needle in out, out
+
+
+@pytest.mark.parametrize("tail,ok", [("superseded | rebuilt as review/claims-REPORT.md", True),
+                                     ("superseded | rebuilt later", False),
+                                     ("not-evidence | drafts", False)])
+def test_a_report_in_an_excluded_folder_must_be_superseded(tmp_path, tail, ok):
+    rc, out = _folder_handoff(tmp_path, f"review/old/ | {tail}")
+    assert (rc == 0) == ok, out
+    if not ok:
+        assert "review/old/claims-REPORT.md" in out

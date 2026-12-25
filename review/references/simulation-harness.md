@@ -3,7 +3,7 @@
 Engineering rules for Monte Carlo calibration runs, bootstrap/placebo
 resampling, and null-distribution construction. The battery decides WHAT to
 simulate; this file is HOW to simulate without artifacts masquerading as
-findings. Most rules below exist because live runs have violated them.
+findings.
 
 ## Gate the generator, not just the outcome
 

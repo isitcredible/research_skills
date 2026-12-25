@@ -26,12 +26,23 @@ control was added; the checks below tell them apart.
 Trigger: a control horse race, a mediator control, an aggregate attribution
 claim, a subset restriction, covariates built from the same source as
 the regressor, **a control the authors added to demonstrate robustness (a
-kitchen-sink covariate set), a pre-treatment control claimed as safe, a
+kitchen-sink covariate set), a control treated as safe because it is called
+pre-treatment (or baseline, pre-programme, predetermined), a
 control or sample plausibly affected by the treatment or outcome,** or
-**any discretionary specification choice not forced by
+**a discretionary specification choice not forced by
 theory — a single-unit/small-group dummy, an ad-hoc interaction, a bespoke
 sample carve-out, a hand-picked control, an unruled tuning constant — in
-any target spec**. `NOT_APPLICABLE` when none of these touches a target result.
+a target spec, where the headline depends on the choice or the choice
+differs across the paper's own columns without a stated reason**. Theory
+rarely forces a control set, so an ordinary set of controls that is the same
+across columns does not fire this trigger by being a choice.
+`NOT_APPLICABLE` when none of these touches a target result.
+
+A result that is itself a measurement (an index, series, aggregate, or
+constructed dataset) goes to `measurement-diagnostics`, which tests its
+construction choices. This module fires on one only where a regression is run
+on it, because the control and sample checks read coefficient movement; the
+denominator-transportability check still applies to any share of a net quantity.
 
 When this module fires it owns the OVB-sensitivity record (Cinelli–Hazlett
 robustness value, Oster δ/Rmax) for the results it covers; the battery and
@@ -44,7 +55,7 @@ version pending.
 
 ## Core checks
 
-- **Coefficient movement versus standard-error inflation.** Print before/after estimates, intervals, SEs, sample, and identifying variation; report changes in units (percentage changes only with a nonzero, meaningful denominator). A stable coefficient with a wider interval indicates reduced precision; a coefficient moving toward zero indicates attenuation in that specification. Neither pattern establishes whether the added control is valid. Check temporal and causal ordering, collider/mediator risks, changed estimands, and loss of identifying variation. VIF diagnoses linear dependence among regressors, not causal validity: low VIF cannot prove confounding or a zero causal effect. Interpret the result against the paper's actual claim and a substantively justified specification. Two naming requirements make the check answerable: for every contested control, name which catalog model the paper's causal structure implies (the Cinelli–Forney–Pearl crib's model number) — if the paper has no causal model, that absence is itself the finding — and name the reference specification against which movement is measured, with the reason; movement relative to an unnamed baseline supports opposite stories. When the paper's defense is coefficient stability across control sets, route to the OVB-sensitivity record (Cinelli–Hazlett robustness value benchmarked to named covariates, or Oster δ/Rmax) — "the coefficient was stable" alone is not a sensitivity analysis. And test whether the stability check could have detected anything: when the added controls are noisy proxies for the true confounder, attenuation makes coefficient invariance expected even under confounding — the more powerful test is the balancing regression (proxy on the left, treatment on the right), per `../../references/methods/pei_pischke_schwandt_2019_left_right.md`. A paper resting identification on RHS stability with poorly measured proxies has weak evidence, whatever the stability.
+- **Coefficient movement versus standard-error inflation.** Print before/after estimates, intervals, SEs, sample, and identifying variation; report changes in units (percentage changes only with a nonzero, meaningful denominator). A stable coefficient with a wider interval indicates reduced precision; a coefficient moving toward zero indicates attenuation in that specification. Neither pattern establishes whether the added control is valid. Check temporal and causal ordering, collider/mediator risks, changed estimands, and loss of identifying variation. VIF diagnoses linear dependence among regressors, not causal validity: low VIF cannot prove confounding or a zero causal effect. Interpret the result against the paper's actual claim and a substantively justified specification. Two naming requirements make the check answerable: for every contested control, name which catalog model the paper's causal structure implies (the Cinelli–Forney–Pearl crib's model number) — if the paper states none, reconstruct the structure its argument implies, label it the review's reconstruction, and classify the control under it; where the regression is descriptive or predictive (a hedonic, an adjustment, a conditional mean reported as such), the catalogue does not apply, so say so and stop — and name the reference specification against which movement is measured, with the reason; movement relative to an unnamed baseline supports opposite stories. When the paper's defense is coefficient stability across control sets, route to the OVB-sensitivity record (Cinelli–Hazlett robustness value benchmarked to named covariates, or Oster δ/Rmax) — "the coefficient was stable" alone is not a sensitivity analysis. And test whether the stability check could have detected anything: when the added controls are noisy proxies for the true confounder, attenuation makes coefficient invariance expected even under confounding — the more powerful test is the balancing regression (proxy on the left, treatment on the right), per `../../references/methods/pei_pischke_schwandt_2019_left_right.md`. A paper resting identification on RHS stability with poorly measured proxies has weak evidence, whatever the stability.
 
 - **Reviewer-added controls, fixed effects, and sample cuts (symmetric discipline).** Apply the same Cinelli–Forney–Pearl, attenuation-versus-SE-inflation, and estimand checks to specifications the review itself adds under `code-and-data` §D.4: record `variant_class`, `causal_timing` (distinguishing mediators and colliders from orthogonal post-treatment shocks, and noting whether the paper controls for covariates of the same class), single-component parent IDs in `stacked_from` for multi-change stacks, `perturbation_group` across sibling columns or outcomes, and a paired between-group interaction / Gelman–Stern test for multi-unit sample exclusions (`../../references/construction-validity.md`).
 
@@ -126,8 +137,9 @@ version pending.
   artifacts; a horse race between two versions of the same measurement is
   not a horse race. Report the artifact: the (residualised) correlation
   between the two versions and a construction-provenance diff —
-  near-duplication is shown, not asserted. The `code-and-data` data audit's hidden-input
-  check is the same hazard upstream; cross-reference it.
+  near-duplication is shown, not asserted. The `code-and-data` data audit maps
+  each load-bearing variable to its source in `source-coverage.csv`; read both
+  variables' rows there to establish the shared provenance.
 - **Covariate-by-period under fixed effects** — where the claim requires a
   time-invariant covariate's effect to vary: entered flat under unit FE it
   is absorbed, and its "insignificance" is mechanical.
@@ -147,7 +159,7 @@ version pending.
 
 ## Conditional checks
 
-- **Author-included discretionary specification choices — interrogate the choice, do not reproduce it.** Any term or tuning the authors added that theory did not force — a single-unit/small-group dummy, an ad-hoc interaction, a bespoke sample carve-out, a hand-picked control, a tuning constant chosen without a stated rule — is a researcher degree of freedom, not standard furniture. Treat each as an object of suspicion and establish:
+- **Author-included discretionary specification choices — interrogate the choice, do not reproduce it.** A term or tuning the authors added that theory did not force — a single-unit/small-group dummy, an ad-hoc interaction, a bespoke sample carve-out, a hand-picked control, a tuning constant chosen without a stated rule — is a researcher degree of freedom, not standard furniture. Run this check on the choices the headline depends on, and on those that differ across the paper's own columns without a stated reason; a conventional control set held fixed across columns is not one of them, since almost every regression has such a set. Treat each choice in scope as an object of suspicion and establish:
   - **What it is for.** State the mechanism it nominally serves, and whether the paper justifies it anywhere in prose; a stated justification is weighed here, not an exemption from the checks below. "Disclosed in a table note" is not a justification.
   - **Selection on the outcome.** Check whether the choice tracks *how the data behave* — how badly a unit fits, which window is significant — rather than a principle stated in advance. The general tell: an equally-defensible alternative choice was available and would not have helped the result.
   - **Symmetric application.** Is the same treatment applied to comparable cases on the other side, or only where it rescues the result? Swap the choice onto an equally-qualified alternative — move the dummy, shift the window, drop or re-center the interaction — and report whether significance moves. If inference depends on the choice, report specification sensitivity. Infer outcome-driven selection only with documentary or code evidence of the selection process; crossing a significance threshold alone does not establish it.
@@ -169,9 +181,10 @@ version pending.
 
 Lead with what each check found and what it costs the claim, not a row for
 every check. Still account for coverage: say what you ran, what was
-`NOT_APPLICABLE` and why, and what was blocked (exact file, command, error). Record
-estimand-redefinition findings in the module report's `## Leads for later stages` (folded into the `code-and-data` report)
-for `claims` explicitly: "controlling
+`NOT_APPLICABLE` and why, and what was blocked (exact file, command, error). State
+estimand-redefinition results as findings under the module report's `## Findings`,
+the section the challenge packet is built from: "controlling
 for X changes the question" is a story-level finding, and the supportable
 claim must be written for the question the surviving specification actually
-answers.
+answers. List under `## Leads for later stages` only the checks a later stage
+must still run.

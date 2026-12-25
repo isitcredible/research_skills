@@ -106,10 +106,15 @@ direction, but still the wrong distribution).
   cluster-robust
   standard errors were biased *downward* in Young's sample of AEA
   experiments — in other designs small-G cluster-robust SEs can be biased
-  upward (the few-cluster record applies); RI is the honest benchmark, and
-  where a starred coefficient survives conventional SEs but not its own
-  permutation test, the star is a
-  finite-sample artifact.
+  upward (the few-cluster record applies). RI is the benchmark for the sharp
+  null: report the conventional and the permutation p-value together, and
+  the size of the gap between them. A large gap, in a small or
+  high-leverage sample, shows that the conventional p-value is unreliable.
+  A small one that happens to cross .05 (.04 against .06, say) shows
+  nothing. The two tests can also have different nulls (no effect for any
+  unit; no average effect), so where they conflict the permutation test
+  decides for the sharp null, and does not by that show the conventional
+  test wrong about the average effect.
 - **Omnibus joint-null test (the experiment-wide test, not the starred
   column).** Before crediting any single significant coefficient, test the
   sharp null that treatment affected *no* outcome at all — jointly, across
@@ -129,8 +134,11 @@ direction, but still the wrong distribution).
   than conventional inference (49% at .01, 33% at .05; individual tests
   13–22%). A paper-wide omnibus result and the 30–40% headline appear only
   in the superseded working paper — do not cite them. If the
-  omnibus null cannot be rejected, say so first — it subordinates every
-  per-outcome result. Pair this with the leverage diagnostic (the battery's leave-one-out/influence check): a
+  omnibus null is not rejected, report it beside the per-outcome results with
+  what it could detect: its simulated power against an effect of the claimed
+  size on the claimed outcomes alone. A prespecified primary outcome is judged
+  on its own test, and the omnibus result bears on claims drawn from the family
+  as a whole; a non-rejection without power subordinates nothing (Rule 8). Pair this with the leverage diagnostic (the battery's leave-one-out/influence check): a
   joint result carried by one or two high-leverage observations has a far
   smaller effective sample than its nominal *n*.
 - **Site, stratum, and arm source accounting and construct sensitivity.**
@@ -148,13 +156,17 @@ direction, but still the wrong distribution).
 
 ## Conditional checks
 
-- **Balance tests get the null backwards by default.** A baseline-covariate
-  balance table that reports "no significant differences" is using the
-  wrong null — non-rejection of "no difference" is weak evidence for
-  balance, especially underpowered. The correct structure is equivalence
-  testing: H0 is "imbalance ≥ ε" for a substantively stated bound, and the
-  burden is on the paper to *reject* it (TOST or CI-in-region). Record any
-  "balanced (p > 0.1)" claim as untested, not confirmed. Crib:
+- **Balance, read by what the design guarantees.** Where assignment was
+  random and the procedure is verified from the code or registry, baseline
+  differences are chance and the paper's inference already allows for them:
+  report the largest standardized difference and, for covariates that predict
+  the outcome, how far adjusting for them moves the estimate. Where random
+  assignment is itself in doubt (an as-if-random design, a broken or
+  unverified randomization, differential attrition), a table reporting "no
+  significant differences" tests the wrong null, since non-rejection is weak
+  evidence of balance: compute the equivalence interval for each imbalance
+  from the deposit (TOST or CI-in-region) and state the largest imbalance the
+  data rule out against a substantively stated bound. Crib:
   `../../references/methods/eggers_tunon_dafoe_2024_placebo_tests.md`
   (Hartman–Hidalgo equivalence section). The same crib covers placebo-test
   typology for in-time/outcome placebos run inside the experiment.
@@ -164,26 +176,35 @@ direction, but still the wrong distribution).
 - **Interference and spillovers** — when treatment can cross units through
   markets, networks, or shared locations: the stable-unit assumption is a
   claim, not a given; test it where the design allows.
-- **Design-stage forking paths** — when conditions, stimuli, instructions,
-  or exclusion rules could have been tuned after piloting: iterated
-  piloting conditional on results is a selection process in the *design*,
-  not the analysis — the published experiment is then a replication of a
-  selected pilot, and its "confirmation" is partly an artifact of the
-  search. Check (i) condition scripts and instructions for asymmetry — does
+- **Design choices after piloting** — when conditions, stimuli,
+  instructions, or exclusion rules could have been tuned after piloting.
+  Piloting is ordinary practice, and a fresh confirmatory sample is a valid
+  test of the design finally chosen: where the main experiment uses new
+  subjects and leaves the pilot data out, its test has its stated error
+  rate however the design was arrived at. Ask the three things that do
+  inflate error rates: (a) whether pilot observations were pooled into the
+  analysis; (b) whether earlier full runs were left unreported; (c) whether
+  rules (exclusions, outcome definitions, stopping) changed after main data
+  were seen. Where none holds, the consequence is one of scope and not of
+  inference: the result is for stimuli and wording selected because they
+  worked, and a claim about the wider class needs more than that instance.
+  Then check (i) condition scripts and instructions for asymmetry — does
   one arm's wording prime the predicted response; (ii) exclusion and
   validation rules added where the result is weak — attention checks can
   remove exactly the participants whose reasoning would shrink the gap;
   (iii) whether the stimuli or sampled cases span the domain the claim
   generalizes over — one instance of a stimulus class cannot carry a claim
-  about the class. Sources: `../../references/methods/gelman_loken_2013_forking_paths.md`,
+  about the class. Sources, both about choices made on the data analysed, so
+  bearing on (a)–(c) and on rules set after the data, not on design choices
+  made before a fresh sample: `../../references/methods/gelman_loken_2013_forking_paths.md`,
   `../../references/methods/simmons_nelson_simonsohn_2011_false_positive.md`.
 
 ## Report back
 
 Lead with what each check found and what it costs the claim, not a row for
 every check. Still account for coverage: say what you ran, what was
-`NOT_APPLICABLE` and why, and what was blocked (exact file, command, error). Record differential attrition, take-up patterns, and outcome-family findings in the module report's `## Leads for later stages` (folded into the `code-and-data` report) for `claims` —
-who complied and who left determines which population the story is about.
+`NOT_APPLICABLE` and why, and what was blocked (exact file, command, error). State differential attrition, take-up patterns, and outcome-family results as findings under the module report's `## Findings`, the section the challenge packet is built from —
+who complied and who left determines which population the story is about. List under `## Leads for later stages` only the checks a later stage must still run.
 
 ## Source
 

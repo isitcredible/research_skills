@@ -60,7 +60,7 @@ legitimate imputation, and code-level joins.
 
 Compare distributions and residual patterns across known construction batches.
 Predeclare the seam or adjust for searching across many possible breakpoints.
-Link every detected break back to the chain map.
+Record each detected break as a finding that names the variable and the result it feeds, because the chain map is drawn later, in `claims`, and takes the break from the stage report.
 
 ## Seeded PRNG streams
 

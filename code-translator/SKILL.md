@@ -2,7 +2,7 @@
 name: code-translator
 description: "Translate a Stata or MATLAB replication package to run licence-free: Stata to R (fixest-first) or Python, MATLAB under GNU Octave with shims; verify against author logs, paper tables, and fixtures with planted edge cases. Use when the operator says \"translate this package\", \"run this without Stata\", or \"port this to R/Octave\", or converts a replication package to open-source code. Whole packages only, not one-line command lookups."
 metadata:
-  version: "0.4.0"
+  version: "0.5.0"
 ---
 
 # code-translator — Stata/MATLAB → R/Python/Octave
@@ -14,7 +14,9 @@ diagnostics); Python is the default for data plumbing when pandas is clearer.
 When called from a `review` run because Stata or MATLAB is unavailable, write
 into `work/pkg_fast/` leaving the deposit read-only, keep author defects intact
 so baseline outputs match print/logs, and record the missing engine and any
-`GAP`s in `EQUIVALENCE.md`.
+`GAP`s in `EQUIVALENCE.md`. With no native engine a difference from print or
+logs cannot be attributed to the paper or to the translation; section 5 says
+how to report it.
 
 ## Workflow
 
@@ -22,7 +24,14 @@ so baseline outputs match print/logs, and record the missing engine and any
 
 Run `scripts/scan_package.py <package-dir>` first. It lists every command the
 package calls with its support class (OPEN / PARTIAL / GAP / MATLAB-SHIM /
-MATLAB-GAP) and every file that needs work. Then read the package's own
+MATLAB-GAP), every block of Mata code (MATA, with file, line, and length), and
+every file that needs work. Mata is a language of its own and no command map
+covers it: read each block and translate it by hand, because a home-made
+estimator is often written there and is then the hardest part of the package.
+The scanner sees command names, not options, except for the known gaps named in
+section 2. Look up each estimator's options with `scripts/ports.py cmd
+<command>`: OPEN means that a port exists, not that it covers the options this
+package uses. Then read the package's own
 README/log files — author logs are the cheapest verification you will get.
 
 Decide per file:
@@ -46,7 +55,8 @@ To change the knowledge base, edit the database (or `ports.sql`, then `ports.py 
 
 `references/COMMANDS.md` carries the corpus-measured mapping: every
 estimation command seen across 184 packages, its open equivalent, and its
-documented convention differences. Load it before writing any case code.
+documented convention differences. Look up every command the package uses
+with `ports.py cmd` before writing any case code.
 "The port library" below means the bundled files `lib/common.R` (R) and
 `lib/common.py` (Python) inside this skill folder (GPL-3; see `lib/LICENSE`
 and `lib/NOTICE`): about 330 public functions across 91 modules, from
@@ -98,15 +108,28 @@ options, VCEs, weights and `version` rules it covers, where it stops, and the
 fixture cases that proved it (`python3 scripts/ports.py cmd <command>` or
 `ports.py show <function>`). Commands with no library port yet (`gsem`,
 `postbfm`, `spmat`, `xgmlt`, random-effects panel models beyond `xtlogit, re`
-and `mixed`, and `acreg`'s network/links/weights modes) are `GAP`: the scanner
-flags them, and `references/COMMANDS.md` lists them.
+and `mixed`, and `acreg`'s network/links/weights modes) are `GAP`:
+`references/COMMANDS.md` lists them, and the scanner flags them. For `xtreg`,
+`xtivreg`, `xtivreg2`, `xtpoisson`, `xtlogit`, and `acreg` it reads the options
+to do so (`xtreg` with no model option is `xtreg, re`), and it marks the command
+PARTIAL where the options sit in a macro, which you must then read yourself.
 
 ### 3. Match conventions, not just coefficients
 
 `references/CONVENTIONS.md` is the full catalogue: about 90 Stata behaviours
 learned from real packages checked against fresh Stata output, each with a
-working R implementation to copy and its evidence. Read it before translating;
-below is the short form. Check every one before declaring a match:
+working R implementation to copy and its evidence. Do not read it whole:
+`ports.py cmd <command>` names the conventions that apply to each command, and
+`ports.py show <id>` gives one in full. Below is the short form. Check every
+one that applies before declaring a match.
+
+Some rules below, and sections J and K of the catalogue, speak of the gate,
+the harvest, a gate reference (`reference.jsonl`), and waiver classes K1–K9.
+These belong to the development harness, in which fresh Stata output for the
+package exists; its harvest and gate scripts are not shipped in this skill.
+Apply those rules only where you hold a harvested Stata reference. Without
+one there is nothing to waive against, and section 5 says what a difference
+then means.
 
 - **Collinearity: which column Stata omits.** Factor-variable terms and
   ado-level `_rmcoll` screens drop the LATER member of a dependency, in
@@ -155,11 +178,12 @@ below is the short form. Check every one before declaring a match:
   else a unique prefix (B6).
 
 - **Cluster dof**: Stata `df_r = G-1`. All clustered scalars use it.
-- **Absorbed-FE dof**: `df_a = N - k - (Σ nfe_i - (n_fe - 1))` — first FE
+- **Absorbed-FE dof**: `df_resid = N - k - (Σ nfe_i - (n_fe - 1))` — first FE
   costs all levels (absorbs the constant), each further FE `nfe_i - 1` —
   EXCEPT that `reghdfe` and `xtreg, fe` charge nothing for a fixed effect
   nested in the cluster variable (`fixest::ssc(fixef.K = "nested")`).
-  Stata `rmse = sqrt(rss/df_a)`; use post-drop level counts
+  Stata `rmse = sqrt(rss/df_resid)`. This is not `reghdfe`'s `e(df_a)`, which
+  is the number of degrees of freedom absorbed. Use post-drop level counts
   (`m$fixef_sizes` / `m.fixef()` lens), never raw `nunique`.
 - **`areg`/`xtreg` constants**: `_cons = mean(sumFE)` = `mean(y - Xβ)` on
   the estimation sample.
@@ -181,8 +205,9 @@ below is the short form. Check every one before declaring a match:
 - **`ivreghdfe` r2**: within-R² on the fully FE-partialled dependent
   variable — `1 - rss / sum((yw - mean(yw))²)` where `yw` is y residualized
   on the FEs alone. `fixest::r2(m,'r2')` is NOT it.
-- **`qreg` `sum_rdev`**: Stata's internal check-function objective — no
-  faithful open equivalent; document, don't fake.
+- **`qreg` `sum_rdev`**: Stata's internal check-function objective.
+  `qreg_stata()` in the port library reproduces it; `quantreg::rq` does not
+  report it.
 - **Missing values**: Stata `.` compares **greater than** every number, and
   a Stata condition is never missing. Apply Stata's semantics to EVERY
   comparison in the translated code — `gen … if`, `replace … if`,
@@ -224,8 +249,11 @@ below is the short form. Check every one before declaring a match:
 
 Run the package's `.m` files under Octave 11 verbatim where possible. Shims
 to expect: `optimoptions`, `readtable`/Excel I/O (→ `dlmread`/io pkg),
-newer plotting calls. True Octave gaps (escalate): `RandStream`, `sobolset`,
-`createOptimProblem`, `smoothdata`. One portable script should run in both
+newer plotting calls, and `RandStream`, `sobolset`, `createOptimProblem` with
+`GlobalSearch`, and `smoothdata`, which Octave lacks and for which working shims
+have been written. `ports.py cmd <function>` describes each shim. The shim files
+themselves are not shipped in this skill: use the operator's copies if they have
+them, and otherwise write the shim to that description and test it. One portable script should run in both
 engines — avoid Octave-only syntax (`!`, `endif`, `fputs`) and MATLAB-only
 calls; test in Octave.
 
@@ -248,6 +276,15 @@ Random-number-dependent results (bootstrap, simulation) can only match
 within simulation error across engines — report as such; never chase
 digit-equality there.
 
+**With no native engine**, the only references are the authors' logs and the
+printed tables. A difference from them is then unattributed: it may come from
+the paper, the deposit, or the translation, and nothing in hand can tell
+which. Report it as "differs under translation, native run not available",
+with both numbers. Never waive it: every waiver class rests on a Stata re-run
+that cannot be made, and the translator would be excusing its own work.
+Never report it as the paper failing to reproduce either; in a `review` run
+it is not `NONREPRODUCED`, which needs the unmodified code to have been run.
+
 ### 6. Report
 
 Per-file, not per-run: for each translated file list the commands it used,
@@ -255,4 +292,6 @@ the mapping applied, verified matches (with tolerances), documented
 convention differences (what differs and why), and open gaps. A translation
 that silently differs is worse than one that loudly fails — every
 difference lands in the report or in the package's waiver list (`EXPECTED`,
-one line per record with its reason).
+one line per record with its reason). The waiver list exists only where a
+harvested Stata reference does; without one, every difference goes in the
+report.

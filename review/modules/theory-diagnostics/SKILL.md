@@ -34,10 +34,10 @@ that has no theory.
 moment your premise is wrong. Give a symbol a meaning the paper never assigned
 it, or attack a step the paper never took, and you can derive a rigorous-looking
 contradiction from your own fabrication — and because the fabricated premise is
-non-reproducible, a second pass "confirms" it by construction. This is not
-hypothetical: it is the exact way a confident, false "the method is
-mathematically invalid" kill gets shipped. The structure below is built around
-that hazard. Do not collapse it into a single pass.
+non-reproducible, a second pass "confirms" it by construction. The structure
+below keeps the passes separate for that reason: a second pass that starts from
+the first one's notes inherits its premise, and only a pass that reads the paper
+afresh can catch it.
 
 ## Operate in three separated roles — never one context
 
@@ -135,11 +135,19 @@ result:
   literature, check its hypotheses are actually met here and that it delivers
   the *exact* conclusion the proof uses — not a weaker version, not the
   converse, not a stronger variant never established. If a cited result cannot
-  be checked from the paper or your own knowledge, flag it as an UNVERIFIED
+  be checked from the paper, obtain the cited source
+  (`../../references/source-protocol.md`) and check it there; where every
+  route to the source fails, flag it as an UNVERIFIED
   dependency rather than assuming it holds. The flag is not cosmetic: a result
   resting on an UNVERIFIED dependency cannot be reported as having survived —
   it is UNRESOLVED, conditional on the named lemma, and the survival sentence
-  must name the unverified premise. The same check runs *inside* the proof:
+  must name the unverified premise. A standard textbook result quoted
+  correctly (Berge's maximum theorem, Kakutani's fixed-point theorem, the
+  envelope theorem) is exempt from the source hunt, because its statement
+  is not in doubt: what is checked there is that the proof establishes
+  its hypotheses at the point of use, and a result that passes that check
+  may be reported as having survived. The flag is for a specialized lemma
+  whose statement or hypotheses cannot be confirmed. The same check runs *inside* the proof:
   for each internal lemma, verify its hypotheses hold at every call site —
   a correct lemma invoked where its conditions fail is an assembly error as
   fatal as a gap in the lemma itself.
@@ -158,7 +166,9 @@ result:
 
 Each attacker finding names the result, the exact step or symbol, and — for a
 counterexample — the concrete object and the computation that shows the
-conclusion fails.
+conclusion fails. For every result attacked, whether or not a finding follows,
+record the lemmas, assumptions, and earlier results its proof invokes, because
+the judge propagates confirmed errors through that record.
 
 **Briefing a delegated attack.** When the attacker pass runs as a separate
 subagent, the brief is the prompt, and its shape matters: "verify this
@@ -230,21 +240,23 @@ convention the paper announces — an announced assumption or convention that is
 inconsistent, vacuous, or excludes the claimed case stays CONFIRMED — or numerical vindication that addresses the exact claim and its quantifiers. A real-but-minor error
 (a sign, a dropped factor, an undefined symbol, a wrong quantifier) stays
 CONFIRMED; magnitude is not this module's call. Genuine minor issues must reach
-the author — over-discarding them is a documented failure mode, not tidiness.
+the author: a discarded one is an error left in the paper that the review knew of.
 For every CONFIRMED finding record the **minimal repair**: the weakest
 modification that restores the claim, or "none found" — the distinction a
 referee report most needs.
 
-**Propagate through the dependency graph.** The battery's construction
-ledger already records proof dependencies — consume them: a CONFIRMED error
+**Propagate through the dependency graph.** Use the attacker's record of what
+each proof invokes: a CONFIRMED error
 in a lemma stamps "rests on broken X" on every formal result that cites it
 and on every empirical family the trigger classifies as model-inheriting.
-The module report's `## Leads for later stages` (folded into the `code-and-data` report)
-carry the dependents for `claims`, not just the finding.
+Name the dependents in the finding itself, under the module report's
+`## Findings`, so that `claims` and the challenge packet see what falls with it.
 
 ## Report back
 
-Emit `theory-diagnostics-REPORT.md`. Lead with the confirmed errors and what
+Emit `theory-diagnostics-REPORT.md`, with each result as a `### <ID>. <title>`
+block under `## Findings` (`../../assets/report-template.md`), from which the
+challenge packet is built. Lead with the confirmed errors and what
 each costs the paper's claims — a broken main theorem is a different finding
 from a typo in a remark. For every confirmed finding record: the result, the
 exact step/symbol, the attacker's construction, the defender's grounding and any

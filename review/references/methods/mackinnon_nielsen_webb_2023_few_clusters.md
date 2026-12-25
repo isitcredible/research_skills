@@ -147,18 +147,23 @@ guide §5–7):
   be far too *large* — under-rejection — when only one cluster is treated;
   guide §4.3.2) and severe leverage imbalance. For few-treated-cluster
   settings they point to **randomization inference** over the cluster-level
-  treatment assignment (guide §6.2).
+  treatment assignment (guide §6.2). It is exact where assignment was
+  random; in an observational design it needs exchangeable clusters and
+  can err in either direction where treated clusters differ from controls
+  in size or variance (Ferman–Pinto 2019; MacKinnon–Webb 2020).
 - Diagnostics, not thresholds: compute G* and the (partial) leverages; if
-  CV1 vs CV3 disagree materially or G* is tiny, the bootstrap variants are
-  more reliable — and when methods disagree, run several and report the
-  spread.
+  CV1 vs CV3 disagree materially or G* is tiny, CV1 is the unreliable
+  number. Report CV3 first with WCR-S and WCR-C beside it (the order in
+  §5), and where those disagree report the spread and say which one the
+  claim depends on.
 
 So the review-side rule changes: do not dismiss a WCB result merely for a
 small effective count — ask *which variant* (restricted vs unrestricted,
 which score transform, B), check G*/leverage, and treat a large
 CV1-vs-CV3-vs-bootstrap spread as the actual finding. A null-imposed
 boottest run on an IV spec that returns an unbounded CI is still a pathology
-report, not a p-value — the orchestrator quarantine rule applies.
+report, not a p-value: it establishes neither magnitude nor sign
+(`../../SKILL.md` Rule 8, weak identification).
 
 ## 4. tF / VtF confidence sets (Lee–McCrary–Moreira–Porter program)
 
@@ -205,7 +210,7 @@ first-stage coefficients) when clusters or shocks are few or unequal. The
 review requires this; it is not optional. `vtf.ado` cannot take a jackknife
 variance (only `robust`/`cluster()`, i.e. HC1/CR1), so its output is a CR1
 companion row and the jackknife set is built by hand (iv-diagnostics,
-"VtF on jackknife inputs"; SP-008). An unbounded VtF set at effective-clusters ≈ 1 is the machinery
+"VtF on jackknife inputs"). An unbounded VtF set at effective-clusters ≈ 1 is the machinery
 honestly reporting "uninformative at this cluster count" — report it as
 such, never round it to a p-value.
 
@@ -229,10 +234,14 @@ such, never round it to a p-value.
   clustered/jackknife-robust inputs; record F̂, r̂, and whether the
   F̂ > 10 + 100·|r̂| rule of thumb is met.
 - One or few treated clusters → cluster-level randomization inference
-  (guide §6.2), not a bootstrap t-test.
+  (guide §6.2), not a bootstrap t-test; outside random assignment, state
+  the exchangeability case and report it as one reading beside CV3 and
+  WCR-S (§3). With one or two treated clusters CV3 cannot decide: the
+  method named in advance under Rule 9 (`../../SKILL.md`) does, and this
+  may be the one.
 - An unbounded CV3/tF/VtF set is an informative result about the design
   ("uninformative at this cluster count/instrument strength"), reported as
-  such — never promoted to a significance verdict (orchestrator quarantine).
+  such — never promoted to a significance verdict (`../../SKILL.md` Rule 8).
 - Audit a paper's "few clusters" defense the same way: ask for G*, not G —
   and for which bootstrap variant, not just "we wild-bootstrapped".
 - Before accepting a finer clustering level as the fix, recompute G* and

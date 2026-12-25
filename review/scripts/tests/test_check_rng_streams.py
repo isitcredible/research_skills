@@ -358,6 +358,17 @@ class RngStreamsTest(unittest.TestCase):
         rep = json.loads(out_json.read_text())
         self.assertEqual(rep["hits"], [], f"False positives: {rep['hits']}")
 
+    def test_no_screened_column_is_reported_as_untested(self):
+        dep = self.root / "tiny"
+        dep.mkdir()
+        (dep / "d.csv").write_text("id,y\n" + "".join(f"{i},{(i * 7) % 3}\n" for i in range(8)))
+        proc = subprocess.run([sys.executable, str(SCRIPT), str(dep), "--no-external"],
+                              capture_output=True, text=True)
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertIn("0 screened, 0 built-in hit(s)", proc.stdout)
+        self.assertIn("WARN none of the 2 column(s) could be screened", proc.stdout)
+        self.assertIn("nothing was tested", proc.stdout)
+
     def test_xlsx_figure_only_sheet_and_optional_matlab_export_and_external_hook(self):
         dep = self.root / "nature_dep"
         dep.mkdir()

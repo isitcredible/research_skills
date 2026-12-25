@@ -56,7 +56,8 @@ below.
   average exposure weights, 1/Σ_k s̄_k² (BHJ 2022 Table 1; BHJ 2025) —
   not of the Rotemberg weights: an estimate with thousands of nominal
   shocks and an effective number under ten is identified off a handful
-  of comparisons.
+  of comparisons. It is a different number from the partial-leverage G\*
+  of the shock-level jackknife below; report both, each under its own name.
 - **Decomposition identity verified on the estimation file.** Confirm the
   weighted combination of just-identified estimates reproduces the reported
   coefficient; a failure means the sample, weights, or specification differ
@@ -103,10 +104,16 @@ below.
   cov(share, ε) by more than it cuts cov(share, x); demand that
   argument, not the mere fact of lagging. On the shares margin, check
   tailoring: shares measuring general exposure to *many* shock types
-  (industrial composition, generic pull factors) are a non-starter —
-  share exogeneity needs shares tailored to the shocks that move this
-  treatment.
-- **Placebo-shock rejection: centring AND rejection rates.** Replace the shocks with
+  (industrial composition, generic pull factors) carry those other shocks
+  into the instrument. Name the other shocks such shares expose units to and
+  test for them with the share-level balance and pre-trend checks above;
+  generic shares raise the bar, and the tests decide.
+- **Placebo-shock rejection: centring AND rejection rates.** Redrawing the shocks
+  gives the right reference distribution when the shocks are the source of
+  identifying variation, so what this check decides depends on the margin
+  adjudicated above. Where the design is defended on the shocks, it is
+  verdict-bearing. Where it is defended on the shares, inference conditions on the
+  shocks, and the check is a `rebuttal` row (the shares sub-bullet below). Replace the shocks with
   permuted or irrelevant series pushed through the same exposure weights (≥ 1,000
   draws; permute within the class the shocks are exchangeable in, and report all
   shocks and the narrower class side by side). Report two things:
@@ -119,13 +126,36 @@ below.
     it calls significant at nominal 5%. Also give the randomization p of the actual
     statistic, raw and studentized, and the share of extreme draws in which the
     top-weight shock lands on the top-weight industry.
-  - **What the rates mean.** A unit-level test that rejects more than 10% of
-    placebo draws is an inference failure (AKM/AKM0). Its p-values are not evidence
-    for or against any claim in this run, however good its size looked in a
-    simulation with independent clusters. Nominal state clustering is not a defence:
-    units with the same shares are dependent across states. `../../scripts/check_inference.py`
-    F4 fails a shift-share run without this section or without the randomization
-    (permutation) p of the actual statistic inside it.
+  - **What the rates mean where the design is defended on the shocks.** Report each
+    rate with its Monte Carlo interval (at 1,000 draws a true 5% rate is estimated
+    to within about 1.4 points). A rate whose interval includes the nominal 5% is a
+    pass for that test and is reported as one. A unit-level test that rejects
+    placebo draws well above its nominal rate understates uncertainty (AKM/AKM0),
+    and by more the larger the excess: report the rate, do not cite that test's
+    p-value as the test of a claim, and take the decision from the method Rule 9
+    fixes, at the shock level (for an instrumented estimate, the
+    weak-instrument-robust set built on the delete-one-shock jackknife, or
+    randomization inference on the Anderson–Rubin statistic where the shocks
+    were randomly assigned and few; for a reduced form, the jackknife or the
+    randomization test),
+    reporting AKM0 beside it. Three methods whose p-values disagree are not a
+    menu to choose from. A
+    good size in a simulation with independent clusters does not answer this, and
+    nor does nominal state clustering, because units with the same shares are
+    dependent across states.
+  - **Where the design is defended on the shares.** Inference then conditions on the
+    shocks, so over-rejection across redrawn shocks does not by itself void a
+    unit-level test. Judge unit-level inference by how locations were sampled or
+    assigned, and share exogeneity by the share-level balance and pre-trend tests.
+    Where the paper itself makes a shock-level claim, report centring and rates as
+    `rebuttal` rows: they answer that claim and decide nothing about the headline.
+    Otherwise record the line
+    `Placebo-shock rejection rates: not applicable — shares margin` in the report.
+    Where the margin is arguable, run the check and read it as for the shocks.
+  - **Gate.** `../../scripts/check_inference.py` F4 fails a shift-share run that has
+    neither this section with the randomization (permutation) p of the actual
+    statistic inside it, nor the not-applicable line above, which it accepts only
+    with the reason `shares margin`.
 - **Shock-level balance and falsification** — under Borusyak–Hull–Jaravel
   the validity rests on *shock* exogeneity, so regress the shocks on
   shock-level confounders; a location-level balance table answers the
@@ -140,11 +170,17 @@ below.
   run the whole walk. First run the complete-shares check (shares' row-sum
   = 1): it decides whether the incomplete-shares correction applies at all.
 - **Constant-shock placebo.** Set every shock to a constant: the instrument
-  collapses to the pure share/exposure measure. If the result survives, the
-  shocks were decorative and it is an exposure design — which must then
-  clear *share*-exogeneity, usually where it fails. The tell: thin,
-  concentrated, or noisy shocks yet a strong, precise first stage means the
-  share geography is carrying the identification.
+  collapses to the exposure sum, the row-sum of the shares. `NOT_APPLICABLE`
+  where the shares sum to one, because the instrument is then a constant and
+  there is nothing to estimate. Where shares are incomplete and the exposure
+  sum alone predicts the outcome, that shows exposure matters; it does not
+  show that the shocks add nothing. Answer that by re-estimating with the
+  exposure sum as a control (interacted with period in a panel; Col 2 and
+  Col 3 of the walk above) and testing the movement (Rule 8). If the
+  coefficient holds, the shocks carry it. If it goes, the design rests on
+  exposure and is judged on share exogeneity, by the share-level tests, which
+  it may pass or fail. A sign that this check is needed: thin, concentrated,
+  or noisy shocks beside a strong, precise first stage.
 - **Non-random exposure** — when shares are geographically clustered,
   Borusyak & Hull (2023) recentering is the tool: the expected instrument
   μ is the average instrument over permuted or counterfactual shocks
@@ -186,9 +222,9 @@ below.
     shock-level regression whose controls were partialled once on the full
     sample. That leaves the deleted shift in the leave-out denominator
     through the other rows, and when one shock is large the jackknife is
-    wrong in either direction. In the Robots review it inflated a pretrend
-    SE sixfold (1.53 against .253) and moved p-values across .05 both ways
-    (stacked employment .0009 against .085; an IV .0045 against .94). The
+    wrong in either direction, and not by a little: with one dominant shock
+    it can inflate a standard error several-fold and move p-values across
+    .05 both ways. The
     many-small-shocks asymptotics that license row deletion do not cover a
     dominant shock. **Validation, required:** the leave-top-shock-out
     estimate must equal the unit-level regression with that shock's share
@@ -229,8 +265,12 @@ below.
   only baseline exposure-robust, "AKM" rows with no AKM0. Fast tell without
   the code: a symmetric Wald CI (point ± 1.96×SE matching the printed
   interval) cannot be a test-inversion set. And an `se=Inf` with reversed CI
-  endpoints is an unbounded *complement* set — never relay it as "zero
-  excluded." "The authors already ran BHJ/AKM" does not close the inference
+  endpoints is an unbounded *complement* set: the accepted values are those
+  outside the printed endpoints, and the rejected values are the gap between
+  them. Check where zero falls. If it lies in the gap, the test rejects zero
+  but fixes neither sign nor size, and is reported so. If it lies outside the
+  gap, zero is not rejected, and the set must not be relayed as "zero
+  excluded". "The authors already ran BHJ/AKM" does not close the inference
   question; the omitted null-imposed members can also *strengthen* the
   authors' case — do not pre-frame the battery as a kill.
 - **Anti-dose-response tell.** If extending the sample through years of
@@ -277,10 +317,10 @@ below.
 
 Lead with what each check found and what it costs the claim, not a row for
 every check. Still account for coverage: say what you ran, what was
-`NOT_APPLICABLE` and why, and what was blocked (exact file, command, error). Record the which-shocks-carry-it answer in the module report's `## Leads for later stages` (folded into the `code-and-data` report) for `claims`: a story about broad
+`NOT_APPLICABLE` and why, and what was blocked (exact file, command, error). State the which-shocks-carry-it answer as a finding under the module report's `## Findings`, the section the challenge packet is built from: a story about broad
 structural change identified off two shocks is a different, narrower claim,
 and naming the shocks that carry it is story evidence of the first order.
-The margin adjudication goes in the module report and `## Leads for later stages` too — which margin
+The margin adjudication is a finding too — which margin
 was claimed, why, and which reported results are verdict-bearing versus
 rebuttals — so `claims` does not quote a rebuttal-stage number as the
-design's required test.
+design's required test. List under `## Leads for later stages` only the checks a later stage must still run.

@@ -35,9 +35,10 @@ undisclosed flexibility could live.
 
 ## Uses in the review skill
 
-- `experiment-diagnostics` design-stage forking paths: the analysis-side
-  version of the same selection machinery; SNS give the quantitative
-  cost of combined flexibility.
+- `experiment-diagnostics` design choices after piloting: SNS give the
+  quantitative cost of combined flexibility in the analysis of the data
+  collected (pooled pilots, unreported runs, rules changed after the
+  data), which is where that check looks for inflated error rates.
 - `paper` PAP item: the disclosure checklist is the baseline a
   PAP or methods section should clear; a PAP that omits sample-size
   determination, exclusions, or the full outcome list leaves the

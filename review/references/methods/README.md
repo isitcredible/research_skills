@@ -105,7 +105,9 @@ Single-source cribs added 2026-09-28 (all audited; version status noted
 in-file):
 
 - `shift_share/bhj_2025_practical_guide.md` — the BHJ JEP checklist as
-  decision rules: margin non-starters (few shifts / generic shares),
+  decision rules: what the guide calls margin non-starters (few shifts /
+  generic shares; the review tests generic shares for the other shocks
+  and does not presume failure),
   share vintage and lagging, shift-level descriptives at the
   shift-cluster level, the shares-margin combination-sensitivity
   battery (overID, visual IV, many-weak-IV estimators).
@@ -247,5 +249,5 @@ records in its first paragraph which version it was verified against
 (published vs working paper) and flags where the two differ.
 
 These are the canonical cribs: there is no other copy. A change to one is a
-suite change: it ships in the next public release, and gets a
-`spec-changes.csv` row if it alters what a run must do.
+suite change: it ships in the next public release, and is named in that
+release's `CHANGELOG.md` entry if it alters what a run must do.

@@ -71,11 +71,19 @@ actually delivers — this is the estimand adjudication the module gates on.
   have no anticipatory response while serving as controls.
 
 **Rule for the review:** a TWFE-vs-robust-estimator comparison is only
-meaningful after the estimand is named. If TWFE is invalidated (negative
-weights dominant, forbidden comparisons large), mark its row
-`validity = invalid` in `results.csv`, naming the convention in the row's
-`notes` (which comparisons, what weight) — do not average it into a "the
-effect is roughly X" range. If the paper's claim needs a different
+meaningful after the estimand is named. Then test the gap between the
+two on the same cluster resamples, for the same aggregation and sample
+(the review's Rule 8): negative weights show that TWFE *can* mislead, and
+the gap shows whether it does, since under homogeneous effects TWFE is
+consistent whatever the signs of the weights. Where the negative or
+forbidden weights are material and the gap is material and distinguishable
+from zero, note in the TWFE row's `notes` in `results.csv` that it does not
+estimate the average effect the paper names (which comparisons, what
+weight, the gap and its interval), grade on the robust estimate, and do
+not average the TWFE number into a "the effect is roughly X" range. Where
+the gap is imprecise, say that the data cannot show whether the weighting
+matters. Do not mark the row `validity = invalid` on the weights alone, nor
+on a change of sign or significance. If the paper's claim needs a different
 aggregate than CS's natural one (e.g. a per-calendar-year effect), state
 the weighting explicitly.
 
@@ -174,6 +182,9 @@ with 2 treated states and 48 controls is a 2-cluster problem for
 inference — route to C–T or cluster-level randomization inference
 (cf. the few-cluster crib §3/§5), not to a wild bootstrap t-test, which
 under-rejects exactly in the few-treated-clusters case (MNW guide §4.3.2).
+Both alternatives lean on treated and control clusters being comparable
+in size and variance: where they are not, say so and report the result
+as one reading among the few-cluster methods, not the deciding one.
 
 ## 6. Non-absorbing and non-binary treatments
 

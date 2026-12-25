@@ -108,10 +108,14 @@ already-run relaxations from print rather than rebuilding (save the page text un
    "bound" go to check 4 once. Where shipped code diverges from the printed model,
    judge against the printed model, note the shipped-code number, and route the code
    defect to `code-and-data`.
-2. **Warrant grading.** Grade `SUPPORTED`, `CONTESTED`, `CONTRADICTED`, `UNANCHORED`,
-   or `CONVENIENCE` (paper calls it a simplification or gives no justification), citing
-   file and page. Contradiction by the paper's own tables on the same quantity =
-   `CONTRADICTED`. Save every web source relied on to `work/whimsy/sources/` with URL
+2. **Warrant grading.** Grade on the evidence about the premise, after searching for
+   sources that measure the same quantity: `SUPPORTED`, `CONTESTED`, or `CONTRADICTED`
+   by what those sources show, citing file and page. With no such source either way,
+   grade `UNANCHORED`, or `CONVENIENCE` where the paper itself presents the premise as
+   a simplification (cite that page). The paper's wording does not fix the grade,
+   because a premise called a simplification can be well evidenced: one the sources
+   support is `SUPPORTED` whatever the paper calls it. Contradiction by the paper's own
+   tables on the same quantity = `CONTRADICTED`. Save every web source relied on to `work/whimsy/sources/` with URL
    and fetch date (sources the judge cannot re-open do not count); the judge reads
    every quoted sentence in context.
 3. **Consistency.** Incompatible premises across two conclusions in the paper — or
@@ -177,6 +181,11 @@ passes; report which). Never let one role judge its own output.
      evidence supports.
 
 ## Output
+
+In `whimsical-assumptions-diagnostics-REPORT.md`, write each result as a
+`### <ID>. <title>` block under `## Findings` (`../../assets/report-template.md`):
+the challenge packet is built from those blocks, and a result recorded only in
+the ledger below does not reach it.
 
 `analysis/code-and-data/assumption-ledger.csv` (header
 `../../assets/assumption-ledger.csv`), one row per premise:

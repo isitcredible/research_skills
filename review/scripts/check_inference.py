@@ -16,11 +16,16 @@ Checks (FAIL exits 1):
       `AR-boottest-robustness` (companion or robustness rows, never the sole cited result);
   F2  every R/Python wild-bootstrap call (fwildclusterboot / wildboottest) sets bootstrap_type
       "31" (WCR-S), or carries the robustness tag of its variant ("11" WCR-C, "13" WCR-V, "33" WCR-B);
-  F3  report text never cites a bare "WCR" / "wild cluster bootstrap" without its variant
-      (WCR-S, WCR-C, WCR-V, WCR-B, WCU, WRE) in the same line;
+  F3  report text never cites a bare "WCR", "wild bootstrap" or "wild cluster bootstrap" without its variant
+      (WCR-S, WCR-C, WCR-V, WCR-B, WCU, WRE) in the same line. The paper's own words are not the review's
+      citation: text inside double or curly quotation marks is skipped (in a CSV, within a cell; in a report,
+      within a paragraph, list item or table row), and so are a report's block quotes (lines beginning `>`) and the
+      `claim` and `strongest_defence` columns of claim-ledger.csv. Everything else is read, fenced code included;
   F4  a run with a shift-share report carries a "Placebo-shock rejection rates" section
       (rejection rates of every unit-level test the run cites, across reassigned shocks), and that section
-      gives the randomization (permutation) p of the actual statistic;
+      gives the randomization (permutation) p of the actual statistic; or, for a design defended on exogenous
+      shares (where inference conditions on the shocks, so redrawing them is not the reference distribution),
+      a line `Placebo-shock rejection rates: not applicable — shares margin`;
   F6  every Stata `vtf` call carries the tag `VtF-CR1-robustness`: vtf.ado takes only robust or cluster() (CR1/HC1)
       variance and has no jackknife input, so its output is a CR1 companion row, never the VtF result in a design with
       few or unequal clusters or shocks;
@@ -51,9 +56,10 @@ Checks (FAIL exits 1):
       `feols.fit`, `feglm.fit`) fails even when tagged: fixest ignores it there and still repairs; it belongs
       in `vcov()`, `summary()`, `se()`, `coeftable()` or `vcov_conley()`. A tagged call without
       `vcov_fix = FALSE` is a WARN (its SE is the repaired one).
-  A module report that is a not-applicable stub (a line `Status: NOT_APPLICABLE — <reason>`, the marker
-  code-and-data/SKILL.md gives stubs) owes none of F4, F7, F12, F13; check_manifest.py fails a stub on a
-  module the walk marks fired.
+  A module that did not fire has no report (code-and-data/SKILL.md: its reason goes on its module-walk row), so
+  F4, F7, F12 and F13 have nothing to read. Where a report exists all the same and carries a line
+  `Status: NOT_APPLICABLE — <reason>`, as in older reviews, it owes none of the four; check_manifest.py fails
+  such a report on a module the walk marks fired.
   F5  `inference-superseded.csv` (path,reason,replaced_by), if present, is well formed: every row names an
       existing path, a reason, and an existing replacement. Listed scripts are skipped by the script checks
       (F1, F2, F6, F11, F14, F15, WARN): they are historical runs whose numbers no report cites as primary inference
@@ -87,12 +93,128 @@ VCOV_FIX_FALSE_ARG = re.compile(r"^\s*vcov_fix\s*=\s*(?:FALSE|F)\s*$")
 # eigen repair still runs; checked against fixest 0.14.2 on 2026-11-23.
 FIXEST_ESTIMATORS = {"feols", "feglm", "fepois", "femlm", "fenegbin", "feNmlm", "feols.fit", "feglm.fit"}
 ROBUST_TAG = re.compile(r"(WCU(-[BCSV])?|WCR-[BCV]|WRE)-robustness", re.I)
+# F4's not-applicable line. The reason is fixed: only a design defended on the shares margin is exempt.
+PLACEBO_NA = re.compile(
+    r"Placebo-shock rejection rates[*_`]*[ \t]*:[ \t*_`]*not applicable[*_`]*[ \t]*[—–-]+[ \t*_`]*shares margin\b",
+    re.I)
 NA_STUB = re.compile(r"^[ \t>#*_`]*Status[*_`]*[ \t]*:[ \t*_`]*NOT_APPLICABLE[*_`]*[ \t]*[—–:-]+[ \t]*\w", re.M)
 REPORT_GLOBS = ["SYNTHESIS.md", "ISSUES.md", "review/*.md", "review/**/*.md", "analysis/**/*.md", "analysis/**/*.csv"]
 
 
 def skipped(parts):
     return any(x in SKIP_DIRS or x.startswith(SKIP_PREFIXES) for x in parts)
+
+
+QUOTED_SPAN = re.compile(r'(?<![\w"])"(?=[^\s"])[^"]*(?<=\S)"(?!\w)|“[^”]*”')
+PAPER_COLUMNS = ("claim", "strongest_defence")      # of claim-ledger.csv
+LINE_BREAKS = "\n\r\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029"
+
+
+def csv_cells(text):
+    """[[(start, end, quoted), …], …]: the offsets of each cell's content, row by row, split as the csv
+    module splits them; None when the text ends inside a quoted cell, since the cells are then unknown."""
+    rows, row, i, n = [], [], 0, len(text)
+    while i < n:
+        if text[i] == '"':
+            start = i = i + 1
+            while True:
+                i = text.find('"', i)
+                if i == -1:
+                    return None
+                if text[i + 1:i + 2] != '"':
+                    break
+                i += 2
+            row.append((start, i, True))
+            i += 1
+            while i < n and text[i] not in ",\r\n":      # stray text after the closing quote: read, never skipped
+                i += 1
+        else:
+            start = i
+            while i < n and text[i] not in ",\r\n":
+                i += 1
+            row.append((start, i, False))
+        if i < n and text[i] == ",":
+            i += 1
+            if i == n or text[i] in "\r\n":
+                row.append((i, i, False))
+            else:
+                continue
+        rows.append(row)
+        row = []
+        while i < n and text[i] in "\r\n":
+            i += 1
+    if row:
+        rows.append(row)
+    return rows
+
+
+def blank(chars, a, b):
+    """Overwrite chars[a:b] with spaces, keeping the line breaks, so that line numbers hold."""
+    for k in range(a, b):
+        if chars[k] not in LINE_BREAKS:
+            chars[k] = " "
+
+
+REPORT_QUOTED_SPAN = re.compile(r'(?<![\w"])"(?=[^\s"])[^"]*(?<=\S)"(?!\w)|“[^“”]*”')
+FENCE = re.compile(r" {0,3}(`{3,}|~{3,})")
+BLOCK_QUOTE = re.compile(r" {0,3}>")
+# A line that starts a block of its own: a heading, a table row, a list item.
+NEW_BLOCK = re.compile(r"\s*(?:#{1,6}\s|\||[-*+]\s|\d+[.)]\s)")
+
+
+def report_own_words(text):
+    """A Markdown report with quoted spans and block quotes blanked. A span is looked for within one paragraph,
+    list item or table row, so that an unclosed mark cannot reach a quotation further down and hide what stands
+    between; fenced code is never a quotation, whatever marks or prompts it holds."""
+    out = list(text)
+    pos, start, fence = 0, 0, None          # start: where the current paragraph began
+
+    def close(end):
+        for m in REPORT_QUOTED_SPAN.finditer(text[start:end]):
+            blank(out, start + m.start(), start + m.end())
+
+    for line in text.splitlines(keepends=True):
+        end, fm = pos + len(line), FENCE.match(line)
+        if fence:
+            if fm and fm.group(1).startswith(fence) and not line[fm.end():].strip():
+                fence = None
+            start = end
+        elif fm or BLOCK_QUOTE.match(line) or not line.strip():
+            close(pos)
+            if fm:
+                fence = fm.group(1)
+            elif line.strip():
+                blank(out, pos, end)
+            start = end
+        elif NEW_BLOCK.match(line):
+            close(pos)
+            start = pos
+        pos = end
+    close(pos)
+    return "".join(out)
+
+
+def own_words(text, is_ledger):
+    """(text without the ledger's columns of the paper's words, the same without quoted spans too), each with
+    the skipped characters blanked, so that line numbers hold. Where the cells cannot be told apart (an
+    unclosed quotation mark, a row with more or fewer cells than the header) nothing is skipped by column."""
+    rows = csv_cells(text)
+    if not rows:
+        return text, text
+
+    head = [text[a:b].strip().lstrip("\ufeff").lower() for a, b, _ in rows[0]]
+    skip = [i for i, h in enumerate(head) if h in PAPER_COLUMNS] if is_ledger else []
+    by_column, unquoted = list(text), list(text)
+    for row in rows[1:]:
+        if len(row) == len(head):
+            for i in skip:
+                blank(by_column, *row[i][:2])
+                blank(unquoted, *row[i][:2])
+        for a, b, quoted in row:
+            cell = text[a:b].replace('""', '"\x02') if quoted else text[a:b]
+            for m in QUOTED_SPAN.finditer(cell):
+                blank(unquoted, a + m.start(), a + m.end())
+    return "".join(by_column), "".join(unquoted)
 
 
 def walk(root, suffixes):
@@ -548,36 +670,50 @@ def main():
                 m_ = re.match(r"^\s*-\s*`?([^|`]+?)`?\s*\|", line)
                 if m_:
                     excluded.add(m_.group(1).strip())
+
+    def is_excluded(p):                           # an entry may name a folder: everything beneath it
+        rel = p.relative_to(root).as_posix()
+        return any(rel == e.rstrip("/") or rel.startswith(e.rstrip("/") + "/") for e in excluded)
+
     bare_wcr = re.compile(r"\bWCR\b(?![-‑–]\s?[BCSV]\b)", re.I)
-    bare_phrase = re.compile(r"wild cluster bootstrap", re.I)
+    bare_phrase = re.compile(r"wild(?:\s+cluster)?\s+bootstrap", re.I)
     variant = re.compile(r"\b(WCR[-‑–][BCSV]|WCU([-‑–][BCSV])?|WRE)\b", re.I)
     seen = set()
     for g in REPORT_GLOBS:
         for p in root.glob(g):
             if p in seen or not p.is_file() or skipped(p.relative_to(root).parts[:-1]) \
-                    or str(p.relative_to(root)) in excluded:
+                    or is_excluded(p):
                 continue
             seen.add(p)
             rel_s = str(p.relative_to(root))
             in_plain_prose = (rel_s == "ISSUES.md")
-            for i, line in enumerate(p.read_text(errors="ignore").splitlines(), 1):
+            text = own = p.read_text(errors="ignore")
+            if p.suffix.lower() == ".csv":
+                text, own = own_words(text, p.name == "claim-ledger.csv")
+            else:
+                own = report_own_words(text)
+            for i, (line, own_line) in enumerate(zip(text.splitlines(), own.splitlines()), 1):
                 if rel_s == "SYNTHESIS.md" and line.startswith("## "):
                     in_plain_prose = bool(re.match(r"^##\s+What the paper establishes\b", line, re.I))
-                hit = bare_wcr.search(line) or (not in_plain_prose and bare_phrase.search(line))
+                hit = bare_wcr.search(own_line) or (not in_plain_prose and bare_phrase.search(own_line))
                 if hit and not variant.search(line):
                     fails.append(f"F3 {rel_s}:{i}: wild bootstrap cited without its variant")
 
     def stub(p):
         return bool(NA_STUB.search(p.read_text(errors="ignore")))
     ss = [p for p in (list(root.glob("analysis/code-and-data/shift-share*REPORT.md")) + list(root.glob("review/*shift-share*.md")))
-          if str(p.relative_to(root)) not in excluded and not stub(p)]
+          if not is_excluded(p) and not stub(p)]
     sjk = re.compile(r"shock[- ]level\s+jackknif|delete-one-shock|jackknif.*shock|shock.*jackknif|CV3.*shock|shock.*CV3|Shock-level jackknife:\s*not applicable", re.I)
     for p in ss:
         rel = str(p.relative_to(root))
         txt = p.read_text(errors="ignore")
         sec = extract_section(txt, r"Placebo-shock rejection rates")
-        if sec is None:
-            fails.append(f"F4 shift-share report present but no 'Placebo-shock rejection rates' section: {rel}")
+        if any(PLACEBO_NA.search(l) for l in txt.splitlines()):
+            pass
+        elif sec is None:
+            fails.append("F4 shift-share report present but no 'Placebo-shock rejection rates' section "
+                         "(or, for a design defended on the shares, the line "
+                         f"'Placebo-shock rejection rates: not applicable — shares margin'): {rel}")
         elif not re.search(r"randomi[sz]ation|permutation|\bRI\b", sec, re.I):
             fails.append(f"F4 shift-share 'Placebo-shock rejection rates' section without randomization/permutation p of the actual statistic: {rel}")
         if not any(sjk.search(l) for l in txt.splitlines()):
@@ -586,7 +722,7 @@ def main():
     ivr_cands = list(root.glob("analysis/code-and-data/iv-diagnostics*REPORT.md")) + list(root.glob("analysis/code-and-data/iv-REPORT.md")) + list(root.glob("review/*iv-diagnostics*.md"))
     ivr = []
     for p in ivr_cands:
-        if p not in ivr and str(p.relative_to(root)) not in excluded and not stub(p):
+        if p not in ivr and not is_excluded(p) and not stub(p):
             ivr.append(p)
     vjk = re.compile(r"VtF.*(jackknif|CV3)|(jackknif|CV3).*VtF|VtF-jackknife:\s*not applicable", re.I)
     eff = re.compile(r"(?:(?i:effective\s+F|F[_~]?eff\b|Montiel\s+Olea|Olea.{0,20}Pflueger|weakivtest|Effective-F:\s*not applicable)|\bMOP\b)")

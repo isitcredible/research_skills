@@ -42,8 +42,10 @@ module, as below.
   observed point estimate, which is just a monotone transform of its *p*-value).
   State the comparison in the same units as the claim: "this design could detect
   an effect of X; the plausible effect from [source] is Y." Underpowered does
-  not mean refuted — and a null from an underpowered design is uninformative in
-  both directions.
+  not mean refuted — and a null from an underpowered design says only what its
+  equivalence interval excludes (next bullet). That interval always rules
+  something out, and it can exclude the plausible effect even at low power,
+  when the estimate lies on the other side of zero from it.
 - **Equivalence interval for every load-bearing null.** Beside the MDE,
   report the 90% CI (the equivalence interval for a 5% test) at the
   design's inference level and its outer bound in outcome units: the
@@ -53,9 +55,16 @@ module, as below.
   informative (`../../references/methods/fitzgerald_2026_equivalence_testing.md`;
   `tsti` / `eqtesting::tst()` in `../../references/software-examples.md`).
 - **Lean and bivariate re-tests** — when saturated controls sit on a small
-  sample: re-estimate with minimal controls. In a small sample, a control
-  set approaching the number of observations manufactures fit; the lean
-  specification shows what the data alone support.
+  sample: re-estimate with the few controls the causal argument most needs,
+  naming them. In a small sample, a control set approaching the number of
+  observations manufactures fit, so the lean fit is worth seeing. But
+  dropping a confounder to save degrees of freedom biases the estimate, so
+  a difference from the full model may be overfitting in the full model or
+  omitted-variable bias in the lean one, and agreement does not settle it
+  either. Test the movement (Rule 8), and use the lean fit as a sensitivity
+  and not as the better estimate. In an experiment with random assignment
+  the unadjusted estimate is itself unbiased, and there it stands as an
+  estimate beside the adjusted one.
 - **Effective number of clusters, not nominal.** For every clustered
   target compute the partial-leverage effective count G* (Carter et al.
   2017; $\rho = 0$ when the spec carries cluster FEs; without cluster FEs,
@@ -78,12 +87,13 @@ module, as below.
   shock-level answer, and must not be reported as one.
   Fifty nominal clusters with one dominant leverage behave as ~1–2.
 
-  **THE WILD CLUSTER BOOTSTRAP IS NOT THE FEW-CLUSTERS ANSWER.** Your training says
-  it is, and that plain `boottest` is how to run it. Both are wrong when G* is small.
-  Plain `boottest` is WCR-C. With one dominant cluster its draws mostly re-sign that
-  cluster, and its p-value can be far too small or far too large. Runs have repeatedly
-  headlined WCR-C p-values that the jackknife and randomization overturned.
-  `../../scripts/check_inference.py` fails the run on it. When G* is small or leverages are
+  **Plain `boottest` is not the few-clusters answer.** It runs WCR-C, the variant
+  that is weakest when G* is small: with one dominant cluster its draws mostly re-sign
+  that cluster, and its p-value can be far too small or far too large. A restricted
+  wild bootstrap still belongs in the record (MacKinnon–Nielsen–Webb recommend one
+  almost always), in its WCR-S form and beside the jackknife.
+  `../../scripts/check_inference.py` fails a run whose `boottest` call neither uses
+  `jk` nor carries its variant's robustness tag. When G* is small or leverages are
   unequal, do this, in this order:
 
   1. **G\* and partial leverages**, top clusters named.
@@ -100,6 +110,12 @@ module, as below.
      *variance*, which the battery carries downstream: SE ratios against the paper's
      CV1, VtF/tF inputs, the quantify-inference rule. Its β̂^(g) leave-out distribution
      shows which cluster carries the estimate. The CV1→CV3 gap is the leverage finding.
+     Where the regressor is a treatment that few clusters receive, do not read
+     the CV3 t-statistic against t(G−1): its variance rests mostly on the treated
+     clusters, and the test then rejects too often when the true effect is zero.
+     Read it with Hansen's adjusted interval or Bell–McCaffrey degrees of freedom
+     (`../../references/designs/few-clusters.md`, recipe 2, gives the sizes and
+     the commands).
   3. **Restricted wild bootstrap, second, led by WCR-S** (Stata `boottest …, jk` on
      `boottest` ≥ 4.5.4 — confirm with `which boottest`; R/Python
      `bootstrap_type = "31"`). On `boottest` ≥ 4.5.4 (current 4.5.5), `jk` matches
@@ -121,21 +137,49 @@ module, as below.
      2^G Rademacher / 6^G Webb draws), `boottest` non-attachment to the estimator,
      unbounded inversion, and under-rejection with few treated clusters.
   4. **One or few treated clusters, or few effective shocks: randomization inference**
-     over the actual assignment. It outranks every bootstrap.
-  5. **Where CV3, WCR-S, WCR-C and randomization disagree, the disagreement is the
-     finding.**
-     Report the spread. Never pick the most favourable p-value for either side.
+     over the actual assignment. It is exact where assignment was random, and there
+     it outranks every bootstrap. In an observational design it assumes the clusters
+     are exchangeable, and its p can be too small or too large when treated clusters
+     differ from controls in size or variance (Ferman–Pinto 2019; MacKinnon–Webb
+     2020): state the exchangeability case, use a heteroskedasticity-adjusted
+     version where sizes differ, and report it as one of the spread in step 5
+     unless step 5 makes it the deciding method.
+  5. **Fix the deciding method before computing any p-value**, so that it is not
+     chosen for its result: randomization inference where assignment was random and
+     treated clusters are few; for any instrumented estimate, the weak-instrument-
+     robust set, built on jackknife inputs where clusters or shocks are few or
+     unequal (`../iv-diagnostics/`); otherwise CV3, read with the adjusted
+     interval of step 2 where few clusters are treated. Where assignment was not
+     random and only one or two clusters are treated, CV3 is undefined or its
+     adjusted interval has about one degree of freedom, and it cannot decide:
+     name instead, still before computing anything,
+     the method whose assumptions this design can best defend (randomization
+     inference where there is a case that treated and untreated units are
+     exchangeable; a conformal or prediction interval where the pre-treatment
+     period is long and the errors are stable over it,
+     `../synthetic-control-diagnostics/`), and state that assumption in the row.
+     Only where none can be defended is the inference uninformative
+     (`../../SKILL.md` Rule 9). Grade on the deciding method and report the
+     others beside it. Where CV3, WCR-S, WCR-C and randomization disagree, report the
+     spread: the disagreement is a finding about how far the inference can be
+     trusted, and it does not move the deciding method. Where the grade would change
+     under another valid method, say so in the row and lower the certainty of the
+     wording, not the grade a second time. Never pick the most favourable p-value
+     for either side.
   6. **Size checks must model the dependence that matters.** A simulation that draws
      errors independently across clusters cannot certify a test when units in
-     different clusters share a treatment source. A shift-share design is the standard
-     case: commuting zones with the same industry mix are dependent across states.
-     Such a simulation is no size evidence there (see the shift-share module's
-     placebo-shock rejection table).
+     different clusters share a treatment source. A shift-share design defended on
+     its shocks is the standard case: commuting zones with the same industry mix are
+     dependent across states. Such a simulation is no size evidence there (see the
+     shift-share module's placebo-shock rejection table, which also says why a design
+     defended on its shares is judged by the sampling of locations instead).
 
   For IV coefficients under a weak first stage, tF/VtF confidence sets (conditioned on
   F̂, and r̂ for VtF) go honestly unbounded instead of printing a discounted p-value.
-  An unbounded set is reported as "uninformative at this cluster count", not smoothed
-  over.
+  An unbounded set is reported as unbounded, not smoothed over: it is uninformative
+  about size at this cluster count, and about whether there is an effect too, unless
+  its accepted values are those outside a gap and zero lies in the gap, in which case
+  the test rejects a zero effect while fixing neither sign nor size.
 - **Estimator-specific small-sample artifacts.** Check whether the
   estimator's standard errors are known to misbehave at this N — for
   example, quantile-regression standard errors at small N — and substitute
@@ -166,8 +210,8 @@ module, as below.
 
 Lead with what each check found and what it costs the claim, not a row for
 every check. Still account for coverage: say what you ran, what was
-`NOT_APPLICABLE` and why, and what was blocked (exact file, command, error). Record EVERY power and design-validity threat in the module report's `## Leads for later stages` (folded into the `code-and-data` report) for `claims` as it appears, whether or not the
+`NOT_APPLICABLE` and why, and what was blocked (exact file, command, error). State every power and design-validity result as a finding under the module report's `## Findings`, the section the challenge packet is built from, whether or not the
 result is a null — the equivalence interval of each load-bearing null,
 with the MDE beside it as the design diagnostic, is the central input to
 the informative-null decision, and it is this skill's job to compute it,
-not `claims`' job to wish for it.
+not `claims`' job to wish for it. List under `## Leads for later stages` only the checks a later stage must still run.

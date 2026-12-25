@@ -93,8 +93,10 @@ catalog.
   helps; treatment-side (Model 9) hurts and is one unobserved
   confounder away from amplification (Model 10).
 - The operational test the battery runs — remove the suspect control
-  and watch which way β̂ moves — is the empirical complement; the
-  classification tells you which removal to demand.
+  and report how far β̂ moves — shows that the control matters, not
+  what it is: a confounder, a mediator, and a collider can each move β̂
+  in either direction. The classification comes from the causal
+  structure and tells you which removal to demand.
 
 ## Reviewer checklist
 
@@ -105,8 +107,9 @@ catalog.
   plausible mediators (11–12), colliders (16–18), or strong
   treatment-predictors (10) — the robustness check can be manufacturing
   the bias.
-- Single-group/single-unit dummies and post-outcome sample
-  restrictions get the collider treatment (16–18) until the structure
-  clears them.
-- Report removals with direction: which way β̂ moves is evidence about
-  what the control was doing; the catalog says which movement to expect.
+- A dummy or sample restriction that singles out units by their outcome,
+  or by something determined after treatment, is checked as selection
+  (16–18). A dummy for a group fixed before treatment is an ordinary
+  control.
+- Report removals with the size and direction of the movement, and take
+  the control's role from the causal structure, never from the movement.

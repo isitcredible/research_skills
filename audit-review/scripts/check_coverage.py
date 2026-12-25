@@ -40,8 +40,12 @@ coverage-na.csv:
 2. DEPOSIT-ABSENCE CLAIMS. Every `unshipped`/`not in the deposit`/`source
    unshipped` phrase in --reports files must carry a `listing: <path>`
    pointer to a saved find/ls output under the job tree demonstrating absence
-   across the source class. "Raw X unshipped" is a checkable claim; without
-   the listing it is an unverified one.
+   across the source class, within two lines of the phrase. "Raw X
+   unshipped" is a checkable claim; without the listing it is an unverified
+   one. SYNTHESIS.md is plain prose with its evidence lines at the head of
+   each finding: there a `listing:` path anywhere in the same `###` block
+   serves, and its opening section (`## What the paper establishes and what
+   it does not`) and `## Status` are not read for these phrases at all.
 3. DEPOSIT FILES. Every code file in the deposit inventory
    (review/deposit-inventory.json, or --deposit) must be named in at least
    one of: the --reports files, the ledger files, or a file under
@@ -123,6 +127,9 @@ REPRODUCED = re.compile(r"\breproduc(?:ed|es)\b", re.I)
 NEGATED = re.compile(r"(\bnot|n't|\byet|\bbe|\bbeen)[\s_-]+(\w+[\s_-]+)?$", re.I)
 STATE_COLS = ("state", "status")
 LISTING = re.compile(r"(?:listing|checked|inventory)\s*[:=]\s*<?([^\s>)`,;]+)", re.I)
+LISTING_ONLY = re.compile(r"\blisting\s*[:=]\s*<?([^\s>)`,;]+)", re.I)
+# sections of SYNTHESIS.md that carry no evidence lines by design
+PLAIN_SECTIONS = re.compile(r"##\s+(?:What the paper establishes\b|Status\b)", re.I)
 
 # ledger coverage tokens for a numbered equation ref
 NUM_PAREN = re.compile(r"\(\s*(\d{1,3}[a-z]?)\s*\)")
@@ -303,6 +310,23 @@ def default_ledgers(root):
     if (root / "review/claims-REPORT.md").is_file():
         specs.append("review/claims-REPORT.md")
     return specs
+
+
+def synthesis_blocks(lines):
+    """For each line of SYNTHESIS.md: None in a plain-prose section, else the
+    text of the `###` finding block it sits in ("" outside any block)."""
+    out, start, plain = [], None, False
+    for i, line in enumerate(lines + ["# end"]):
+        if re.match(r"#{1,3}\s", line):
+            if start is not None:
+                block = "\n".join(lines[start:i])
+                out[start:i] = [block] * (i - start)
+            start = i if line.startswith("###") and not plain else None
+            if not line.startswith("###"):
+                plain = bool(PLAIN_SECTIONS.match(line))
+                start = None
+        out.append(None if plain else "")
+    return out[:len(lines)]
 
 
 def load_na(root, rel):
@@ -493,17 +517,14 @@ def main():
     # auditor (WARN — pass 3 owns the judgment).
     for f in sorted(set(report_files)):
         lines = f.read_text(errors="replace").splitlines()
+        blocks = synthesis_blocks(lines) if f == root / "SYNTHESIS.md" else [""] * len(lines)
         for ln, line in enumerate(lines, 1):
-            if not (DEFERRAL.search(line) or ADJUDICATE.search(line)):
+            if blocks[ln - 1] is None or not (DEFERRAL.search(line) or ADJUDICATE.search(line)):
                 continue
-            win = "\n".join(lines[max(0, ln - 3):ln + 2])
-            hit = LISTING.search(win)
-            ok = False
-            if hit:
-                cand = hit.group(1).rstrip(".")
-                tgt = (root / cand).resolve()
-                ok = tgt.is_file() and root in tgt.parents
-            if ok:
+            hit = LISTING.search("\n".join(lines[max(0, ln - 3):ln + 2]))
+            cands = ([hit.group(1)] if hit else []) + LISTING_ONLY.findall(blocks[ln - 1])
+            tgts = [(root / c.rstrip(".")).resolve() for c in cands]
+            if any(t.is_file() and root in t.parents for t in tgts):
                 continue
             rel = f.relative_to(root)
             frag = line.strip()[:80]

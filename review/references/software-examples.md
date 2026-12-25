@@ -158,7 +158,7 @@ Denominator and forbidden-substitute rules: `design-matrix.md` (Magnitude, signi
 relaimpo::calc.relimp(fit, type = "lmg", rela = FALSE)   # sums to R^2; never rela = TRUE
 ```
 
-`domir` generalizes dominance analysis to other model classes and block decompositions; Stata community `shapley2` covers the basic case. In Python/Julia or any weighted/FE specification where packages mishandle weights or FEs, hand-code exact LMG by weighting each subset $S$ of the other $p-1$ blocks by $|S|!(p-|S|-1)!/p!$ (an unweighted subset average is not Shapley/LMG) and reconcile against a known case. Convert within-FE shares to total-variance units by multiplying by $\text{SST}_{\text{within}}/\text{SST}_{\text{original}}$ on the same sample and weights (accounting separately for FE). On collapsed cell regressions, divide by **individual-level** total SS from microdata (`lmg[block] / tss_individual`, never `/ r2_full` or `/ tss_cells`). If infeasible, mark `NOT_RUN` — never invent a `PROXY`.
+`domir` generalizes dominance analysis to other model classes and block decompositions; Stata community `shapley2` covers the basic case. In Python/Julia or any weighted/FE specification where packages mishandle weights or FEs, hand-code exact LMG by weighting each subset $S$ of the other $p-1$ blocks by $|S|!(p-|S|-1)!/p!$ (an unweighted subset average is not Shapley/LMG) and reconcile against a known case. Convert within-FE shares to total-variance units by multiplying by $\text{SST}_{\text{within}}/\text{SST}_{\text{original}}$ on the same sample and weights (accounting separately for FE). On collapsed cell regressions, divide by **individual-level** total SS from microdata (`lmg[block] / tss_individual`, never `/ r2_full` or `/ tss_cells`). If it cannot be computed here, mark `BLOCKED` with the reason — never invent a `PROXY`.
 
 ### Nonparametric functional form (`binsreg`, `nprobust`, `lpdensity`)
 
@@ -233,9 +233,10 @@ fd = (f_der(A + eps, B, S) - f_der(A - eps, B, S)) / (2 * eps)
 grad_err = np.max(np.abs(fd - dx_da_printed(A, B, S)) / np.maximum(np.abs(fd), 1e-12))
 
 # 3. Counterexample search for a sign/inequality claim g(theta) >= 0 on stated bounds
-# Minimize g over the stated hypothesis region; assert all hypotheses hold at any candidate.
+# Minimize g over the stated hypothesis region from several seeded starts. A point is a
+# counterexample only if every stated hypothesis holds there; finding none proves nothing.
 # res = minimize(g_fn, x0, bounds=stated_bounds, method="L-BFGS-B")
-# assert hypotheses_hold(res.x) and g_fn(res.x) < -1e-9
+# counterexample = hypotheses_hold(res.x) and g_fn(res.x) < -1e-9
 ```
 
 Check any proposed corrected formula with the same randomized/boundary block before citing it in a report.

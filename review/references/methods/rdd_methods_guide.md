@@ -165,7 +165,8 @@ randomization.
   manipulation is possible, not only after a rejection.
 - Mass-point count near the cutoff decides the discreteness route.
 - Bandwidth sensitivity over a small range (hCER, hMSE, 2·hCER, 2·hMSE);
-  judge point-estimate stability and interval overlap, not significance at
+  judge the movement of the point estimate on the paired difference
+  (whether intervals overlap decides nothing), not significance at
   every point.
 - Covariate-balance and placebo-cutoff tests use the same *procedure* as the
   headline (local polynomial, RBC), each with its own data-driven

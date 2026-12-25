@@ -1176,6 +1176,11 @@ def main(argv=None):
             scanner_env, [str(Path(p).resolve()) for p in a.inputs], ext_dir, timeout=a.external_timeout
         )
 
+    if summaries and not screen_queue:
+        reasons = sorted({str(s["skip_reason"]) for s in summaries if s["skip_reason"]})
+        warnings.append(f"none of the {len(summaries)} column(s) could be screened ({', '.join(reasons)}): "
+                        "0 hits here means that nothing was tested, not that no stream was found")
+
     report = {
         "files_scanned": len(files),
         "columns_summarized": len(summaries),

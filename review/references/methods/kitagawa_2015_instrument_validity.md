@@ -24,8 +24,11 @@ The weak-IV machinery (Stock–Yogo, MOP, tF/VtF) asks *"is the
 instrument strong?"* — this is the missing *"is the instrument valid?"*
 check for the binary/discrete case. Distinct from overidentification
 tests: it works with a single instrument (exactly identified), where
-Sargan/Hansen is vacuous. Rejection identifies a violation of the
-exclusion/monotonicity compound, which no first-stage F can detect.
+Sargan/Hansen is vacuous. Rejection shows that at least one of the
+identifying assumptions fails (exclusion, random assignment of the
+instrument, or monotonicity), which no first-stage F can detect; it does
+not say which. Non-rejection does not validate the instrument, because
+the implication tested is necessary and not sufficient.
 
 **Scope limits to state honestly in review**: requires binary treatment
 and discrete instrument as stated. Huber–Mellace and Mourifié–Wan are

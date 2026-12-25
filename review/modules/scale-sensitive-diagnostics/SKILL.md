@@ -27,9 +27,14 @@ alternatives (normalized estimands, quantile regression) are in
 specification becomes the honest baseline, hold the paper's placebos to it
 too.
 
-Trigger: `ln(1+x)`, asinh, a count outcome, per-capita scaling, a floor, or
+Trigger: `ln(1+x)`, asinh, a count outcome (a tally in non-negative whole
+numbers, whether or not the paper calls it one), per-capita scaling, a floor, or
 a ratio over a weak denominator in the outcome or a load-bearing regressor.
-`NOT_APPLICABLE` when no such transform is load-bearing.
+`NOT_APPLICABLE` when no such transform is load-bearing. A result that is
+itself a measurement (a per-capita series, an index, a ratio of aggregates)
+goes to `measurement-diagnostics`; this module fires on one only where a
+regression is run on it, because every check here re-estimates a coefficient
+under another transform or unit.
 
 ## Core checks
 
@@ -41,14 +46,18 @@ a ratio over a weak denominator in the outcome or a load-bearing regressor.
   converges to the extensive-margin t as the scale factor grows): movement
   equal to the prediction is the *expected* behavior of a nonzero extensive
   margin — the estimand conflates margins — and the prescription for binary
-  treatments is Lee bounds on the intensive-margin effect under monotonicity
-  (tight when the extensive margin is small, judged by its interval, not its
-  p-value), not acceptance of the transform (for continuous regressors, Lee
-  bounds are `NOT_APPLICABLE`; report the within-positives slope and PPML
-  instead); drop zeros and take the ATE in logs only if
+  treatments is Lee bounds on the intensive-margin effect, not acceptance of
+  the transform. Lee bounds need a randomly or as-if randomly assigned
+  treatment as well as monotonicity, because they compare the arms'
+  outcome distributions directly (they are tight when the extensive margin
+  is small, judged by its interval, not its p-value). For continuous
+  regressors, and for binary treatments not assigned that way, Lee bounds
+  are `NOT_APPLICABLE`; report the within-positives slope and PPML instead.
+  Drop zeros and take the ATE in logs only if
   the extensive effect is zero for every unit (Chen–Roth Remark 7).
   Reserve "the transform is doing the work" for movement that changes the substantive answer (calibrate against the crib's Table I
-  magnitudes; the claim's own CI is the tolerance). For a transformed
+  magnitudes; the tolerance is the movement that would matter to the
+  claim, fixed before the run). For a transformed
   *regressor* the same sweep applies but the estimand is a units-sensitive
   semi-elasticity (Aihounton–Henningsen 2021; Thakral–Tô 2023), not the
   Chen–Roth ATE result — do not cite Chen–Roth for the regressor case; √X
@@ -59,21 +68,30 @@ a ratio over a weak denominator in the outcome or a load-bearing regressor.
   β̂·[√(y²+1)/y]·[x/√(x²+1)] (Bellemare–Wichman 2020), which converges to
   β̂ only as x, y → large and diverges near zero, where the elasticity is
   undefined outright. A paper quoting an asinh–asinh coefficient as "the
-  elasticity" without evaluating the formula has not reported an
-  elasticity at all. Compute it at named evaluation points (mean AND
-  median — the gap is often the finding), check the inputs against BW's
-  own data rules (min nonzero |value| ≥ ~10; ≤ ~1/3 zeros), and run the
+  elasticity" without evaluating the formula has reported an elasticity
+  only if both inputs are large (about 10 or more) over the sample;
+  otherwise compute it. Compute it at named evaluation points (mean AND
+  median — the gap is often the finding), report each input's smallest
+  nonzero |value| and share of zeros (the approximation needs values of about
+  10 or more and at most about a third zeros), and run the
   rescaling sweep as a 2-D grid — both sides are units-sensitive, so the
   coefficient moves under rescaling of either variable.
 - **The sweet-spot check (Fitzgerald et al. 2026).** The published unit
   scale is itself a researcher degree of freedom: in their 46-paper
   reanalysis 38% of estimates sit at a local |t| maximum — rescaling in
-  either direction shrinks significance. So the sweep is a hypothesis
-  test, not just a sensitivity display: report where the published scale
-  sits on the |t|-vs-scale surface, and flag compliance failures with
-  the data rules (99.8% of their estimates violate the min ≥ 10
-  rule; 32% of transformed outcomes and 38% of exposures are non-positive
-  in over a third of observations). The
+  either direction shrinks significance. That figure describes a
+  literature, not one paper. For one paper the sweep is a sensitivity
+  display and not a hypothesis test: there is no null distribution for "the
+  published scale is at a local maximum of |t|", a |t| curve with one peak
+  has its maximum somewhere, and natural units may fall there by chance. A
+  published scale at the peak of |t| is consistent with selection of units
+  but does not show it. The finding is the range of the estimate and its
+  interval over defensible units; report it with where the published scale
+  sits on the |t|-vs-scale surface, the share of non-positive
+  observations, and the extensive-margin effect beside it. Bellemare–Wichman's
+  data rules are not a pass mark: 99.8% of the reanalysed estimates break
+  the min ≥ 10 rule, and meeting it by rescaling raises the weight on the
+  extensive margin (conditional checks below). The
   zeros-tolerant alternative that avoids the transform entirely is the
   **normalized estimand** — divide outcomes/treatments by a constant
   (unit mean, control-group mean, SD) so the answer is a percentage
@@ -182,8 +200,9 @@ a ratio over a weak denominator in the outcome or a load-bearing regressor.
 
 Lead with what each check found and what it costs the claim, not a row for
 every check. Still account for coverage: say what you ran, what was
-`NOT_APPLICABLE` and why, and what was blocked (exact file, command, error). Record
-transform-dependence findings in the module report's `## Leads for later stages` (folded into the `code-and-data` report)
-for `claims` in plain terms: "the effect
+`NOT_APPLICABLE` and why, and what was blocked (exact file, command, error). State
+transform-dependence results as findings under the module report's `## Findings`,
+the section the challenge packet is built from, in plain terms: "the effect
 exists in log(1+x) of dollars but not thousands of dollars" is a sentence a
-story either survives or does not.
+story either survives or does not. List under `## Leads for later stages` only
+the checks a later stage must still run.

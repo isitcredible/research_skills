@@ -165,6 +165,24 @@ def test_recorded_keep_clears_the_fail_in_a_run(tmp_path):
     assert code == 1, "mechanical-only is never the full gate"
 
 
+def test_the_record_named_is_exceptions_for_a_ledger_and_keeps_elsewhere(tmp_path):
+    tell = "It is worth noting that output rose by 3.5 units.\n"
+    keep = "- `It is worth noting that output rose` — the author's own sentence, quoted\n"
+    post, led = tmp_path / "post.md", tmp_path / "ISSUES.md"
+    post.write_text(tell); led.write_text(tell)
+    _, out = run(post, "--mechanical-only")
+    assert "<file-stem>.keeps.md" in out and "exceptions.md" not in out
+    _, out = run(led, "--mechanical-only")
+    assert "ISSUES.exceptions.md" in out and "keeps.md" not in out
+    # a keep still in the ledger's older file clears, and is reported where it is
+    (tmp_path / "ISSUES.keeps.md").write_text(keep)
+    _, out = run(led, "--mechanical-only")
+    assert "recorded keep in ISSUES.keeps.md (older name; new keeps go in ISSUES.exceptions.md)" in out
+    (tmp_path / "post.keeps.md").write_text(keep)
+    _, out = run(post, "--mechanical-only")
+    assert "recorded keep in post.keeps.md (`" in out
+
+
 # --- runs without a passage scanner -------------------------------------------
 
 def test_missing_scanner_is_incomplete_and_fails(tmp_path):
@@ -174,6 +192,8 @@ def test_missing_scanner_is_incomplete_and_fails(tmp_path):
     assert code == 1
     assert sweep.SCANNER_MISSING_MSG in out and "INCOMPLETE" in out
     assert not (tmp_path / ".style-scan").exists()
+    # A run that read no passage for register does not call the sweep clean.
+    assert "sweep clean" not in out and "mechanical tells clean" in out
 
 
 def test_scanner_path_that_is_not_executable_counts_as_missing(tmp_path):
@@ -296,3 +316,28 @@ def test_sentences_split_before_backticked_filename_and_bold_start():
         "**Table 1** therefore cannot be regenerated without altering the shipped analysis script.\n"
     )
     assert by_level(flags_for(text), "note") == []
+
+
+# --- scope qualifiers and attribution of a recalculation are keepers ----------
+
+ATTRIBUTION = """\
+# Issue
+
+The article does not recompute the index. With the two measured series substituted, its trend over the period rises from zero to 0.4 per cent a year, which favours the article's claim.
+
+The correction is measured for the two series that carry 39 per cent of the index weight; for the remainder it is untested.
+"""
+
+
+def test_attribution_of_a_recalculation_and_scope_qualifiers_raise_nothing():
+    flags = flags_for(ATTRIBUTION)
+    assert by_level(flags, "fail") == []
+    assert by_level(flags, "plumb") == []
+
+
+def test_the_scanner_battery_exempts_attribution_and_scope_qualifiers():
+    import json
+    battery = json.loads((ENGINE.parent / "prose-questions.json").read_text(encoding="utf-8"))
+    leak = battery["deliberation_leak"]["instructions"]
+    assert "limits how far a statement reaches" in leak
+    assert "whose number it is" in leak

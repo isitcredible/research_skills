@@ -5,11 +5,11 @@ Design-specific checklist, reporting records (local randomization, boundary disc
 ## Regression discontinuity — checklist
 
 Core:
-- Local linear fit at a data-driven bandwidth (`rdrobust` / `rdbwselect`): conventional point estimate at $h_{\text{MSE}}$ with RBC interval at $h_{\text{MSE}}$ and $h_{\text{CER}}$ — never conventional inference at a selector bandwidth.
+- Local linear fit at a data-driven bandwidth (`rdrobust` / `rdbwselect`): conventional point estimate at $h_{\text{MSE}}$ with RBC interval at $h_{\text{MSE}}$ and $h_{\text{CER}}$. Conventional inference at $h_{\text{MSE}}$ is invalid, because the smoothing bias does not vanish there. At $h_{\text{CER}}$ it is asymptotically valid but covers less accurately than RBC: report RBC, and do not call a paper's interval invalid on that ground alone.
 - Bandwidth and order sensitivity over $h_{\text{CER}}$, $h_{\text{MSE}}$, $2\cdot h_{\text{CER}}$, $2\cdot h_{\text{MSE}}$, and $p = 1, 2$ (passing `b` or `rho` explicitly whenever `h` is set by hand).
 - Density test (`rddensity`, Robust row, effective N and density estimates per side; binomial test in smallest and chosen window when mass points are few).
 - Manipulation-robust bounds (Gerard–Rokkanen–Rothe breakdown via `rdbounds`) for every load-bearing estimate where one-sided manipulation is possible.
-- Predetermined covariates and placebo outcomes through the headline's procedure at each variable's own bandwidth (CER/MSE), plus at the headline bandwidth as a labelled supplement.
+- Predetermined covariates and placebo outcomes through the headline's procedure at each variable's own bandwidth (CER/MSE), plus at the headline bandwidth as a labelled supplement; rejections read jointly or with adjustment for the number of covariates tested, as evidence of sorting or of a second discontinuity at the cutoff.
 - Placebo cutoffs on each side using one side's observations only, bandwidth reselected at each.
 - Donut at several small radii with bandwidth reselected.
 - RD plot with data-driven bins and the local fit inside the estimation window, not the default global quartic polynomial alone.
@@ -17,7 +17,7 @@ Core:
 
 Conditional:
 - Covariate-adjusted headline: predetermined, balanced, additive covariates, bandwidth reselected with them, adjusted–unadjusted gap decomposed into bandwidth vs adjustment parts.
-- Fuzzy RDD: first stage with $F \ge 20$ or fall back to ITT, single-bandwidth ratio with RBC (`rdrobust(..., fuzzy = d)`), falsification on assignment, complier estimand, kernel-weighted source accounting (`../../scripts/source_accounting.py --mode iv`).
+- Fuzzy RDD: first stage reported first with its $F$; at any $F$, the weak-identification-robust set for the ratio beside the RBC ratio and the ITT, since the magnitude is established only as far as that set is bounded (an $F$ below about 20 is the source's rule of thumb for when the ratio should not be the headline at all); single-bandwidth ratio with RBC (`rdrobust(..., fuzzy = d)`), falsification on assignment, complier estimand, kernel-weighted source accounting (`../../scripts/source_accounting.py --mode iv`).
 - Regression kink design — see the regression-kink record below.
 - Discrete running variable or local-experiment reading — mass-point count decides the route; see the local-randomization RD record below; EHW against running-variable-clustered SEs.
 - Boundary-discontinuity designs (pooled distance-to-border and contiguous-pair regressions included) — see the boundary-discontinuity record below.
@@ -42,11 +42,11 @@ Trigger: a running variable with few distinct mass points near the cutoff, or a 
 - sensitivity in windows *inside* the chosen one (wider windows only as stress tests) and, where unobserved confounding inside the window is a threat, `rdrbounds` ($\Gamma$ grid, window, statistic, and breakdown $\Gamma$ — bounds the sharp-null *p*-value, not the effect);
 - where the paper clusters by the running variable: EHW SEs beside clustered ones, plus any Kolesár–Rothe BSD interval with its curvature bound $K$.
 
-Report local-randomization and continuity estimates together, each with its estimand. With a continuous score, disagreement points to a failed exclusion restriction in the window and the continuity result stands; with few mass points, the order reverses.
+Report local-randomization and continuity estimates together, each with its estimand. Where they differ, first ask whether they differ by more than their sampling error, and recall that they estimate different quantities (the average effect in the window, and the effect at the cutoff) with very different precision, so that chance, heterogeneity of the effect within the window, or curvature can each separate them without either being wrong. With a dense continuous score, give the continuity estimate more weight, because the window assumption (no effect of the score on the outcome inside the window) is the stronger one. With few mass points, give more weight to local randomization, because the continuity estimate extrapolates from the adjacent mass points.
 
 ## Boundary-discontinuity record
 
-Trigger: an RD whose score is a two-dimensional location or distance to a border, including pooled distance-to-border regressions and contiguous-pair comparisons. **Incomplete without a WBATE** (manifest row may be `done` only when a WBATE row exists in `results.csv`/report). Mark `NOT_APPLICABLE` for genuinely one-dimensional designs. Record (required unless marked optional):
+Trigger: an RD whose score is a two-dimensional location or distance to a border, including pooled distance-to-border regressions and contiguous-pair comparisons. **Incomplete without a WBATE:** no script checks for it, so before marking the manifest row `done` confirm by reading `results.csv` that a WBATE row is there. Mark `NOT_APPLICABLE` for genuinely one-dimensional designs. Record (required unless marked optional):
 
 - paper's pooled specification classified under Cattaneo–Titiunik–Yu taxonomy (treatment × polynomial interaction, segment FEs, bandwidth source, inference);
 - **`estimand_id`** for every number named by estimator and weights — at least `rd2d_WBATE_density_location` and `rd2d_BATEC_point`, plus `rd2d_WBATE_equal_location`, `rd2d_WBATE_density_distance`, and `rd2d_LBATE` where run (never mix a pooled distance RD and a WBATE in one "survives" sentence);

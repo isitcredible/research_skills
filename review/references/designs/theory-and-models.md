@@ -12,6 +12,7 @@ Core:
 - Weaker-statement check — matching quantifiers, domain, inequality strength, existence vs uniqueness, mode of convergence, and solution concept.
 - Assumption stress test — each stated assumption's use and sufficiency, plus hunting for missing/stronger-property-drift assumptions.
 - Cited-result misuse — invoked theorems whose hypotheses are unmet or that deliver a weaker/converse conclusion than the proof uses.
+- Dependency record — for every result attacked, whether or not a finding follows, the attacker records the lemmas, assumptions, and earlier results its proof invokes; the judge propagates each confirmed error through that record to every result and model-inheriting empirical family that rests on it, since a finding filed against one lemma otherwise leaves its dependents standing.
 - Definition grounding to each symbol's explicit defining equation, run as a separated defender step before any verdict (anti-strawman guard); compare against the field-standard object for vacuity by definition.
 
 Conditional:
@@ -23,7 +24,7 @@ Conditional:
 Core:
 - Free-parameter inventory (externally calibrated / internally matched to targets / assumed without anchor) and headline dependence on each; impeached anchors demote parameters to unanchored.
 - Calibration-sensitivity sweep across defensible parameter ranges, reporting the headline quantity's range in the paper's units (stating re-matching convention, propagating target uncertainty, reporting breaking set, solved/attempted counts, and two-way top-*k* interactions).
-- Targeted vs non-targeted moments — fit on untargeted moments, since targeted moments match by construction.
+- Targeted vs non-targeted moments — count free parameters against independent targets: where parameters are at least as many, the targets match by construction and the match is not evidence; where targets are more numerous, their fit is partial evidence (report the misses and, if the model is estimated, the overidentification test). Fit on untargeted moments remains the stronger test.
 - Mechanism attribution — shut each channel off in turn, reporting shares, sum, interaction residual, and whether the headline is an accounting identity or model-determined.
 - Solve-the-stated-model check — code implements the written model (equations, parameters, targets, closure) and numerical solution is an actual solution at the calibrated point (convergence, Euler/residual errors, grid sensitivity, higher-order perturbation check where feasible, existence/uniqueness where claimed).
 

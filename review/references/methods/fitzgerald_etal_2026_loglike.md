@@ -33,8 +33,12 @@ freedom that can be (and empirically is) used to overfit significance:
 - Statistically significant results are ~40% more frequent in this
   literature than in economics generally.
 - Review use: run the rescaling sweep *in both directions* and locate
-  the published scale on the |t|-vs-scale surface — at a sweet spot the
-  estimate's significance is partly manufactured by the units choice.
+  the published scale on the |t|-vs-scale surface. The 38% is a fact
+  about the literature. For one paper, a scale at the peak of |t| is
+  consistent with selection of units but does not show it, since a
+  single-peaked |t| curve has its maximum somewhere and natural units may
+  fall there by chance; the finding is the range of the estimate and its
+  interval over defensible units.
 
 ## 2. The compliance record (§§2, 5–7)
 
@@ -73,8 +77,9 @@ coefficients and test statistics and minimal researcher DFs.
 ## Reviewer checklist
 
 - Any load-bearing `asinh`/`ln(1+·)` spec → the two-direction rescaling
-  sweep; a sweet-spot estimate (t shrinks both ways) is a
-  selection-on-units finding, not a robustness curiosity.
+  sweep; a sweet-spot estimate (t shrinks both ways) is consistent with
+  selection on units but is not by itself a finding of it. Report the
+  range of the estimate and its interval over defensible units.
 - Check the input against the cited guidelines: min |value| ≥ 10,
   ≤ 1/3 zeros, and whether any non-positive values exist at all.
 - When proposing the honest alternative, name it from the roster:

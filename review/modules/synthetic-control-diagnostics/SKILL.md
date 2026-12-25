@@ -29,16 +29,19 @@ JASA: conditional prediction intervals on the counterfactual itself.
 The permutation rank test answers "is this gap unusual among placebos?",
 not "what is the CI on the effect?". The CFT interval is around the
 synthetic counterfactual: the test is whether it contains the treated
-unit's observed outcome. A tight rank p with a treated outcome inside the
-interval means the effect is not distinguishable from prediction error under
-CFT's assumptions — a test under rule 8 (report its interval width and
-sensitivity against externally plausible effects, never observed power at the
-observed gap), not a correction; a
-wide interval that still excludes the treated outcome is not. Report the interval alongside the
-rank.
+unit's observed outcome. If the treated outcome lies inside the interval,
+the effect cannot be told from prediction error under CFT's assumptions,
+even where the rank p is small: this is a test under rule 8, not a
+correction. If it lies outside, the effect can be told apart, however wide
+the interval. Report the interval's width and its sensitivity against
+effects plausible on outside evidence, never observed power at the observed
+gap. Report the interval alongside the rank.
 
 ## Core checks
 
+- **Name the deciding method first.** Before computing anything, name the
+  one method that decides, with its assumption (Rule 9). Report the others
+  beside it.
 - **Pre-period adequacy — and route the answer.** Is the pre-treatment
   window long enough to discipline the fit and support the chosen inference
   procedure? A short pre-period plus many donors is a recipe for overfitting
@@ -57,10 +60,13 @@ rank.
   and the smallest attainable p — the grid is 1/(J+1), and when that exceeds
   α the test cannot reject and the record is "resolution-limited,
   uninformative," not a null; symmetrically, a grid-minimum rank is not a
-  clean p-value. The rank is the design-based test — a treated effect
-  inside the screened placebo distribution is no evidence of an effect
-  however dramatic the gap plot looks; read it beside the conformal and
-  `scpi` intervals below.
+  clean p-value. The rank is an exact test if treatment was assigned at
+  random among the units, which is seldom so. Otherwise it is a comparison
+  that assumes the treated unit and the donors are exchangeable: say which
+  applies, and where it is exchangeability, give the case for it. On
+  either basis a treated effect inside the screened placebo distribution
+  is no evidence of an effect however dramatic the gap plot looks; read it
+  beside the conformal and `scpi` intervals below.
 - **Weight diagnostics.** Report the donor weights: sparse, extreme, or
   degenerate weights mean the "synthetic" unit is really one or two donors,
   and the design inherits their idiosyncrasies. Then check those donors for
@@ -83,9 +89,13 @@ rank.
   pre-fit), SDID, and/or generalized SC; report whether the gap survives the
   estimator, not just the donor set.
 - **Conformal inference.** Chernozhukov–Wüthrich–Zhu conformal intervals are
-  the second design-based inference route beside the placebo rank and
-  `scpi`; where the placebo grid is coarse, conformal is often the
-  higher-resolution test.
+  a further inference route beside the placebo rank and `scpi`. They
+  permute residuals over time, not treatment over units, so they rest on
+  stationary, weakly dependent errors and not on how treatment was
+  assigned, and they need a pre-period long enough for their own grid:
+  with moving-block permutations the smallest attainable p-value is about
+  1/T. State that grid beside the placebo grid's 1/(J+1), and prefer
+  conformal to a coarse placebo grid only when T0 is long.
 - **Model-based prediction intervals (`scpi`).** The placebo rank is one
   inference route; `scpi` (Cattaneo–Feng–Palomba–Titiunik) is a second,
   independent one — it puts a prediction interval around the synthetic
@@ -127,15 +137,15 @@ rank.
   (fixes them; conservative only under those conditions, undefined at one
   treated unit) and the placebo estimator (the one-treated-unit route,
   which needs homoskedasticity across units). Count the pre-periods before
-  accepting an SDID's inference; a placebo treatment date inside the pre-window converts
-  the caveat into demonstrated instability on their numbers. But do not lead
-  a critique with it when a coincident-shock or identification argument is
-  available — overfitting is orthogonal to a shock with no pre-period
-  footprint, and leading with it implicitly concedes a better-powered SDID
-  would identify the effect.
+  accepting an SDID's inference; a placebo treatment date inside the pre-window shows
+  whether the instability is realized on the paper's numbers. Report it apart
+  from any coincident-shock or identification finding: overfitting and a
+  shock with no pre-period footprint are separate defects, and a longer
+  pre-period that cures the first leaves the second.
 - **In-time (backdated) placebo** — when the pre-period allows it: assign a
-  fake treatment date inside the pre-period and confirm the procedure finds
-  nothing.
+  fake treatment date inside the pre-period, report the placebo estimate with
+  its interval, and say whether it excludes an effect the size of the paper's.
+  A placebo that merely fails to reject clears nothing.
 - **Pre-period holdout** — the direct test of mechanical fit: reserve part
   of the pre-period, re-estimate the weights on the training portion only,
   and check whether the fitted unit tracks the held-out pre-periods. Weights
@@ -151,6 +161,6 @@ rank.
 
 Lead with what each check found and what it costs the claim, not a row for
 every check. Still account for coverage: say what you ran, what was
-`NOT_APPLICABLE` and why, and what was blocked (exact file, command, error). Record donor-composition findings in the module report's `## Leads for later stages` (folded into the `code-and-data` report) for `claims`: when the synthetic unit is really one donor
+`NOT_APPLICABLE` and why, and what was blocked (exact file, command, error). State donor-composition results as findings under the module report's `## Findings`, the section the challenge packet is built from: when the synthetic unit is really one donor
 economy, the counterfactual claim is a comparison with that economy, and the
-story must survive being said that way.
+story must survive being said that way. List under `## Leads for later stages` only the checks a later stage must still run.

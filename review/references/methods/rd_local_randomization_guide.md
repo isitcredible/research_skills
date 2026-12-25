@@ -335,9 +335,14 @@ Caveats the sources themselves show:
   triggers covariate checks and an argument about the probabilities of the
   mass points (CIT pp. 74–75). It is not by itself a manipulation verdict.
   `rddensity` is still usable when mass points are numerous (CIT p. 64).
-- **Agreement.** When local randomization and continuity disagree, the
-  likely cause is a failed exclusion restriction with continuity intact.
-  The continuity estimate then stands and the local-randomization one does
-  not (JPAM p. 676). For a continuous score, local randomization is a
-  robustness check. For a discrete score with few mass points, it is
-  primary (JPAM p. 678; CIT p. 7).
+- **Agreement.** The source's reading is that when local randomization and
+  continuity disagree, the likely cause is a failed exclusion restriction
+  with continuity intact, in which case the continuity estimate stands and
+  the local-randomization one does not (JPAM p. 676). Before applying it,
+  ask whether the two differ by more than their sampling error: they
+  estimate different quantities (the window average and the effect at the
+  cutoff) with very different precision, so chance, heterogeneity within
+  the window, or curvature can separate them. Past that, the source's
+  ordering sets the weights and not the verdict. For a continuous score,
+  local randomization is a robustness check. For a discrete score with few
+  mass points, it is primary (JPAM p. 678; CIT p. 7).

@@ -19,10 +19,13 @@ and the residual stays near a unit root (Granger–Newbold 1974; Phillips 1986).
 A deterministic trend does not remove a stochastic one, and a near-perfect
 in-sample fit is a *product* of a spurious regression, not evidence against it.
 Drift does not rescue it either: two I(1) series WITH drift produce a nonsense
-regression in which OLS converges to the *ratio of the drifts* (Entorf 1997) —
-a stable coefficient equal to the trend ratio is the *mechanism* of the
-spuriousness, not an escape from it, and a stable γ across subsamples does
-not discriminate — a cointegrated relation is stable too. The levels-residual
+regression in which OLS converges to the *ratio of the drifts* (Entorf 1997).
+A coefficient equal to the ratio of the drifts is therefore what a spurious
+regression gives. It is also what a cointegrated relation between drifting
+series gives, because without a trend in the relation the cointegrating
+coefficient must equal that ratio. So it counts neither for nor against the
+relation, and nor does a γ that is stable across subsamples, which both cases
+produce. The levels-residual
 Durbin–Watson is a screen, not a discriminator: it goes to 0 under
 spuriousness asymptotically, but at short T a slowly adjusting cointegrated
 relation also leaves a low DW — cointegration tests with correct critical
@@ -45,7 +48,12 @@ market-integration price gaps, or any structural/calibrated model fitted to
 trending aggregates over time. It fires **alongside** other modules: a dynamic
 panel of GDP over time is both `panel-diagnostics` (cross-unit dependence) and
 this module (within-unit persistence); a market-access design with a price
-series over time is both `cross-sectional-diagnostics` and this.
+series over time is both `cross-sectional-diagnostics` and this. For a panel it
+fires only where the time dimension is long enough to test persistence (as a
+guide, 20 or more consecutive periods per unit), and the integration-order and
+cointegration records then use panel tests that allow cross-sectional dependence
+(step 7) in place of series-by-series tests. In a shorter panel a unit-root test
+has no power, so persistence is left to `panel-diagnostics`.
 
 Do NOT fire it for a pure spatial cross-section, a geographic RDD, or a
 DiD/event study with no aggregate time-series relationship in levels — those
@@ -61,7 +69,7 @@ correspondence and the spatial analogues are in
 
 ## Decision rule
 
-Treat the levels regression as **unvalidated** until the integration order of the
+Do not read the levels regression as evidence of a long-run relation until the integration order of the
 outcome, each stochastic regressor, and the regression residual has been
 established, and the cointegration question answered. If outcome and regressor(s)
 are I(1), the levels coefficient has a coherent long-run reading **only if** the
@@ -98,9 +106,12 @@ record-selection bias if the window ends at an extremum.
    difference stationary — test the difference too, to rule out I(2). Add
    Zivot–Andrews (one endogenous break) to answer the "it's stationary around a
    break" objection; report the selected date and use break-valid critical
-   values. Classify the *evidence*, not the series: convergent only when ADF/PP
+   values. Its null is a unit root with no break, so it can also reject for a
+   unit root *with* a break: a rejection is not proof of stationarity, and is
+   confirmed with a test that allows a break under the null (Lee–Strazicich).
+   Classify the *evidence*, not the series: convergent only when ADF/PP
    fail to reject while KPSS rejects (or vice versa); if both fail to reject, the
-   sample is uninformative — say so and lean on the order-agnostic tests below;
+   sample is uninformative: say so and lean on the order-agnostic tests below;
    and if both REJECT (no unit root AND no stationarity — the signature of
    breaks, nonlinearity, or fractional integration), the evidence is likewise
    unresolved: investigate breaks/nonlinearity/fractional integration rather
@@ -114,9 +125,10 @@ record-selection bias if the window ends at an extremum.
    raw unit-root critical values with `niv = 1`, which severely over-reject on
    fitted residuals; evaluate `adf_eg@teststat[1]` against
    `urca:::.urcval(arg = adf_eg@teststat[1], nobs = length(e), niv = m, itt = 1,
-   itv = 2, nc = 2)` for the MacKinnon $p$-value or `nc = 1` with
+   itv = d, nc = 2)` for the MacKinnon $p$-value or `nc = 1` with
    `arg = c(0.01, 0.05, 0.10)` for critical values, where `m` = outcome +
-   stochastic regressors and `itv` = 1/2/3 for none/const/trend, as in
+   stochastic regressors and `d` = 1/2/3 for none/const/trend, matching the
+   deterministic terms of the cointegrating regression, as in
    `../../references/designs/time-series.md`; `check_inference.py` warns on
    `ur.df()` in cointegration scripts without `.urcval`). Johansen trace for
    system rank (report VAR order, deterministic case, rank). Shin (H0:
@@ -141,8 +153,12 @@ record-selection bias if the window ends at an extremum.
    uncertainty; where the maintained AR(1) is defensible, add the profile-union
    protected interval per the unified guide's Stage 4. Then the first-
    difference regression with Newey–West HAC SEs and declared dynamics. A large,
-   precise levels coefficient that goes small and imprecise in differences while
-   ρ̂→1 is strong evidence the levels result was persistence, not relationship.
+   precise levels coefficient that goes small and imprecise in differences shows
+   the levels result is persistence-sensitive. It does not show the long-run
+   relation is absent, because the difference coefficient is the impact effect
+   and a cointegrated relation that adjusts slowly gives the same pattern: read
+   it with the error-correction term of step 5, where a clearly negative term
+   points to slow adjustment and its absence to shared persistence.
    Where a long-run levels coefficient is read off OLS on I(1)/persistent
    regressors — whatever SEs are printed — that long-run inference is invalid:
    recompute with FM-OLS and DOLS (`cointReg::cointRegFM` / `cointRegD`). HAC
@@ -164,12 +180,23 @@ record-selection bias if the window ends at an extremum.
    held-out forecast/backcast window (do not re-estimate). Report holdout RMSE
    and R²_OOS against a **pre-declared benchmark** — and for persistent series
    the benchmark must include a random walk / last observation, not only the
-   holdout mean: beating the mean is nearly free under drift, and a levels fit
-   that beats the mean but loses to a random walk has reproduced drift, not a
-   relation (a Clark–West / Diebold–Mariano comparison is the formal version).
-   A stable relation keeps sign, scale, and predictive content; a
-   spurious fit diverges once the training interval ends. This needs no unit-root
-   classification and so is immune to the low-power objection. Where feasible add
+   holdout mean: beating the mean is nearly free under drift. Give both
+   forecasts the same information. A static levels equation does not use the
+   last residual, so compare the frozen static fit with the last training
+   observation projected forward, and compare a one-step random walk with an
+   error-correction model, which does use it. Losing to a random walk shows
+   that the equation does not forecast better at that horizon. It is evidence
+   against a long-run relation only if a simulation with a true relation at
+   the estimated speed of adjustment would seldom lose (step 7): a true
+   relation that adjusts slowly often loses to a one-step random walk, and a
+   longer holdout does not cure that. Report the share of such simulated
+   draws that lose beside the result, and the holdout length. The formal
+   comparison is Diebold–Mariano; Clark–West is for nested models, and a
+   static levels regression does not nest a random walk, so use it only for
+   the error-correction form. A stable relation keeps sign, scale, and
+   predictive content; a spurious fit diverges once the training interval
+   ends. This needs no unit-root classification
+   (`../../references/designs/time-series.md`). Where feasible add
    **persistence-matched noise-regressor placebos**: how often does a series with
    the same length, missingness, drift, volatility, and persistence — but no
    relation — reproduce the published coefficient/*t*/R²?
@@ -184,9 +211,12 @@ record-selection bias if the window ends at an extremum.
    - Shin (H0=cointegration) is not uniformly conservative: undersized at short
      T with weak persistence, oversized at high residual persistence (step 4) —
      weigh a rejection only against the size MC at the data's own ρ̂.
-   - Engle–Granger *without* trend is oversized on drifting series (common drift
-     masquerades as equilibrium): use trend deterministics and recompute the CVs
-     for the actual T.
+   - Engle–Granger with a constant only can be mildly oversized when both series
+     drift, and is undersized, so loses power, when only one does, because the
+     constant-only critical values fit neither case; other error processes may
+     distort it more. Where the series drift, include a trend in the
+     cointegrating regression with the trend-case CVs for the actual T, and
+     report the constant-only case as a sensitivity.
    - **Account for fitting and selection.** Minimizing in-sample residuals does not make them stationary. Residual-based cointegration tests are legitimate when their critical values account for the fitted relationship. For SCM or other selected/trained models, establish that the reference distribution covers the fitting and selection procedure, or calibrate the entire procedure under the null. A routine ADF on selected fit residuals is not independent validation; report held-out performance too.
 
    - Johansen trace is erratic at short T (completeness entry, not a load-bearing
@@ -212,7 +242,9 @@ record, and tested R/Stata unit-root and cointegration code).
 
 ## Report back
 
-Lead with what the battery found and what it costs the claim — is the levels
+Write each result as a `### <ID>. <title>` block under `## Findings`
+(`../../assets/report-template.md`): the challenge packet is built from those
+blocks. Lead with what the battery found and what it costs the claim — is the levels
 relationship a cointegrated equilibrium or a shared-persistence artefact? — not a
 row per test. Organise the evidence by identifying information, never as
 independent votes when tests reuse the same residuals (the synthesis table in
@@ -226,9 +258,12 @@ lives only in-sample is a framing gap.
 ## GATE
 
 A COMPLETE status on a time-series-exposed family is a **critical failure** if the
-integration-order record is missing. Concretely, before this module's row clears:
+integration-order record is missing, except for a single-series or irregular-date
+trajectory whose unit-root and cointegration tests the core checks marked
+`NOT_APPLICABLE`: there the record required is the break-versus-smooth test named
+in their place. Concretely, before this module's row clears:
 the outcome and each stochastic regressor have an opposite-null integration-order
-call (ADF/PP **and** KPSS); unless every series is established I(0), at least one residual/system
+call (ADF/PP **and** KPSS; for a panel, a panel unit-root test valid under cross-sectional dependence, step 7); unless every series is established I(0), at least one residual/system
 cointegration test **and** one reversed-null (Shin) or order-agnostic (ARDL
 bounds) test have been run with correct (not ordinary-ADF) critical values; R²
 sits beside DW for every levels spec; and the coefficient's survival under Prais–

@@ -51,10 +51,12 @@ skill's SKILL.md). Resolve a hit by:
     ruling, so it is recorded: the exact kept wording in `backticks`
     (a distinctive phrase, not a single word) plus a one-line reason go
     into `<file-stem>.keeps.md` beside the target — `- `phrase` —
-    <reason>`. The sweep reads it: a flagged line or passage carrying
-    the recorded phrase clears while the wording stands; an unrecorded
-    keep re-flags and fails, and an entry with no reason clears nothing.
-    The record binds to the text — changed wording reopens the flag.
+    <reason>` (for a review's ISSUES.md, or a file swept with --ledger,
+    `<file-stem>.exceptions.md`; both files are read). The sweep reads
+    it: a flagged line or passage carrying the recorded phrase clears
+    while the wording stands; an unrecorded keep re-flags and fails, and
+    an entry with no reason clears nothing. The record binds to the
+    text — changed wording reopens the flag.
 
 The fact_free_sentences dial is context for the pass, not an
 auto-clear: a passage can score low on register and still carry a
@@ -68,7 +70,7 @@ A mechanical-only sweep is never the full gate. --warn-only for drafts.
 Usage:
   python3 ai_sweep.py FILE [--scan-dir DIR]
       [--questions PATH] [--skip-fields REGEX] [--mechanical-only]
-      [--no-plumbing] [--plumb 0.5]
+      [--ledger] [--no-plumbing] [--plumb 0.5]
       [--threshold 1.5] [--watch 1.0] [--chunk-chars 3000]
       [--overlap 400] [--timeout 900] [--retries 1]
       [--rescan] [--warn-only]
@@ -238,14 +240,17 @@ def norm(s):
     return re.sub(r"\s+", " ", s).strip()
 
 
-def keeps_path(target):
-    """The exception record beside the target: <stem>.keeps.md."""
-    stem = os.path.splitext(os.path.basename(target))[0]
+def keeps_path(target, ledger=False):
+    """The exception record beside the target: <stem>.keeps.md, or
+    <stem>.exceptions.md for a review issue ledger (ISSUES.md, or any file
+    swept with --ledger), whose skill keeps one record for all its checks."""
+    stem, ext = os.path.splitext(os.path.basename(target))
+    ledger = ledger or stem + ext == "ISSUES.md"
     return os.path.join(os.path.dirname(os.path.abspath(target))
-                        or ".", stem + ".keeps.md")
+                        or ".", stem + (".exceptions.md" if ledger else ".keeps.md"))
 
 
-def load_keeps(target):
+def load_keeps(target, suffixes=(".exceptions.md", ".keeps.md")):
     """Recorded keeps from <stem>.keeps.md and <stem>.exceptions.md:
     `- `phrase` — reason`.
 
@@ -257,7 +262,7 @@ def load_keeps(target):
     keeps = set()
     base = os.path.dirname(os.path.abspath(target)) or "."
     stem = os.path.splitext(os.path.basename(target))[0]
-    for suffix in (".exceptions.md", ".keeps.md"):
+    for suffix in suffixes:
         path = os.path.join(base, stem + suffix)
         if not os.path.exists(path):
             continue
@@ -641,6 +646,10 @@ def main():
                          "'field: |' block scalar exempts its whole block")
     ap.add_argument("--mechanical-only", action="store_true",
                     help="skip the register scan layer entirely")
+    ap.add_argument("--ledger", action="store_true",
+                    help="the target is a review issue ledger: messages "
+                         "name <file-stem>.exceptions.md as the record of "
+                         "keeps (always so for ISSUES.md)")
     ap.add_argument("--no-plumbing", action="store_true",
                     help="disable the deliberation-leak axis (both the "
                          "phrase net and the battery dial)")
@@ -672,7 +681,19 @@ def main():
                if a.skip_fields else None)
     internal, lines = internal_lines(target, skip_re)
     keeps = load_keeps(target)
-    kfile = os.path.basename(keeps_path(target))
+    record = keeps_path(target, a.ledger)
+    kfile = os.path.basename(record)
+    current = load_keeps(target, (".exceptions.md",))
+
+    def kept_in(k):
+        # a ledger's keep may still sit in the older <stem>.keeps.md: say so
+        if not kfile.endswith(".exceptions.md") or k in current:
+            return kfile
+        return (os.path.basename(target).rsplit(".", 1)[0]
+                + f".keeps.md (older name; new keeps go in {kfile})")
+
+    # what the closing advice calls it: the ledger's by name, else the pattern
+    kname = kfile if kfile.endswith(".exceptions.md") else "<file-stem>.keeps.md"
     is_yaml = target.endswith((".yaml", ".yml"))
     fails, plumbs, n_ok = [], [], 0
 
@@ -684,7 +705,7 @@ def main():
             if k:
                 n_ok += 1
                 print(f"  ok    L{lo} {label} — recorded keep in "
-                      f"{kfile} (`{k[:60]}`)")
+                      f"{kept_in(k)} (`{k[:60]}`)")
                 continue
             fails.append(f"L{lo} {label}")
             print(f"  FAIL  L{lo} {label}")
@@ -764,7 +785,7 @@ def main():
         k = kept_keep(ptext, keeps)
         if k:
             n_ok += 1
-            print(f"  ok    L{lo}-{hi} — recorded keep in {kfile} "
+            print(f"  ok    L{lo}-{hi} — recorded keep in {kept_in(k)} "
                   f"(`{k[:60]}`)")
             continue
         ff = j["fact_free"]
@@ -795,7 +816,7 @@ def main():
               "activity is the subject. Report only, never silent-cut: "
               "the operator rules on each (CUT / REWRITE with the "
               "finding as subject / KEEP recorded in "
-              f"{keeps_path(target)} — an unrecorded keep re-flags).")
+              f"{record} — an unrecorded keep re-flags).")
 
     print()
     if fails:
@@ -808,12 +829,16 @@ def main():
               "sentence loses nothing when cut), or keep it where the "
               "flag is a false positive — recording a keep is part of "
               "the ruling: the kept wording in `backticks` plus a "
-              "one-line reason go into <file-stem>.keeps.md beside the "
+              f"one-line reason go into {kname} beside the "
               "target; an unrecorded keep re-flags and fails. "
               "Register rewrites preserve every fact: "
               "numbers, claims, and severities do not move. The "
               "fact_free dial is context for your adjudication, not "
               "an auto-clear.")
+    elif scanned is None:
+        # The register layer did not run, so nothing can be said of it.
+        print("mechanical tells clean — no mechanical tell is "
+              "unresolved; no passage was read for register.")
     else:
         print("sweep clean — no passage reads as machine register "
               "above threshold, and no mechanical tell is unresolved.")

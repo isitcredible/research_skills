@@ -8,6 +8,72 @@ from `0.9.13` onward this file is the sole release log.
 
 Below 1.0 any release may change what the skills require of a run.
 
+## 0.9.21 — 2026-12-25
+
+Every stage that writes, passes, or rules on a finding now answers for whether the
+finding is right. Since late October `audit-review` had checked a review only for
+gaps and mechanical errors and left untouched the question of whether its findings
+were sound; this release restores that judgement and applies it to the paper's
+advantage and disadvantage alike. A review audited under an earlier version needs
+the new audit step before a digest will finalize (`audit-review/SKILL.md`, "Short
+paths").
+
+- **Seven questions of soundness (`review/references/soundness.md`).** Does the
+  paper say what the finding alleges; does each defect defeat the claim alone, only
+  together with others, or not at all, and would curing it change the conclusion;
+  does the test fit the kind of claim; would the paper's strongest answer survive;
+  is the wording no stronger than the evidence; is any calculation the review built
+  checked and named as the review's; and is anything in the paper's favour left
+  out. `challenge`, `verdict`, `audit-review`, and `review-digest` all apply them.
+- **The audit rules on findings (`audit-review/SKILL.md`).** Fresh auditors read
+  the paper before the review and close a block for each finding, each headline or
+  supporting claim, the whole review, and its opening section
+  (`work/audit/soundness.md`). A finding ruled unsound is reworded, rebuilt, or
+  withdrawn, and a change that alters a conclusion goes back to the verdict stage.
+  `TRUSTWORTHY` now requires every block closed sound.
+- **Kinds of claim (`review/claims/SKILL.md`, `review/references/design-matrix.md`).**
+  The claim ledger gains a `kind` column (causal effect, measurement, association
+  or prediction, description, argued interpretation, model result). Each kind owes
+  a different test, and a claim graded `holds` must name in `test:` a test it
+  could have failed. New status `untested-here` marks a test the review left
+  unrun.
+- **Rules that fixed a grade before the evidence was seen are removed.** A design
+  with one or two treated units is graded on the method it can defend; a claim is
+  `untested` only where neither the paper nor the review supplied the test; a
+  perturbation of the estimate a claim needs counts whichever way it comes out; a
+  claim of no effect can hold; an unbounded weak-instrument set that rejects zero
+  has a grade; a correction worked out from printed cells can support a finding.
+- **Robustness checks are judged on the movement of the estimate (`review/SKILL.md`
+  Rule 8, `review/references/construction-validity.md`).** Three cases, decided on
+  the paired difference against what would matter to the claim: *stable*, *moved*,
+  *cannot separate*. A check that leaves an effect no longer distinguishable from
+  zero is not a pass; an undecided check is neither a pass nor a failure; a stack
+  of adjustments is judged like any other variant. Each test row records
+  `matters:`, `movement:`, and `case:` in the manifest.
+- **Inference with few treated clusters (`review/SKILL.md` Rule 9,
+  `review/references/designs/few-clusters.md`).** CV3 against t(G−1) rejects a true
+  null too often when few clusters are treated, so it is read with Hansen's
+  adjusted interval or Bell–McCaffrey degrees of freedom; for an instrumented
+  estimate the weak-instrument-robust set decides.
+- **The digest gets two fresh reads (`review-digest/SKILL.md`).** A fairness reader
+  given only the article and the draft rules on each issue, and may say what the
+  digest leaves out; a fidelity reader checks the draft against the review. A fault
+  introduced by the digest is fixed there; a fault in the review halts the digest
+  and returns to the audit. Severity is set out as a list, and a limit of the
+  review is rated one step below a limit of the paper. A preview says on the page
+  that it is not final.
+- **Gate scripts.** `check_manifest.py` checks the `kind` column, the `test:` entry
+  and what it names, recorded cases against their own intervals, the moments files,
+  and the soundness record; `build_challenge_packet.py` prints each test row's role,
+  what would matter, the movement, and the case, and can build a packet for named
+  findings or one module; `render_digest.py --finalize` refuses an unaudited or
+  unsound finding and an empty fairness block; `check_facts.py` reads "7 per cent"
+  as it reads "7%" and ignores binned files. 741 tests pass.
+- **`code-translator` 0.5.0.** The intake scanner lists Mata blocks (it had dropped
+  them), reads the options of the panel commands and commands after `eststo:`-style
+  prefixes, and treats `xtreg` with no model option as random effects, as Stata
+  does. `ports.sql`, `ports.sqlite`, and `COMMANDS.md` were regenerated together.
+
 ## 0.9.20 — 2026-12-23
 
 Tightened symbolic and numerical algebra verification in `review` for derived

@@ -34,6 +34,7 @@ HANDOFF.md lives at the review root beside ISSUES.md:
   - analysis/code-and-data/old-results.csv | superseded | replaced by results.csv (ERRATA E5)
   - review/claims-pre-stress-REPORT.md | superseded | rebuilt as review/claims-REPORT.md
   - review/draft-notes.md | not-evidence | exploratory only; no finding rests on it
+  - work/challenge/rerun/ | superseded | first re-run copies; a folder covers all beneath it
 
   ## conflicts
   - none
@@ -49,30 +50,36 @@ Rules enforced here (exit 1):
     for every file beneath it, dotfiles and __pycache__ aside: each is
     recorded with its own sha256, exactly as a bullet of its own would
     be, so a file added later is not an input. A file under it that
-    `## excluded` names is left out; an empty directory fails;
+    `## excluded` names, or that lies in a folder it names, is left
+    out; an empty directory fails;
   - `## primaries` is required and non-empty: the primary dependencies the
     findings attribute content to or measure against — the published
     article/appendix (or its operative extract), shipped working papers,
     deposited code/data. Files are bound by sha256; a directory is bound
     by its file listing (membership drift is reported at finalize — declare
     load-bearing members as files when their bytes matter). No primary
-    may appear in `## excluded`;
-  - every `## excluded` entry names a real file, carries a disposition
-    (superseded | withdrawn | exploratory | unresolved | not-evidence)
+    may appear in `## excluded` or lie in a folder named there;
+  - every `## excluded` entry names a real file or folder (a folder, with
+    or without its final `/`, excludes everything beneath it), carries a
+    disposition (superseded | withdrawn | exploratory | unresolved | not-evidence)
     and a non-empty evidence field — an entry's evidence may wrap onto
     indented continuation lines, which are joined into the field;
   - a stage or module report (`*-REPORT.md` outside the trees the
     report-class walk skips: work/, lit/, 04_replication_*/ …) is an
     input unless a rebuilt report supersedes it: an excluded report must be
     `superseded`, and its evidence must name the replacement by a path
-    declared under `## inputs`;
+    declared under `## inputs`. The rule holds for each report inside
+    an excluded folder;
   - `unresolved` exclusions and non-`none` conflicts are incompatible
     with `status: COMPLETE` — an open finding-bearing conflict means the
     handoff is not complete;
-  - no path appears in both lists;
+  - no path appears in both lists, and no input is an excluded folder or
+    lies in one;
   - `status: COMPLETE` is refused while analysis/claims/claim-ledger.csv
-    carries any row whose `status` is INTERIM (a claim-ledger with no
-    `status` column WARNs).
+    carries any row whose `status` begins with the word INTERIM or
+    provisional, in any case and whatever follows it (`INTERIM - deposit
+    test unrun` blocks as `INTERIM` does; a claim-ledger with no `status`
+    column WARNs).
 
 `## excluded` and `## conflicts` may each hold a single `- none`.
 
@@ -94,7 +101,7 @@ sys.dont_write_bytecode = True  # never leave __pycache__ in the skill folder
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from corpus_rules import skip_dir  # noqa: E402
+from corpus_rules import is_excluded, skip_dir  # noqa: E402
 
 DISPOSITIONS = {"superseded", "withdrawn", "exploratory",
                 "unresolved", "not-evidence"}
@@ -259,8 +266,18 @@ def report_exclusion_errors(excluded, in_set):
     return bad
 
 
+def status_word(cell):
+    """The first word of a claim-ledger `status` cell, lower-cased: the cell
+    should hold one word alone, and a reason written after it (`INTERIM -
+    deposit test unrun`, `provisional (awaiting verdict)`) does not change
+    what the row is."""
+    m = re.match(r"[^A-Za-z]*([A-Za-z]+)", cell or "")
+    return m.group(1).lower() if m else ""
+
+
 def interim_claims(review_dir):
-    """Refuse COMPLETE over a claim ledger that still carries INTERIM or provisional rows."""
+    """Refuse COMPLETE over a claim ledger that still carries INTERIM or
+    provisional rows, judged by the first word of each `status` cell."""
     path = os.path.join(review_dir, CLAIM_LEDGER)
     if not os.path.isfile(path):
         return
@@ -274,9 +291,9 @@ def interim_claims(review_dir):
             return
         rows_list = list(rd)
         interim = [str(i) for i, row in enumerate(rows_list, 2)
-                   if (row.get(col) or "").strip().lower() == "interim"]
+                   if status_word(row.get(col)) == "interim"]
         provisional = [str(i) for i, row in enumerate(rows_list, 2)
-                       if (row.get(col) or "").strip().lower() == "provisional"]
+                       if status_word(row.get(col)) == "provisional"]
     if interim:
         die(f"status is COMPLETE but {CLAIM_LEDGER} carries INTERIM "
             f"claim(s) at row(s) {', '.join(interim)} — settle them or "
@@ -306,15 +323,16 @@ def main():
     pr_set = {p.split("§")[0].split("#")[0].strip() for p in primaries}
     ex_set = {e["path"] for e in excluded}
     ex_files = set()
-    ex_dirs = []
     for ep in ex_set:
         full_ep = os.path.join(review_dir, ep)
         if os.path.isdir(full_ep):
-            ex_dirs.append(ep.rstrip("/"))
             ex_files |= dir_files(review_dir, ep)
         else:
             ex_files.add(ep)
     own_inodes = redirected_log_inodes()
+    both = {p for p in raw_in if is_excluded(p, ex_set)}
+    if both:
+        die(f"path(s) declared both input and excluded: {sorted(both)}")
     in_set = set()
     for p in raw_in:
         if os.path.isdir(os.path.join(review_dir, p)):
@@ -324,13 +342,7 @@ def main():
             in_set |= files - ex_files   # an explicit file or folder exclusion wins
         else:
             in_set.add(p)
-    both = {p for p in raw_in
-            if not os.path.isdir(os.path.join(review_dir, p))} & ex_files
-    if both:
-        die(f"path(s) declared both input and excluded: {sorted(both)}")
-    both_pr = {p for p in pr_set
-               if p in ex_set or p in ex_files
-               or any(p.startswith(d + "/") for d in ex_dirs)}
+    both_pr = {p for p in pr_set if is_excluded(p, ex_set)}
     if both_pr:
         die(f"primary path(s) also declared excluded: {sorted(both_pr)}")
 

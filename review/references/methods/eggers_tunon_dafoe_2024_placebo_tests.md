@@ -42,8 +42,11 @@ response to a weak placebo is a different estimator.
 name (a) which design component was altered, (b) which assumption the
 test targets, (c) whether the placebo is actually *sensitive* to the
 relevant violation (fidelity), and (d) whether the supporting
-assumptions that make it informative are stated. A placebo with no
-stated sensitivity argument is decoration, not evidence. Pairs with the
+assumptions that make it informative hold. A placebo is evidence only
+if it would have detected the violation; establish that from the design
+yourself, since a sensitive placebo the authors never argued for still
+counts and an insensitive one they argued for does not. Whether they
+stated the argument is a reporting point. Pairs with the
 placebo-fidelity audit in `shift-share-diagnostics` — a placebo drawn
 at the wrong shock level fails ETD's component-alteration logic (it
 changes the design, not just the input).

@@ -74,7 +74,11 @@ assignment, cluster at the assignment level.
   outcome carries Nickell bias — O(1/T), downward on the persistence coefficient,
   whatever N is. At short T, report it beside a difference- or system-GMM
   estimate whose output carries m1/m2, Sargan/Hansen and the (collapsed)
-  instrument count; flag system GMM when the persistence coefficient is near 1.
+  instrument count. When the persistence coefficient is near 1, flag each
+  estimator for its own reason: difference GMM because lagged levels are
+  then weak instruments for the differences, and system GMM, the usual
+  response to that, because its extra moment conditions rest on an
+  initial-conditions assumption that has to be argued for the panel in hand.
 - **Continuous treatment with no stayers** (temperature, rainfall, prices:
   every unit's treatment changes each period). There is no untreated
   comparison, so TWFE imposes a linear, homogeneous effect; identification
@@ -129,6 +133,6 @@ assignment, cluster at the assignment level.
 
 Lead with what each check found and what it costs the claim, not a row for
 every check. Still account for coverage: say what you ran, what was
-`NOT_APPLICABLE` and why, and what was blocked (exact file, command, error). Record the what-variation-identifies-this answer in the module report's `## Leads for later stages` (folded into the `code-and-data` report) for `claims`: the FE structure
+`NOT_APPLICABLE` and why, and what was blocked (exact file, command, error). State the what-variation-identifies-this answer as a finding under the module report's `## Findings`, the section the challenge packet is built from: the FE structure
 defines the comparison the story is allowed to claim, and a story told about
-levels when the estimate is within-unit change is a framing gap.
+levels when the estimate is within-unit change is a framing gap. List under `## Leads for later stages` only the checks a later stage must still run.

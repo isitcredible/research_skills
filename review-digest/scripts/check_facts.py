@@ -3,8 +3,8 @@
 
 Not a verdict — a worklist. The sweep prints every quoted span and every
 number-bearing sentence in the ledger beside the corpus lines where the
-same wording or value appears, so the digest's reader check (SKILL.md,
-step 4) can confirm each number attaches to the right
+same wording or value appears, so the digest's fidelity read (SKILL.md,
+step 3) can confirm each number attaches to the right
 quantity — level vs growth rate, % vs percentage points, index vs gap —
 and each quote is genuinely verbatim.
 
@@ -38,8 +38,13 @@ Usage:
 Corpus: every .txt/.md/.csv/.tsv/.log/.json/.js file, and deposit code
 (.do .ado .r .rmd .qmd .m .sas .sps .jl .py .sql .ipynb .sh), under
 --review-dir (default: the ledger's own directory), excluding the ledger
-itself, DIGEST.html, the digest's own gate outputs (work/digest/), and
-any path inside a dotfile, _versions, bin, tmp, _skill or _bulk directory.
+itself, DIGEST.html, the digest's own gate outputs (work/digest/), the
+audit's before-copies (work/audit/before/), and any path inside a dotfile,
+_versions, bin, tmp, _skill or _bulk directory, at any depth (bin/ and
+work/bin/ alike). Superseded work is binned or kept as a before-copy, and a
+number that survives only there is one the review no longer holds. A
+superseded file left anywhere else still lends its numbers unless the
+hand-off's `## excluded` list names it.
 The ledger's `## References` section is quote-checked but not
 number-swept: page ranges and volumes are bibliography, not findings.
 
@@ -71,6 +76,12 @@ ISSUES.exceptions.md, the unified exceptions record, holds three kinds of fact l
     from the flagged line, plus the reason (a backticked phrase of that
     length anywhere in the file acts as a ruling — keep ledger wording
     out of backticks unless it is one);
+  - an image-confirmed quotation: a line that carries the marker
+    `image-confirmed` (or `page-image`), a `backticked` phrase of 5+
+    characters from the quotation, and the path of an existing image or
+    PDF under the review folder that shows it. It clears a quotation the
+    PDF's text layer breaks (damaged glyphs, a sentence split by a figure
+    or a column).
 
 Large data files are left out of the corpus so the sweep fits in memory
 on a big deposit: by default any .csv, .tsv or .json over 5 MB and any
@@ -88,6 +99,10 @@ import re
 import subprocess
 import sys
 
+sys.dont_write_bytecode = True  # never leave __pycache__ in the skill folder
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from corpus_rules import is_excluded  # noqa: E402
+
 # code extensions mirror audit-review/scripts/check_coverage.py CODE_EXTS
 # (plus .sql) — deposit code is quotable
 CODE_EXT = {".do", ".ado", ".r", ".py", ".m", ".jl", ".sas", ".sps", ".ipynb",
@@ -98,7 +113,12 @@ SKIP_DIRS = {"_versions", "bin", "tmp", "_skill", "_bulk"}
 # the digest's own saved gate outputs echo every ledger line and number —
 # never evidence for either corpus (the rest of work/ — logs — is)
 OWN_OUTPUT_DIRS = {"work/digest"}
+# the audit's copies of files as they stood before it corrected them
+# (audit-review, "Back up before re-running"): what they say is superseded
+BEFORE_COPY_DIRS = {"work/audit/before"}
 NUM_RE = re.compile(r"(?<![\w.)])([-−]?\d[\d,]*\.?\d*)(%|pp|x|×)?")
+# A unit written out after a number, "7 per cent", counts as "7%" does.
+UNIT_WORD = re.compile(r"[\s*_-]*(?:per[\s-]?cent|percentage[\s-]+points?|times)\b", re.I)
 REF_WORDS = re.compile(
     r"(Table|Tables|Figure|Fig\.?|Equation|Eq\.?|Section|§|Appendix|"
     r"footnote|p\.|page|pp\.|No\.|#|Step)\s*$", re.I)
@@ -343,7 +363,7 @@ def corpus_lines(review_dir, ledger_path, max_data_mb=5, max_any_mb=25,
         dirs[:] = [d for d in dirs
                    if not d.startswith(".") and d not in SKIP_DIRS
                    and os.path.relpath(os.path.join(root, d), review_dir)
-                   .replace(os.sep, "/") not in OWN_OUTPUT_DIRS]
+                   .replace(os.sep, "/") not in OWN_OUTPUT_DIRS | BEFORE_COPY_DIRS]
         for name in sorted(names):
             p = os.path.join(root, name)
             if (os.path.abspath(p) == os.path.abspath(ledger_path)
@@ -418,7 +438,7 @@ def acc_has(acc, rel):
     if acc is None:
         return False
     rel = rel.replace(os.sep, "/")
-    if rel in acc.get("excluded", ()):
+    if is_excluded(rel, acc.get("excluded", ())):
         return False
     if (rel in acc["files"]
             or any(rel.startswith(d + "/") for d in acc["dirs"])):
@@ -659,9 +679,11 @@ def main():
 
     print("\n== NUMBERS ==")
     n_ok = 0
-    for ln, line in body:
+    for pos, (ln, line) in enumerate(body):
         if ln in ref_lines:
             continue
+        # a unit may stand on the next line of a wrapped paragraph
+        following = body[pos + 1][1] if pos + 1 < len(body) else ""
         toks = []
         for m in NUM_RE.finditer(line):
             s = m.group(1).replace(",", "").replace("−", "-")
@@ -674,7 +696,8 @@ def main():
             # noise: bare years match any corpus; bare small ints likewise
             if re.match(r"^(19|20)\d\d$", s):
                 continue
-            if "." not in s and not m.group(2) and abs(v) < 10:
+            unit = m.group(2) or UNIT_WORD.match(line[m.end():] + "\n" + following)
+            if "." not in s and not unit and abs(v) < 10:
                 continue
             toks.append((s, v, decimals(s)))
         if not toks:

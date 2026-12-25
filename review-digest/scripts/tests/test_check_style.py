@@ -100,6 +100,13 @@ def test_plain_notes_catch_ids_labels_check_talk_and_scorecards(tmp_path):
     assert clean not in flagged_lines and refs not in flagged_lines
 
 
+def test_plain_notes_catch_the_ledgers_words_for_the_reviews_own_limits(tmp_path):
+    led = tmp_path / "ISSUES.md"
+    led.write_text("## Summary\n\nThis margin is untested-here.\nThat source is unverified-here.\n"
+                   "The mechanism is untested.\n")
+    assert [n for n, r, _ in cs.plain_notes(str(led)) if "record label" in r] == [3, 4]
+
+
 def test_plain_notes_never_change_the_exit_code(tmp_path):
     import subprocess
     led = tmp_path / "ISSUES.md"
@@ -117,3 +124,47 @@ def test_unified_exceptions_file_clears_style_keep(tmp_path):
     (tmp_path / "ISSUES.exceptions.md").write_text(f"- `{phrase}` — quoting the authors' claim\n")
     keeps = cs.load_keeps(str(led))
     assert any(cs.kept_keep(full, keeps) for _, _, full in cs.verif_flags(str(led)))
+
+
+ATTRIBUTION_LEDGER = (
+    "---\npaper: A 2020\nstatus: COMPLETE\n---\n\n## Issues\n\n### 1. Coverage\n"
+    "severity: High\nsources: SYNTHESIS.md\n\n"
+    "The article does not recompute the index. With the two measured series substituted, "
+    "its trend over the period rises from zero to 0.4 per cent a year, which favours the "
+    "article's claim. For the remaining series the correction is untested.\n")
+
+
+def test_attribution_of_a_recalculation_is_not_a_ledger_tell(tmp_path):
+    """The digest must say when a number is not the paper's own; the prose
+    gate must let that sentence through."""
+    p = tmp_path / "ISSUES.md"
+    p.write_text(ATTRIBUTION_LEDGER, encoding="utf-8")
+    assert cs.verif_flags(str(p)) == []
+    assert cs.plumbing_flags(str(p)) == []
+    assert cs.plain_notes(str(p)) == []
+
+
+def test_the_digest_battery_exempts_attribution_and_scope_qualifiers():
+    import json
+    battery = json.loads((Path(cs.HERE) / "style-questions.json").read_text(encoding="utf-8"))
+    assert "is a recalculation" in battery["ai_register"]["instructions"]
+    assert "limits how far a finding reaches" in battery["ai_register"]["instructions"]
+
+
+def test_every_message_on_the_ledger_names_the_exceptions_file(tmp_path):
+    import subprocess
+    tell = "It is worth noting that output rose by 3.5 units."
+    claim = "Table 2 reproduces exactly from the shipped code."
+    for name in ("ISSUES", "LEDGER"):
+        led = tmp_path / f"{name}.md"
+        led.write_text(f"## Summary\n\n{tell}\n\n{claim}\n")
+
+        def check():
+            return subprocess.run([sys.executable, str(Path(cs.__file__)), str(led), "--mechanical-only"],
+                                  capture_output=True, text=True).stdout
+        out = check()
+        assert "LEDGER TELLS" in out and "FAIL:" in out
+        assert out.count(f"{name}.exceptions.md") == 2 and "keeps.md" not in out, out
+        (tmp_path / f"{name}.exceptions.md").write_text(f"- `{tell}` — quoted from the paper\n")
+        out = check()
+        assert f"recorded keep in {name}.exceptions.md (" in out and "keeps.md" not in out, out

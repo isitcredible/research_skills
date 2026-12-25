@@ -23,7 +23,7 @@ Conditional:
 Trigger: `ln(1+x)`, asinh, counts, rates, per-capita scaling, floors, or ratios over weak denominators in the outcome or a load-bearing regressor.
 
 Core:
-- Unit-rescaling sweep inside `ln(1+x)` / asinh — if the estimate moves with measurement units, the transform is doing the work (`../methods/chen_roth_2024_logs_with_zeros.md`).
+- Unit-rescaling sweep inside `ln(1+x)` / asinh, with the extensive-margin regression beside it. With zeros and any effect on the extensive margin the estimate must move with units, so movement alone is expected: compare it with its prediction (extensive-margin effect × log of the scale factor), and say the transform is doing the work only where the substantive answer changes over defensible units (`../methods/chen_roth_2024_logs_with_zeros.md`).
 - Count model (Poisson PML or negative binomial) on the full sample compared with the transformed specification and its implicit sample.
 - Count-with-exposure-offset versus per-capita specification where population scales the outcome.
 - Difference or probability statements in place of unstable ratios.
@@ -41,7 +41,7 @@ Trigger: a causal claim resting on selection-on-observables (a control set) or o
 - benchmark bounds against named observed covariates (the multiple of a named covariate's strength a confounder would need to overturn the claim);
 - for IV, whether sensitivity targets instrument exogeneity or exclusion, stated explicitly.
 
-A robustness value is NOT a verdict: it quantifies how much unobserved confounding the claim can absorb, not whether such confounding exists. Always report it beside its observed-covariate benchmark, never as a bare number.
+A robustness value is NOT a verdict: it quantifies how much unobserved confounding the claim can absorb, not whether such confounding exists. Always report it beside its observed-covariate benchmark, never as a bare number; where no observed covariate gives one (the only one is exactly balanced, so that every bound is zero), say so: the value then has no scale, and is evidence neither for nor against the claim.
 
 Source-audited cribs: `../methods/cinelli_hazlett_2020_sensitivity.md` (RV formulas, extreme-scenario bounds, benchmarking) and `../methods/oster_2013_unobservable_selection.md` ($\delta$/$R_{\max}$ coefficient-stability parametrization — WP rule $R_{\max} = \min(2.2\tilde{R}, 1)$; published *JBES* 2019 convention $1.3\tilde{R}$).
 

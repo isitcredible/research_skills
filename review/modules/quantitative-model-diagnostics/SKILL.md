@@ -72,10 +72,12 @@ manufactured failure is a failed check.
   actually free to hit the target is an internal one mislabelled.
 - **Calibration-sensitivity sweep.** Perturb each load-bearing parameter across
   its *defensible* range — the spread of estimates in the literature, not only
-  what the paper cites, or
-  plausible bounds where none is cited — and report the headline quantity's
+  what the paper cites — and report the headline quantity's
   range, one parameter at a time and then jointly across the parameters the
-  result is most sensitive to. State the result in the paper's own units ("the
+  result is most sensitive to. Where no source sizes a parameter's range, find
+  its breaking value and say that no source places the parameter on either
+  side of it, since a range the review invents can put the break inside or
+  outside at will. State the result in the paper's own units ("the
   40% share ranges 18%–71% across defensible calibrations"). A number that
   collapses off a single point is the finding. State the sweep convention:
   externally-calibrated parameters are swept with the internal block
@@ -93,11 +95,18 @@ manufactured failure is a failed check.
   verdict, screen interactions over the parameters the headline depends on
   (a two-way grid over the top-k at minimum): a fragility living in a
   two-parameter interaction escapes the one-at-a-time sweep.
-- **Targeted vs non-targeted moments.** A model fit to match a set of moments
-  matches them *by construction* — that is not evidence. Its test is the moments
-  it did **not** target: list the calibration targets, then report the model's
-  fit against untargeted moments the data can supply. A model that nails its
-  targets and misses everything else is over-fit, not validated. Where a paper
+- **Targeted vs non-targeted moments.** Count free parameters against
+  independent targets. Where free parameters are at least as many as targets
+  and the targets can be reached, the model matches them *by construction*, and
+  the match is not evidence. Where targets are more numerous, the model can
+  miss them, so their fit is partial evidence: report the misses and, if the
+  model is estimated, the overidentification test. The stronger test in either
+  case is the moments it did **not** target: list the calibration targets, then report the model's
+  fit against the untargeted moments that the mechanism carrying the headline
+  implies and the data can supply. A model that matches its targets and misses
+  those is over-fit, not validated; a miss on a moment the headline does not
+  depend on is recorded as outside the model's purpose, since no model fits
+  everything. Where a paper
   presents an uncalibrated illustrative model (chosen parameters without a
   formal fit), anchor free parameters against external or internal moments the
   data do supply and check whether plausible ranges overturn the qualitative
@@ -175,7 +184,9 @@ manufactured failure is a failed check.
 
 ## Report back
 
-Emit `quantitative-model-diagnostics-REPORT.md`. Lead with what the sweep did to
+Emit `quantitative-model-diagnostics-REPORT.md`, with each result as a
+`### <ID>. <title>` block under `## Findings` (`../../assets/report-template.md`),
+from which the challenge packet is built. Lead with what the sweep did to
 the headline number and what the non-targeted moments show — the range and the
 fit, not a row per parameter. For each check record the saved script path, the
 parameter grid or alternative used, and the numbers pulled from its log.

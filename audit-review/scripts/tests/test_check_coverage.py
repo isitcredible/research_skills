@@ -416,6 +416,35 @@ class CoverageTest(_JobRootCase):
         self.assertEqual(rc, 0, out)
 
 
+    def test_synthesis_is_read_by_block_and_stage_reports_by_two_lines(self):
+        block = ("### F1. The raw survey\nevidence: C2\nlisting: work/logs/ls.txt\n\nOne.\n\nTwo.\n\n"
+                 "The raw survey is not in the deposit.\n\n")
+        (self.root / "work/logs").mkdir(parents=True)
+        (self.root / "work/logs/ls.txt").write_text("a.dta\n")
+        build_root(self.root, surface="plain text\n",
+                   ledgers={"analysis/code-and-data/formula-map.csv": "printed_ref,implementing,status\neq. 1,est.do:10,identical\n"},
+                   reports={"review/active-REPORT.md": "## Findings\n" + block})
+        head = ("# S\n\n## Status\nCOMPLETE. The raw survey is not in the deposit.\n\n"
+                "## What the paper establishes and what it does not\nThe survey is not shipped.\n\n## Findings\n")
+        syn = self.root / "SYNTHESIS.md"
+        syn.write_text(head + block)
+        rc, out, rows = self.run_cov()
+        self.assertFalse([r for r in rows if r.startswith("SYNTHESIS.md:")], out)
+        self.assertIn("review/active-REPORT.md:10", rows)                # the two-line rule stands there
+        self.assertEqual(rc, 1, out)
+        # a listing in another block, one naming no file, and a line outside any block do not serve
+        (self.root / "review/active-REPORT.md").unlink()
+        for body, line in ((block.replace("### F1", "### F1. Other\nlisting: work/logs/ls.txt\n\n### F1")
+                                 .replace("evidence: C2\nlisting: work/logs/ls.txt", "evidence: C2\n"), 21),
+                           (block.replace("ls.txt", "gone.txt"), 18),
+                           (block.replace("evidence: C2\nlisting:", "evidence: C2\nchecked:"), 18),
+                           (block + "## Leads\n\nWeights are not in the deposit.\n", 22)):
+            syn.write_text(head + body)
+            rc, out, rows = self.run_cov()
+            self.assertEqual([r for r in rows if r.startswith("SYNTHESIS.md:")], [f"SYNTHESIS.md:{line}"], (body, out))
+            self.assertEqual(rc, 1, out)
+
+
 class SurfaceAndDepositGateTest(_JobRootCase):
     """No surface -> FAIL; no inventory -> FAIL unless intake says none;
     --paper/--appendix auto-discovery and glob expansion."""

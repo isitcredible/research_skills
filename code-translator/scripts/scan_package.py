@@ -8,8 +8,12 @@ step of a translation run: what does the package actually need?
 
 Classes: OPEN (a port or a plain idiom exists), PARTIAL, GAP (port first),
 LOCAL (a program the package defines itself: translate its body), UNKNOWN
-(look it up). `#delimit ;` statements and Mata blocks are parsed as Stata
-does, and a vendored .ado of a ported command is listed, not scanned.
+(look it up), MATA (Mata code: translate it by hand). `#delimit ;` statements
+are parsed as Stata does, each Mata block is listed with its file, line, and
+length, and a vendored .ado of a ported command is listed, not scanned.
+
+The scanner sees command names. It looks at options only for the commands in
+option_class() below; for any other, look the options up with `ports.py cmd`.
 
 Usage: python3 scan_package.py <package-dir> [--by-file]
 """
@@ -74,6 +78,16 @@ PARTIAL = {
 GAP = {
     'gsem', 'postbfm', 'spmat', 'xgmlt',
 }
+# Panel estimators whose port covers only some models, and the model each command fits when its
+# options name none. `xtreg y x` with no option is a random-effects model.
+PANEL_MODELS = {'xtreg': ({'fe'}, 're'), 'xtivreg': ({'fe'}, 're'), 'xtpoisson': ({'fe'}, 're'),
+                'xtlogit': ({'fe', 're'}, 're'), 'xtivreg2': ({'fe'}, '')}
+MODEL_WORDS = ('fe', 're', 'be', 'fd', 'mle', 'pa')
+# `acreg` options with no port (convention I3 and the GAP row of COMMANDS.md).
+ACREG_GAP = re.compile(r'(?i)\b(network|links?_?mat\w*|links?|weights?|dist_?mat\w*|pfe2)\b')
+# Commands that run another command after a colon: both are counted.
+COLON_PREFIX = {'eststo', 'bootstrap', 'bs', 'jackknife', 'permute', 'simulate', 'statsby', 'rolling', 'ritest',
+                'mi', 'stepwise', 'nestreg'}
 # MATLAB
 M_SHIM = {'optimoptions', 'readtable', 'writetable', 'readmatrix',
           'writematrix', 'xlsread', 'xlswrite', 'array2table', 'table',
@@ -109,10 +123,97 @@ DO_COMMENT = re.compile(r'//.*$')
 BLOCK_COMMENT = re.compile(r'/\*.*?\*/')
 
 
+MATA_OPEN = re.compile(r'(?:(?:qui\w*|cap\w*|noi\w*|version\s+[\d.]+\s*:)\s*)*mata\b\s*(:|\{)?\s*(.*)$')
+
+
+def _mata(s):
+    """'block' where a line opens a Mata block, 'brace' for `mata {`, 'line' for one Mata statement, else None."""
+    m = MATA_OPEN.match(s)
+    if not m:
+        return None
+    rest = m.group(2).strip().rstrip(';').strip()
+    if m.group(1) == '{':
+        return 'line' if s.count('{') <= s.count('}') else 'brace'
+    if rest and re.match(r'(clear|drop|describe|d|mlib|mosave|matsave|matuse|matdescribe|query|set|stata|which|rename)\b', rest) \
+            and not m.group(1):
+        return None                               # `mata clear` and the like manage the workspace
+    return 'line' if rest else 'block'
+
+
+def _no_comments(text):
+    """Text without comments, line numbers kept."""
+    text = re.sub(r'/\*.*?\*/', lambda m: '\n' * m.group(0).count('\n') or ' ', text, flags=re.S)
+    return re.sub(r'(?<![:/])//[^\n]*', '', text)
+
+
+def mata_blocks(path):
+    """(first line, number of lines, closed) for each Mata block or statement in a .do/.ado file. The code
+    inside is not Stata and is not in the command tally, so it has to be listed for somebody to read."""
+    lines = _no_comments(open(path, encoding='utf-8', errors='replace').read()).splitlines()
+    n = 0
+    while n < len(lines):
+        s = lines[n].strip(); start = n; n += 1
+        kind = None if s.startswith('*') else _mata(s)
+        if kind == 'line':
+            yield start + 1, 1, True
+        elif kind:
+            depth, closed = s.count('{') - s.count('}'), False
+            while n < len(lines) and not closed:
+                t = lines[n].strip(); n += 1
+                depth += t.count('{') - t.count('}')
+                closed = depth <= 0 if kind == 'brace' else bool(re.match(r'end\b', t))
+            yield start + 1, n - start, closed
+
+
+def _top(line, ch):
+    """Index of the first `ch` outside parentheses, brackets, and double quotes, or -1."""
+    depth, quoted = 0, False
+    for i, c in enumerate(line):
+        if c == '"':
+            quoted = not quoted
+        elif quoted:
+            continue
+        elif c in '([':
+            depth += 1
+        elif c in ')]':
+            depth -= 1
+        elif c == ch and depth <= 0:
+            return i
+    return -1
+
+
+def option_class(cmd, statement):
+    """(label, class, note) where the options of a supported command decide its class, else None."""
+    if cmd not in PANEL_MODELS and cmd != 'acreg':
+        return None
+    comma = _top(statement, ',')
+    body, opts = (statement, '') if comma < 0 else (statement[:comma], statement[comma + 1:])
+    macro = '`' in opts or '$' in opts
+    if cmd == 'acreg':
+        hits = sorted({h.lower() for h in ACREG_GAP.findall(opts)})
+        if re.search(r'\[\s*\w*w\w*\s*=', body):
+            hits.append('[weight]')
+        if hits:
+            return f'acreg, {" ".join(hits)}', 'GAP', 'no port for this mode'
+    else:
+        ported, default = PANEL_MODELS[cmd]
+        words = re.findall(r'[a-z]\w*', re.sub(r'\([^()]*\)', ' ', opts.lower()))
+        model = next((w for w in MODEL_WORDS if w in words), None)
+        if model is None and not macro:
+            model = default
+        if model in ported:
+            return None
+        if model is not None:
+            return f'{cmd}, {model}'.rstrip(', '), 'GAP', f'only {"/".join(sorted(ported))} is ported'
+    if macro:
+        return f'{cmd}, <macro>', 'PARTIAL', 'options are in a macro: read them, some modes have no port'
+    return None
+
+
 def _statements(text):
     """Logical statements: under `#delimit ;` a statement runs to the next `;` (so graph options on
-    continuation lines are not commands); Mata blocks (`mata:` / `mata {` ... `end`) are skipped."""
-    semi, buf, in_mata = False, '', False
+    continuation lines are not commands). Mata code is left out here and listed by mata_blocks()."""
+    semi, buf, in_mata, depth = False, '', None, 0
     for raw in text.splitlines():
         s = raw.strip()
         m = re.match(r'#d(?:elimit|elimi|elim|eli|el)?\s+(\S+)', s)
@@ -120,11 +221,13 @@ def _statements(text):
             semi = m.group(1).startswith(';'); buf = ''
             continue
         if in_mata:
-            if re.match(r'end\b', s):
-                in_mata = False
+            depth += s.count('{') - s.count('}')
+            if depth <= 0 if in_mata == 'brace' else re.match(r'end\b', s):
+                in_mata = None
             continue
-        if re.match(r'mata\s*(:|\{)?\s*$', s):
-            in_mata = True
+        kind = _mata(s) if not buf.strip() else None
+        if kind:
+            in_mata, depth = None if kind == 'line' else kind, s.count('{') - s.count('}')
             continue
         if semi:
             if s.startswith('*') and not buf.strip():
@@ -138,48 +241,57 @@ def _statements(text):
 
 
 def do_commands(path):
-    """Yield normalized first-token commands from a .do/.ado file."""
+    """Yield (command, statement) for each command in a .do/.ado file, the command normalized and the
+    statement running from it to the end."""
     text = open(path, encoding='utf-8', errors='replace').read()
     text = re.sub(r'/\*.*?\*/', ' ', text, flags=re.S)      # block comments
     # `///` at end of line is a continuation — merge before stripping `//`
     text = re.sub(r'///[^\S\n]*\n', ' ', text)
     text = re.sub(r'//[^\n]*', '', text)                   # line comments
     for raw in _statements(text):
-        line = raw.strip()
-        if not line or line.startswith('*'):
-            continue
+        yield from _commands_in(raw.strip())
+
+
+def _commands_in(line):
+    if not line or line.startswith('*'):
+        return
+    toks = re.findall(r'[A-Za-z_][A-Za-z0-9_.]*', line)
+    if not toks:
+        return
+    # old `for @ in any LIST : cmd` loop: count the loop and the command it runs
+    m = re.match(r'(?i)for\s+\S+\s+in\s+(?:any|var|num|new)\b[^:]*:\s*(.*)$', line)
+    if m:
+        yield 'for', line
+        line = m.group(1)
         toks = re.findall(r'[A-Za-z_][A-Za-z0-9_.]*', line)
         if not toks:
-            continue
-        # old `for @ in any LIST : cmd` loop: count the loop and the command it runs
-        m = re.match(r'(?i)for\s+\S+\s+in\s+(?:any|var|num|new)\b[^:]*:\s*(.*)$', line)
-        if m:
-            yield 'for'
-            line = m.group(1)
-            toks = re.findall(r'[A-Za-z_][A-Za-z0-9_.]*', line)
-            if not toks:
-                continue
-        # strip prefixes incl. `bys g: cmd` / `xi: cmd` / `svy: cmd`
-        i = 0
-        while i < len(toks):
-            t = toks[i].rstrip(':').lower()
-            if t in PREFIXES:
-                if t == 'xi':
-                    yield 'xi'
-                    if not re.match(r'(?i)\s*(?:\w+\s+)*?xi\b[^:]*:', line):
-                        break                     # `xi i.year*x` is the command form, not a prefix
-                i += 1
-                # `bysort g1 g2: cmd` — skip key vars until ':'
-                if t in ('bysort', 'bys', 'by', 'svy'):
-                    while i < len(toks) and ':' not in toks[i - 1]:
-                        if ':' in toks[i]:
-                            i += 1
-                            break
+            return
+    # strip prefixes incl. `bys g: cmd` / `xi: cmd` / `svy: cmd`
+    i = 0
+    while i < len(toks):
+        t = toks[i].rstrip(':').lower()
+        if t in PREFIXES:
+            if t == 'xi':
+                yield 'xi', line
+                if not re.match(r'(?i)\s*(?:\w+\s+)*?xi\b[^:]*:', line):
+                    break                     # `xi i.year*x` is the command form, not a prefix
+            i += 1
+            # `bysort g1 g2: cmd` — skip key vars until ':'
+            if t in ('bysort', 'bys', 'by', 'svy'):
+                while i < len(toks) and ':' not in toks[i - 1]:
+                    if ':' in toks[i]:
                         i += 1
-                continue
-            cmd = ALIASES.get(t, t)
-            yield cmd
-            break
+                        break
+                    i += 1
+            continue
+        cmd = ALIASES.get(t, t)
+        at = re.search(r'(?<![\w.])' + re.escape(toks[i]) + r'(?![\w.])', line)
+        stmt = line[at.start():] if at else line
+        yield cmd, stmt
+        colon = _top(stmt, ':') if cmd in COLON_PREFIX else -1
+        if colon >= 0:
+            yield from _commands_in(stmt[colon + 1:].strip())
+        break
 
 
 EST = {'regress', 'areg', 'xtreg', 'reghdfe', 'ivreg2', 'ivreghdfe', 'ivregress', 'ivreg28', 'xtivreg',
@@ -245,6 +357,8 @@ def m_calls(path):
 
 
 def classify(cmd):
+    if cmd in OPTION_CLASS:
+        return OPTION_CLASS[cmd][0]
     if cmd in GAP:
         return 'GAP'
     if cmd in PARTIAL:
@@ -254,12 +368,15 @@ def classify(cmd):
     return 'UNKNOWN'  # not necessarily unsupported — flag for review
 
 
+OPTION_CLASS = {}      # label such as `xtreg, re` -> (class, note), filled as the files are read
+
+
 def main():
     root = sys.argv[1]
     by_file = '--by-file' in sys.argv
     per_file = defaultdict(Counter)
     loops, fvmix, versions = defaultdict(list), {}, defaultdict(set)
-    vendored = []
+    vendored, mata = [], []
     local_progs = set()
     for dp, _, fns in os.walk(root):
         for fn in fns:
@@ -276,9 +393,14 @@ def main():
                     if m.lower() not in ('drop', 'define', 'dir', 'list'))
                 if ext == '.ado':
                     local_progs.add(os.path.splitext(fn)[0].lower())
-                for c in do_commands(p):
+                for c, stmt in do_commands(p):
                     if c not in SKIP:
+                        special = option_class(c, stmt)
+                        if special:
+                            c = special[0]
+                            OPTION_CLASS[c] = special[1:]
                         per_file[rel][c] += 1
+                mata += [(rel, *b) for b in mata_blocks(p)]
                 if ext == '.do':
                     versions[rel].update(re.findall(r'(?im)^\s*(?:qui\w*\s+)?vers(?:ion|io|i)?\s+(\d+(?:\.\d+)?)', txt))
                     for kind, a, b, c in structure_notes(p):
@@ -286,6 +408,8 @@ def main():
                             loops[rel].append((a, b, c))
                         else:
                             fvmix[rel] = (a, b)
+            elif ext == '.mata':
+                mata.append((rel, 1, len(open(p, encoding='utf-8', errors='replace').read().splitlines()), True))
             elif ext == '.m':
                 for c in m_calls(p):
                     per_file[rel][c] += 1
@@ -323,20 +447,26 @@ def main():
         items = ', '.join(f'{c}×{n}' for c, n in by_cls[cls].most_common())
         print(f'  {cls:12} {items}')
 
+    if mata:
+        print(f'  {"MATA":12} {len(mata)} block(s), {sum(b[2] for b in mata)} line(s)')
+
     if vendored:
         print('\n## Vendored .ado files of ported commands (not scanned; use the port)')
         print('  ' + ', '.join(sorted(vendored)))
 
-    if flags:
+    if flags or mata:
         print('\n## Items needing attention (one line per command; --by-file for every file)')
         agg = defaultdict(lambda: [0, []])
         for rel, c, n, cls in flags:
             agg[(cls, c)][0] += n; agg[(cls, c)][1].append(rel)
         for (cls, c), (n, files) in sorted(agg.items()):
-            note = PARTIAL.get(c, '') if cls == 'PARTIAL' else ''
+            note = OPTION_CLASS[c][1] if c in OPTION_CLASS else PARTIAL.get(c, '') if cls == 'PARTIAL' else ''
             more = f' (+{len(files) - 3} more)' if len(files) > 3 else ''
             print(f'  {cls:12} {c:16} ×{n:<4} {", ".join(sorted(files)[:3])}{more}' +
                   (f'   ({note})' if note else ''))
+        for rel, start, length, closed in sorted(mata):
+            print(f'  {"MATA":12} {rel}:{start}   {length} line(s)' +
+                  ('' if closed else '   (no end found: the rest of the file was read as Mata, check it)'))
 
     if any(versions.values()):
         print('\n## `version` statements (results of areg, nl, xtreg and others depend on the version in force:'

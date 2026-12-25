@@ -173,9 +173,11 @@ each has its own crib:
   constructive counterpart to Remark 6: not just "the defensive rescale
   is backwards" but "here is what the coefficient actually estimates".
 - **Scale as a significance-selection channel**
-  (`fitzgerald_etal_2026_loglike.md`): the rescaling sweep doubles as a
-  multiple-testing diagnostic — 38% of published estimates sit at a local
-  |t| maximum ("sweet spot"); adds the normalized-estimand alternative
+  (`fitzgerald_etal_2026_loglike.md`): the rescaling sweep also shows
+  where the published scale sits on the |t| surface — 38% of published
+  estimates sit at a local |t| maximum ("sweet spot"), a fact about the
+  literature that one paper's place at a peak does not establish for that
+  paper; adds the normalized-estimand alternative
   (divide by a constant — zeros-tolerant, scale-invariant) and quantile
   regression for intensive-margin slopes.
 - **DiD-specific levels-vs-logs** (`mcconnell_2024_forest_logs.md`):

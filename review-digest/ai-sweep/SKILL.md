@@ -8,7 +8,7 @@ description: "Sweep finished prose for machine-register language (stock AI fille
 **What this does.** It reads finished prose that is going to a reader and finds two kinds of fault: sentences that sound machine-written, and sentences that expose the writer's own working (called *plumbing* below). It runs on its own over any prose, and it is also the prose check inside `review-digest`, where it began because model-drafted text kept its facts but still read as generated, even with a style guide in the brief. It produces a report and a worklist, which a judgement pass then resolves in place.
 
 **How the two faults are handled.**
-- The sweep writes no sidecar files.
+- The sweep writes no sidecar files except its scan cache and the keep record described below.
 - Register items (the machine-sounding ones) the judgement pass may rewrite, with the facts preserved.
 - Plumbing items the operator rules on.
 - Nothing is ever cut silently. An unattended pass reports and does not cut.
@@ -33,7 +33,7 @@ The sweep judges how the prose reads and whose activity it narrates. It does not
 1. **Restatement apparatus**: a footnote or parenthetical that explains a trivial derivation, or reconciles two numbers a competent reader reconciles unaided. Write the number, cite the source, and stop.
 2. **Rejected alternatives**: "we considered X but…", "an alternative specification would…", "one could instead…". The reader needs the choice made, not a tour of the ones dropped.
 3. **Pre-empted objections**: "it might be objected that…", "this is not to say…", "we are not claiming…". This answers a referee who is not in the room.
-4. **Interim hedging**: qualifiers that were live only while a result was uncertain. Once the result settled, the hedge is stale plumbing.
+4. **Interim hedging**: wording that was live only while a result was uncertain ("preliminary results suggest", "pending further checks", "this may change"). Once the result settled, the hedge is stale plumbing. A qualifier that says how far a statement reaches is a different thing and is never cut: "for the two series measured", "after 1880", "in the sample of exporters", "by the measured margin", "untested". Removing one changes what the sentence claims, usually to something the evidence does not support.
 5. **Bug / process autopsy**: "after correcting an error in…", "an earlier version had…". The reader gets the correct number, not its bug history.
 6. **Method worry narrated**: "there is a concern that…", "we were careful to…". This is reassurance about our own diligence.
 7. **Self-narrating verification**: "we checked / verified / confirmed", "as we show", and citations with several locators that exist only to prove we looked.
@@ -70,7 +70,7 @@ Scoping flags:
 
 - `--skip-fields 'system_prompt|notes'`: a field-name pattern for lines that never render. A matching `field: |` / `field: >-` block scalar exempts its whole indented block. Sweep only what a reader sees.
 - YAML frontmatter and `#` comments in `.yaml/.yml` are exempt without flags. Fenced code and `<style>`/`<script>` blocks are skipped.
-- `--no-plumbing` turns off the plumbing axis. review-digest's ledger shim uses it, because process narration is the ledger's content.
+- `--no-plumbing` turns off the plumbing axis. review-digest's ledger shim uses it, because the ledger's unrendered lines (`sources:`, `evidence:`) name review files; the digest's own check covers the rendered text.
 - `--mechanical-only`, `--warn-only`, `--rescan`, `--threshold`, `--watch`, `--plumb`, `--chunk-chars`, `--overlap`, `--timeout`, and `--retries`. The last two set the seconds per attempt and the number of extra attempts on the scanner. A stalled or incomplete scan fails the gate; it never hangs it.
 - `--scan-dir` is a CACHE dir that the script owns. The default is `<file>/.style-scan/`.
   - An `.ai-sweep-owned` marker file gates every deletion.
@@ -95,7 +95,7 @@ python3 <this-skill>/scripts/ai_sweep.py page.yaml \
 
 - **Register items the pass disposes of in place.** Either rewrite or keep.
   - **Rewrite** to prose that delivers facts. Register rewrites preserve every fact: numbers, claims, and severities do not move. The fix is usually deletion, since a scaffolding sentence loses nothing when cut.
-  - **Keep** where the flag is a false positive. A keep is a ruling, so it is recorded in `<file-stem>.keeps.md` beside the target, one list item per keep, as `- `phrase` — <reason>`: the exact kept wording in `backticks` (a distinctive phrase, not a single word) plus a one-line reason.
+  - **Keep** where the flag is a false positive. A keep is a ruling, so it is recorded in `<file-stem>.keeps.md` beside the target (for a review's `ISSUES.md`, in `ISSUES.exceptions.md`), one list item per keep, as `- `phrase` — <reason>`: the exact kept wording in `backticks` (a distinctive phrase, not a single word) plus a one-line reason.
   - The sweep reads that file. A flagged line or passage carrying the recorded phrase clears while the wording stands.
   - An entry with no reason clears nothing. The record binds to the text: change the wording and the keep no longer covers it.
 - **Plumbing items the operator rules on.** Report each with its location, the verbatim text, which of the seven forms it is, and a proposed action:
@@ -113,6 +113,8 @@ python3 <this-skill>/scripts/ai_sweep.py page.yaml \
 
 **The keepers line: do not over-cut.** What was done to the data stays; why we explored, worried, or checked goes.
 - "Water cells were masked before estimation" is a keeper: the reader needs it to know what the number is.
+- "The article does not report this figure: it is the index recomputed with the two measured series substituted, and it moves the trend in the article's favour" is a keeper. Where the text discusses someone else's work and uses a number that work does not contain, the reader must be told whose number it is, how it was made, and which way it cuts. That is a fact about the number, not narration of our checking; keep it short and keep it.
+- A qualifier of scope is a keeper (form 4).
 - "We explored a collinearity concern" is plumbing.
 
 Two escape-closers:
@@ -121,7 +123,7 @@ Two escape-closers:
 
 **Exit status and the keep record.**
 - The sweep exits 1 while any register fail stands or the register layer never ran. Plumbing hypotheses do not move the exit; they move to the report.
-- `<file-stem>.keeps.md` is the suppress record. A keep not recorded there re-flags and fails on the next run. "Clean" means rewritten, consciously flagged, or ruled and recorded.
+- `<file-stem>.keeps.md` is the suppress record (`ISSUES.exceptions.md` for a review's `ISSUES.md`). A keep not recorded there re-flags and fails on the next run. "Clean" means rewritten, consciously flagged, or ruled and recorded.
 - The scan is cached while the file and the battery stand. Use `--rescan` after either changes.
 
 ## Where it sits

@@ -12,9 +12,10 @@ description: >-
 
 Interrogate the estimator, the comparison group, and the timing structure
 each on its own terms. A two-way fixed-effects regression on staggered
-adoption can put negative weights on some treatment effects and average
-them into a number that represents no group's experience — so "parallel
-trends look fine" plus a TWFE coefficient is not yet a validated design.
+adoption can put negative weights on some treatment effects, and where
+effects differ across cohorts or over time it then averages them into a
+number that represents no group's experience — so "parallel trends look
+fine" plus a TWFE coefficient is not yet a validated design.
 
 Trigger: any target result identified off treatment timing across units.
 `NOT_APPLICABLE` when there is no adoption event or timing variation.
@@ -50,9 +51,10 @@ assumption to defend, not a free robustness argument.
   always/never-treated from the estimation sample itself (`frac_treated =
   mean(treat)` by unit on the exact regression frame) — not from the paper's
   text or a prior memo. Units that enter the panel already treated are
-  always-treated; that usually means the coding is an external
-  classification, not a discrete intervention — a substantive finding in
-  itself.
+  always-treated. Establish why from the adoption dates: either the panel
+  opens after early adoption (those units add no identifying variation, so
+  check whether they serve as controls), or the treatment is a standing
+  classification and not a discrete intervention. Report which.
 - **Treatment intensity and third-margin variants.** If the treatment is
   continuous or multi-valued (dose, exposure, spending level), the binary
   toolkit does not carry over: even in two periods the TWFE dose
@@ -84,17 +86,44 @@ assumption to defend, not a free robustness argument.
   control-group defaults and different aggregations; "the robust number" is
   not one number. State which identifying assumption the chosen estimator
   adds (no-anticipation, conditional vs unconditional parallel trends) and
-  which control-group convention it defaults to. When the decomposition
-  shows negative-weighted/forbidden comparisons carrying the estimate and
-  the heterogeneity-robust estimates diverge materially from it (the
-  published coefficient outside the robust estimate's confidence interval,
-  or a change of sign; a change of significance with overlapping point
-  estimates is a precision difference, reported as such), flag
-  the published coefficient `validity = invalid`, naming the convention in
-  its `results.csv` row's `notes` (the forbidden comparisons and the weight
-  they carry): it is a non-estimand — an artifact of the estimator, not
-  "a different estimate" — and may be quoted only as such. A gap between the robust estimand and the
-  published number is a finding about the published estimate.
+  which control-group convention it defaults to. Then test the gap between
+  the TWFE coefficient and the robust estimate directly: both on the same
+  cluster resamples, or stacked, for the same aggregation, sample, and
+  comparison group, with the gap's own interval (Rule 8). Whether the
+  published coefficient lies inside the robust estimate's confidence
+  interval decides nothing in either direction, because the two are computed
+  on the same data: a narrow robust interval can exclude a number that
+  differs immaterially, and a wide one can cover a badly weighted number. A
+  change of sign between two imprecise estimates near zero, or a change of
+  significance, decides nothing either. Read the gap beside the
+  decomposition:
+  - *Weights material and gap material.* Negative-weighted or forbidden
+    comparisons carry a material share of the estimate, and the gap is
+    material and distinguishable from zero. Record in the published
+    coefficient's `results.csv` row's `notes` that it does not estimate the
+    average effect the paper names (the forbidden comparisons, the weight
+    they carry, and the gap with its interval), and grade the claim on the
+    robust estimate. A gap of this kind is a finding about the published
+    estimate.
+  - *Gap material, weights not.* The forbidden comparisons carry little
+    weight, so they do not explain the gap. Look for another cause (the
+    comparison group, the sample, covariates, period weights) and report the
+    gap without blaming the weighting.
+  - *Gap imprecise.* The gap's interval includes both no gap and one that
+    would matter. Say that the data cannot show whether the weighting
+    matters, and report both estimates.
+  - *Gap immaterial.* The gap's interval excludes any gap that would matter.
+    The weighting does not change the answer for this claim, however large
+    the forbidden-comparison share, and the published coefficient stands for
+    the estimand named.
+
+  Do not mark the published coefficient `validity = invalid` on the weights
+  alone, nor on a change of sign or significance. Under parallel trends the
+  TWFE coefficient is a weighted sum of the cohort-and-period effects, and it
+  is a consistent estimate of the effect when effects are homogeneous,
+  whatever the signs of the weights. The fault, where there is one, is that
+  it estimates a different weighted sum from the one the paper names, and
+  that is shown by the gap, not by the weights.
 - **Event-time coefficient path with uncertainty — and its power.** Every
   event-time coefficient, not a pooled post dummy (endpoint bins stay, with their
   normalization defended as above). Pre-period coefficients test the design;
@@ -145,15 +174,20 @@ assumption to defend, not a free robustness argument.
   pre-period-only sample with the treatment cutoff reassigned to a date
   inside it (mid-pre-period, not on the eve of real treatment; truncate
   year-interacted controls to in-sample years). A placebo "effect"
-  comparable in sign, magnitude, and significance means the design detects
-  sample-composition / pre-existing gaps, not the treatment — a
-  single-number result directly comparable to the printed headline.
+  comparable in sign, magnitude, and significance shows that a pre-existing
+  difference or a change in sample composition could account for an effect
+  of the headline's size. It does not show that the treatment did nothing.
+  The converse is as limited: a null placebo clears the design only as far
+  as its interval excludes effects of the headline's size. Either way it is
+  a single-number result directly comparable to the printed headline.
 - **Anticipation — with a differential diagnosis.** Effects that begin
   before treatment are a design problem, not an early success — but name
   which problem: anticipation proper (an "effect of announcement" estimand
   — legitimate if claimed, tested by shifting the event window), an
-  Ashenfelter dip (selection into treatment on a transitory shock —
-  biases the post-treatment estimate up), a mis-coded adoption date, or a
+  Ashenfelter dip (selection into treatment on a transitory shock, which
+  biases the post-treatment estimate in the direction of the recovery:
+  upward after a downward dip, downward after a spike), a mis-coded
+  adoption date, or a
   genuine trend failure. They carry different verdicts.
 - **Alternative comparison groups.** Re-estimate against never-treated,
   not-yet-treated, and any natural regional comparison; the choice of
@@ -164,24 +198,41 @@ assumption to defend, not a free robustness argument.
 - **Cluster level aligned with treatment assignment**, with the cluster
   counts reported — treated and control clusters separately. G=50 states
   with 3 treated states is a 3-cluster design for the coefficient's
-  asymptotics: clustered SEs and the wild bootstrap resample mostly
-  controls and do not fix it; use Conley–Taber / assignment-permutation
-  inference or mark the design uninformative, and hand the case to
-  `small-n-diagnostics`. Report the partial-leverage effective count G*
+  asymptotics: clustered SEs read against t(G−1), CV3 among them, and the
+  wild bootstrap do not fix it; hand the case to `small-n-diagnostics`.
+  With three or more treated states and assignment that was not random,
+  Rule 9 gives the decision to CV3 read with Hansen's adjusted interval or
+  Bell–McCaffrey degrees of freedom (below), and Conley–Taber /
+  assignment-permutation inference is one reading beside it: that inference
+  assumes treated and control clusters are exchangeable, and rejects far
+  too often or too seldom where their variances differ. Where assignment
+  was random and few states are treated, randomization inference decides.
+  With one or two treated states the adjusted interval
+  excludes almost nothing, and Rule 9 lets permutation inference decide
+  where there is a case for exchangeability (with the heteroskedasticity
+  adjustment where the clusters differ in size), with the assumption
+  stated. Only where no method's assumptions can be defended is the
+  inference uninformative. Report the partial-leverage effective count G*
   beside the nominal counts where leverages are unequal — the nominal G is
   the wrong object when one treated state carries the weight. With enough
   clusters to cluster at all, CV1 intervals still undercover when treated
   and control counts are unequal or effects are heterogeneous, and more
-  control clusters make it worse (Hansen 2025, JAE: worst-case coverage
-  61% in the baseline design, 36% with unequal treated-cluster sizes; the
-  wild bootstrap fails under large heterogeneity). Report the jackknife
-  (CV3) SE with Hansen's adjusted t_K/a interval, or Bell–McCaffrey, beside
-  the paper's.
+  control clusters make it worse (Hansen 2025, JAE, cribbed under "DiD
+  application" in `../../references/methods/hansen_2026_jackknife_se.md`:
+  worst-case coverage 61% in the baseline design, 36% with unequal
+  treated-cluster sizes; the wild bootstrap fails under large
+  heterogeneity). Report the jackknife (CV3) SE with Hansen's adjusted
+  interval, θ̂ ± (t_K quantile / a)·ŝ_jack with K and a from the
+  Bell–McCaffrey reference model, or the Bell–McCaffrey interval, beside the
+  paper's (`../../references/designs/few-clusters.md`, recipe 2).
 - **Collapse test on the point estimate.** The cluster-level check fixes
   precision only. Where the treatment or a key regressor is constant within a
-  coarser unit than the analysis rows, also collapse to the genuine units
-  (average; drop-to-source for imputed values) and report whether the
-  coefficient moves, not just whether the interval widens. See
+  coarser unit than the analysis rows, also collapse to the genuine units and
+  report the coefficient before and after, not just whether the interval
+  widens. Name the mode: for genuine rows, the collapse that keeps the
+  original weights should reproduce the coefficient, and an equal-weight
+  collapse is a sensitivity with a different estimand; for imputed values,
+  drop-to-source is the correction. See
   `../../references/designs/few-clusters.md`, "Collapse-test record".
 - **Terminal-period sensitivity.** Drop the last period or two; results
   that live in the terminal periods deserve to say so.
@@ -223,20 +274,33 @@ assumption to defend, not a free robustness argument.
   exposure to the shock, and whether shock controls enter the *preferred*
   estimator.
 - **No-event negative-control treatment** — for exposure×post designs
-  (suitability, endowment, exposure interacted with post): run a same-family
-  variable that had no treatment/introduction event at the cutoff as the
-  "treatment" (a same-family suitability or endowment variable with no introduction event at the cutoff).
-  If it loads, the design captures the family gradient, not the event —
-  cleaner than a substitute *treated* variable, whose loading is ambiguous.
-  Where the paper already controls for the placebo variable, run the mirror:
-  placebo-as-treatment with the original treatment as control — a symmetric
-  loading means the treatment label is arbitrary. Report which outcomes the
-  placebo does and does not touch; it may kill one and not another.
+  (suitability, endowment, exposure interacted with post): take a
+  same-family variable that had no treatment/introduction event at the
+  cutoff (another suitability or endowment variable), which is cleaner than
+  a substitute *treated* variable, whose loading is ambiguous. Enter
+  placebo × post **beside** treatment × post. If the placebo loads there,
+  or the treatment's coefficient falls by a material and distinguishable
+  amount (Rule 8), the design may be capturing the family gradient and not
+  the event. Draw no conclusion from the placebo entered alone in the
+  treatment's place: a same-family variable is chosen because it resembles
+  the treatment, so it is correlated with it, and entered alone it picks up
+  the true effect through that correlation and loads even when the design
+  is valid. Report the correlation between the two (after the design's
+  fixed effects and controls). Where they are too collinear to separate,
+  say so: the check is then uninformative in both directions. A placebo that does not load beside the treatment
+  supports the design only as far as its interval excludes a loading of the
+  headline's size. Where the paper already controls for the placebo
+  variable, the side-by-side regression is the paper's own: read the
+  placebo's coefficient in it. Loadings on both variables may mean two
+  effects and not that the treatment label is arbitrary; the second
+  reading needs the placebo to have had no event of its own, which is
+  argued from the history. Report which outcomes the placebo does and does
+  not touch; it may bear on one and not another.
 
 ## Report back
 
 Lead with what each check found and what it costs the claim, not a row for
 every check. Still account for coverage: say what you ran, what was
-`NOT_APPLICABLE` and why, and what was blocked (exact file, command, error). Record pre-trend violations, anticipation, and comparison-group fragility in the module report's `## Leads for later stages` (folded into the `code-and-data` report) for `claims` —
+`NOT_APPLICABLE` and why, and what was blocked (exact file, command, error). State pre-trend violations, anticipation, and comparison-group fragility as findings under the module report's `## Findings`, the section the challenge packet is built from —
 the timing path is also the mechanism's timeline, and a mismatch between
-them is story evidence.
+them is story evidence. List under `## Leads for later stages` only the checks a later stage must still run.

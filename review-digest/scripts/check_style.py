@@ -29,10 +29,10 @@ A ledger-specific mechanical layer runs after the engine:
 A last layer prints plain-language NOTES that never change the exit
 code: review-internal IDs (claim and finding numbers such as CL08, F14,
 E2), record labels and status words (INTERIM, STANDS, FOR-AUDIT-REVIEW,
-unverified-here), gate and check talk, and claim-count scorecards ("Of
-the 39 claims assessed, 6 hold"). Each is something a reader cannot
-use. Rewrite the sentence in words about the paper; no keep is needed
-or read for a note.
+unverified-here, untested-here), gate and check talk, and claim-count
+scorecards ("Of the 39 claims assessed, 6 hold"). Each is something a
+reader cannot use. Rewrite the sentence in words about the paper; no
+keep is needed or read for a note.
 
 Each rendered line is split into clauses; a clause carrying a
 verification lexeme (verif*, reproduc*, replicat* verb forms, recover*,
@@ -57,7 +57,7 @@ ENGINE_DIR = os.path.normpath(os.path.join(
 ENGINE = os.path.join(ENGINE_DIR, "ai_sweep.py")
 sys.path.insert(0, ENGINE_DIR)
 
-from ai_sweep import internal_lines, load_keeps, kept_keep  # noqa: E402
+from ai_sweep import internal_lines, keeps_path, load_keeps, kept_keep  # noqa: E402
 
 SKIP_FIELDS = "severity-reason|severity|ground|category|evidence|sources|paper|verdict|status|date"
 
@@ -96,7 +96,7 @@ INTERNAL_SEC = re.compile(
 
 # Leaked review-process plumbing: AI vendor/model names and per-issue
 # AI-only / operator-workflow disclaimers. Papers that themselves study
-# a named model clear the flag with a recorded keep in <stem>.keeps.md.
+# a named model clear the flag with a recorded keep in <stem>.exceptions.md.
 MODEL_BRAND = re.compile(
     r"\b(?:claude|anthropic|openai|gemini|chatgpt|gpt-?\d|codex)\b", re.I)
 MODEL_TIER = re.compile(r"\b(?:Opus|Sonnet|Haiku)\b")
@@ -215,7 +215,7 @@ RECORD_LABEL = re.compile(
     r"\b(?:COMPLETE|INTERIM|BLOCKED|NOT_APPLICABLE|NOT_RUN|NONREPRODUCED|"
     r"PROXY|TRUSTWORTHY|UNSOUND|STANDS(?: WITH CHANGES)?|WRONG|"
     r"FOR-AUDIT-REVIEW|FOR-OPERATOR|OPEN)\b|"
-    r"\b(?:unverified-here|finding-bearing|claim[- ]ledger|truth ledger|"
+    r"\b(?:unverified-here|untested-here|finding-bearing|claim[- ]ledger|truth ledger|"
     r"ledger rows?|claim rows?|headline rows?)\b")
 CHECK_TALK = re.compile(
     r"\b(?:gates?|gate lines?|passed (?:the|all|every) (?:checks?|gates?)|"
@@ -292,7 +292,7 @@ def main():
         [sys.executable, ENGINE,
          "--questions", os.path.join(HERE, "style-questions.json"),
          "--skip-fields", SKIP_FIELDS,
-         "--no-plumbing"]
+         "--no-plumbing", "--ledger"]
         + argv)
     flags = []
     if target:
@@ -310,6 +310,7 @@ def main():
             standing.append((lo, reason, excerpt))
         flags = standing
     if flags:
+        record = os.path.basename(keeps_path(target, ledger=True))
         print("\n== LEDGER TELLS ==")
         for lo, reason, excerpt in flags:
             print(f"  FAIL  L{lo} {reason}")
@@ -330,7 +331,7 @@ def main():
               "render (the top banner already covers AI execution). A "
               "keep is a ruling: record the kept "
               "wording in `backticks` with a one-line reason in "
-              "<ledger-stem>.exceptions.md beside the ledger — an unrecorded "
+              f"{record} beside the ledger — an unrecorded "
               "keep re-flags and fails.")
     notes = plain_notes(target) if target else []
     if notes:

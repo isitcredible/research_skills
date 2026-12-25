@@ -28,11 +28,13 @@ defensible codings rather than the coding used.
 
 ## Uses in the review skill
 
-- `experiment-diagnostics` "design-stage forking paths": the extension
-  of the argument one stage earlier — iterating on conditions,
-  instructions, or exclusion rules conditional on pilot results is the
-  same selection process operating in the design rather than the
-  analysis.
+- `experiment-diagnostics` "design choices after piloting": the argument
+  is about choices made on the data analysed, so it applies where pilot
+  observations were pooled into the analysis, earlier full runs went
+  unreported, or rules changed after main data were seen. It does not
+  apply to a design tuned on pilots and then tested on a fresh sample:
+  that test has its stated error rate, and the consequence of the tuning
+  is scope (the result is for the stimuli and wording chosen).
 - `paper` PAP/preregistration item: a preregistered plan is the
   dated version against which data-contingent choice is measured.
 - `code-and-data` data audit — discretionary-coding checks: the forking paths are the

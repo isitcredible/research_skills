@@ -47,6 +47,9 @@ as exogenous instruments for one specific treatment, because any
 unobserved shock loading on the same shares violates parallel trends
 (pp. 188, 196–197). Shares must be "tailored" to the treatment —
 capturing exposure to the shocks that move x_i and little else.
+"Non-starter" is the guide's term. The review does not presume it:
+it names the other shocks generic shares expose units to and tests for
+them with share-level balance and pre-trend checks, and the tests decide.
 
 ## 2. The shifts checklist (pp. 189–195)
 
@@ -110,7 +113,8 @@ capturing exposure to the shocks that move x_i and little else.
 
 ## 4. The shares checklist (pp. 196–199)
 
-1. **Tailored shares** (non-starter if generic — §1).
+1. **Tailored shares** (the guide's non-starter if generic; the review tests
+   for the other shocks — §1).
 2. **Unit-level controls**: e.g. the total initial share controls the
    extensive margin so the instrument leverages only the *composition*
    of exposure (p. 197).

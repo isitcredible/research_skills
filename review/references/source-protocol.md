@@ -26,16 +26,22 @@
 6. Union catalogues and national-library catalogues for physical holdings.
 7. Requester/operator access, interlibrary delivery, or authorized paid access.
    Unattended, log tier 7 as the request the operator must make, record the
-   source `BLOCKED — operator access`, and continue; the rows resting on it stay
-   `INTERIM` until the operator answers.
+   source `BLOCKED — operator access`, and continue.
 
 For each applicable tier, log the query or catalogue route, collection/filter,
 date, and result. One failed search is not an acquisition pass. Complete the
-applicable tiers before recording the source `BLOCKED` in `source-coverage.csv` —
-claim rows resting on it then carry `unverified-here` (rule 7: a limit on the
-review, not a finding); do not claim that a
-source is globally unobtainable and do not let repeated speculative searching
-become a completion condition. Record why skipped tiers are inapplicable.
+applicable tiers before recording the source `BLOCKED` in `source-coverage.csv`.
+One rule then sets the status of the claim rows resting on it (`../SKILL.md`
+Rule 7): mark them `unverified-here`, a limit on the review and not a finding,
+and put the tier-7 request in the final message. There is one exception, for a
+run in which the operator can answer before it ends: where that source alone
+decides a `headline` claim, the row stays `INTERIM` until the operator has
+answered the request or waived the source. In an unattended run nobody can
+answer, so the row is `unverified-here` there too, with the request in the
+final message. Do not
+claim that a source is globally unobtainable and do not let repeated
+speculative searching become a completion condition. Record why skipped tiers
+are inapplicable.
 
 Every acquired source the review quotes is dumped with `pdftotext` into
 `review/extracts/`; the quote checks read only those dumps.

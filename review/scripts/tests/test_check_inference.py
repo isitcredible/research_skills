@@ -88,12 +88,23 @@ class InferenceGateTest(unittest.TestCase):
         (self.root / "SYNTHESIS.md").write_text("The estimate is negative (WCR p .01).\nWCR-S p .04 is fine.\n")
         code, out = run(self.root); self.assertEqual(code, 1); self.assertIn("SYNTHESIS.md:1", out); self.assertNotIn("SYNTHESIS.md:2", out)
 
+    def test_a_wild_bootstrap_cited_without_the_word_cluster_fails_too(self):
+        (self.root / "SYNTHESIS.md").write_text("The wild bootstrap p-value is 0.03.\nThe wild bootstrap (WCR-S) p-value is 0.04.\n")
+        code, out = run(self.root); self.assertEqual(code, 1); self.assertIn("SYNTHESIS.md:1", out); self.assertNotIn("SYNTHESIS.md:2", out)
+
     def test_handoff_excluded_files_skipped(self):
         (self.root / "analysis").mkdir(parents=True, exist_ok=True)
         (self.root / "analysis/notes.md").write_text("old WCR p .01\n")
         self.assertEqual(run(self.root)[0], 1)
         (self.root / "HANDOFF.md").write_text("## inputs\n- SYNTHESIS.md\n## excluded\n- analysis/notes.md | exploratory | notes\n## conflicts\n")
         self.assertEqual(run(self.root)[0], 0)
+
+    def test_handoff_excluded_folder_covers_everything_beneath_it(self):
+        (self.root / "analysis/old").mkdir(parents=True)
+        (self.root / "analysis/old/notes.md").write_text("old WCR p .01\n")
+        for entry, rc in (("analysis/old/", 0), ("analysis/old", 0), ("analysis/ol", 1)):
+            (self.root / "HANDOFF.md").write_text(f"## excluded\n- {entry} | exploratory | notes\n## conflicts\n")
+            self.assertEqual(run(self.root)[0], rc, entry)
 
     def test_shift_share_needs_rejection_table(self):
         d = self.root / "analysis/code-and-data"; d.mkdir(parents=True)
@@ -219,6 +230,40 @@ class InferenceGateTest(unittest.TestCase):
         code, out = run(self.root); self.assertEqual(code, 1); self.assertNotIn("F4", out); self.assertIn("F12", out)
         p.write_text("# Shift-share\nDelete-one-shock jackknife SE = .12.\n## Placebo-shock rejection rates\n### Subheading inside section\nRandomization p = .09.\n")
         code, out = run(self.root); self.assertEqual(code, 0, out)
+
+    def test_f4_accepts_shares_margin_not_applicable_line(self):
+        d = self.root / "analysis/code-and-data"; d.mkdir(parents=True)
+        p = d / "shift-share-diagnostics-REPORT.md"
+        jk = "Shock-level jackknife: not applicable — design defended on the shares.\n"
+        # The exact form, with no section at all.
+        p.write_text("# Shift-share\n" + jk + "Placebo-shock rejection rates: not applicable — shares margin\n")
+        code, out = run(self.root); self.assertEqual(code, 0, out)
+        # Markdown emphasis, a hyphen for the dash, different case, and a trailing reason are tolerated.
+        for line in ("**Placebo-shock rejection rates:** not applicable - shares margin (enclave instrument).",
+                     "- `Placebo-shock rejection rates: not applicable — shares margin`",
+                     "placebo-shock rejection rates: Not applicable – shares margin; the paper makes no shock-level claim"):
+            p.write_text("# Shift-share\n" + jk + line + "\n")
+            code, out = run(self.root); self.assertEqual(code, 0, (line, out))
+        # The line also clears a section that carries no randomization p, and may itself be the heading.
+        p.write_text("# Shift-share\n" + jk + "## Placebo-shock rejection rates\nPlacebo-shock rejection rates: not applicable — shares margin\n")
+        code, out = run(self.root); self.assertEqual(code, 0, out)
+        p.write_text("# Shift-share\n" + jk + "## Placebo-shock rejection rates: not applicable — shares margin\nSee the margin adjudication.\n")
+        code, out = run(self.root); self.assertEqual(code, 0, out)
+        # It leaves F12 owed.
+        p.write_text("# Shift-share\nPlacebo-shock rejection rates: not applicable — shares margin\n")
+        code, out = run(self.root); self.assertEqual(code, 1); self.assertNotIn("F4", out); self.assertIn("F12", out)
+
+    def test_f4_not_applicable_needs_the_shares_margin_reason(self):
+        d = self.root / "analysis/code-and-data"; d.mkdir(parents=True)
+        p = d / "shift-share-diagnostics-REPORT.md"
+        jk = "Shock-level jackknife (CV3) SE = .14.\n"
+        # Any other reason, or none, does not exempt the run: only the shares margin does.
+        for line in ("Placebo-shock rejection rates: not applicable — too few shocks",
+                     "Placebo-shock rejection rates: not applicable",
+                     "Placebo-shock rejection rates: not applicable — shocks margin",
+                     "Placebo-shock rejection rates are not applicable on the shares margin."):
+            p.write_text("# Shift-share\n" + jk + line + "\n")
+            code, out = run(self.root); self.assertEqual(code, 1, (line, out)); self.assertIn("F4", out)
 
     def test_iv_report_needs_effective_f_and_lowercase_mop_fails(self):
         d = self.root / "analysis/code-and-data"; d.mkdir(parents=True)
@@ -363,6 +408,100 @@ class InferenceGateTest(unittest.TestCase):
         code3, out3 = run(self.root)
         self.assertEqual(code3, 1, out3)
         self.assertIn("F3 SYNTHESIS.md:5", out3)
+
+    # ---- F3 and the paper's own words in a CSV --------------------------------
+    HEAD = "claim_id,claim,page,centrality,kind,holds,strongest_defence,status,evidence\n"
+
+    def f3(self, text, name="analysis/claims/claim-ledger.csv"):
+        """The F3 line numbers a run gives for one CSV."""
+        p = self.root / name; p.parent.mkdir(parents=True, exist_ok=True); p.write_text(text, encoding="utf-8")
+        code, out = run(self.root)
+        lines = [int(l.split(f"F3 {name}:")[1].split(":")[0]) for l in out.splitlines() if l.startswith("F3 ")]
+        self.assertEqual(code, 1 if lines else 0, out)
+        p.unlink()
+        return lines
+
+    def test_f3_skips_the_ledgers_columns_of_the_papers_words(self):
+        self.assertEqual(self.f3(self.HEAD +
+            'CL01,We report p-values from the wild cluster bootstrap.,3,headline,description,holds,none,settled,a.log\n'
+            'CL02,"One, two.\nWild cluster bootstrap p-values are in brackets.",3,headline,description,holds,'
+            '"The authors use the wild cluster bootstrap (WCR), p. 9",settled,a.log\n'), [])
+        # the same words in any other column, or in another file's `claim` column, are the review's
+        self.assertEqual(self.f3(self.HEAD +
+            'CL01,A claim.,3,headline,description,holds,none,settled,a.log\n'
+            'CL02,We use the wild cluster bootstrap.,3,headline,description,holds,none,settled,wild cluster bootstrap p = .04\n'), [3])
+        self.assertEqual(self.f3("claim,x\nthe wild cluster bootstrap p is .04,1\n", "analysis/paper/robustness-claims.csv"), [2])
+
+    def test_f3_skips_quoted_spans_in_a_cell_and_nothing_round_them(self):
+        name = "analysis/code-and-data/results.csv"
+        for cell, bad in (
+                ('"The note says ""p-values from the wild cluster bootstrap"" (p. 4)"', False),
+                ('The note says “wild cluster bootstrap” (p. 4)', False),
+                ('note: "wild cluster bootstrap" p. 4', False),
+                # the review's own statement beside a quotation, and between two of them
+                ('"The note says ""wild cluster bootstrap""; our WCR p is .04"', True),
+                ('"""Table 2"" by the wild cluster bootstrap, as in ""Table 3"""', True),
+                # an ordinary quoted cell is not a quotation, nor is an inch mark or an unclosed mark
+                ('"wild cluster bootstrap, p = .04"', True),
+                ('"5"" pipes by the wild cluster bootstrap, 6"" pipes too"', True),
+                ('"He said ""we use the wild cluster bootstrap, p. 4"', True),
+                ('“wild cluster bootstrap p = .04', True)):
+            self.assertEqual(self.f3(f"id,notes\nr1,{cell}\n", name), [2] if bad else [], cell)
+        # a variant named in the quotation still counts for the line, as before
+        self.assertEqual(self.f3('id,notes\nr1,"wild cluster bootstrap (""WCR-S"")"\n', name), [])
+
+    def test_f3_skips_no_column_where_the_cells_cannot_be_told_apart(self):
+        own = "wild cluster bootstrap p = .04"
+        # an unclosed quotation mark in `claim` would otherwise swallow the rest of the file
+        self.assertEqual(self.f3(self.HEAD + f'CL01,"A claim.,3,headline,description,holds,none,settled,{own}\n'), [2])
+        # an unquoted comma shifts the row by one, so `strongest_defence` holds another column's text
+        self.assertEqual(self.f3(self.HEAD + f"CL01,A claim, with a comma,3,headline,description,{own},none,settled,a.log\n"), [2])
+        self.assertEqual(self.f3(self.HEAD + f"CL01,{own}\n"), [2])
+
+    def test_f3_skips_quotations_in_a_report_and_nothing_round_them(self):
+        name = "review/code-and-data-REPORT.md"
+        quote = "We report wild cluster bootstrap p-values."
+        for text, bad in (
+                (f'The paper says "{quote}" (p. 4).', []), (f"The paper says “{quote}” (p. 4).", []),
+                (f"> {quote}\n> WCR throughout.", []), (f"   > {quote}", []),
+                ('The paper says "We report wild\ncluster bootstrap p-values and\nwild cluster bootstrap CIs." (p. 4)', []),
+                (f'| C1 | "{quote}" | p. 4 |', []),
+                # the review's own statement: bare, beside a quotation, between two, or after a block quote
+                (quote, [1]), (f'"{quote}" Our WCR p is .04.', [1]),
+                ('"Table 2" by the wild cluster bootstrap, as in "Table 3"', [1]),
+                ("“Table 2” by the wild cluster bootstrap, as in “Table 3”", [1]),
+                (f"> {quote}\n\nOur wild cluster bootstrap p is .04.", [3]),
+                (f"> {quote}\nOur wild cluster bootstrap p is .04.", [2]),
+                ("p > 0.05 by the wild cluster bootstrap", [1]),
+                # inch marks, and a mark left open, which reaches no quotation further down
+                ('5" pipes by the wild cluster bootstrap, 6" pipes too', [1]),
+                ('He said "we use the wild cluster bootstrap, p. 4', [1]),
+                ('He said "yes.\n\nOur wild cluster bootstrap p is .04."', [3]),
+                ('- He said "yes.\n- Our wild cluster bootstrap p is .04."', [2]),
+                ("He said “yes. Our wild cluster bootstrap p is .04, “Table 3”.", [1]),
+                # fenced code is not a quotation
+                ('```\n> boottest x  // wild cluster bootstrap\nnote "wild cluster bootstrap p"\n```\n"' + quote + '"', [2, 3])):
+            self.assertEqual(self.f3(text + "\n", name), bad, text)
+        # the synthesis and the digest's ledger are read the same way
+        self.assertEqual(self.f3('## Summary\nThey "use WCR p-values"; so WCR it is.\n> WCR\n', "ISSUES.md"), [2])
+
+    def test_report_own_words_keeps_every_line_and_length(self):
+        sys.path.insert(0, str(SCRIPT.parent))
+        import check_inference as ci
+        text = 'a "b\nc" d\r\n> e\n```r\n"f"\n```\n| "g" |\n\n“h”'
+        own = ci.report_own_words(text)
+        self.assertEqual((len(own), len(own.splitlines())), (len(text), len(text.splitlines())))
+        self.assertEqual(own.split(), ["a", "d", "```r", '"f"', "```", "|", "|"])
+
+    def test_csv_cells_split_as_the_csv_module_does(self):
+        import csv, io
+        sys.path.insert(0, str(SCRIPT.parent))
+        import check_inference as ci
+        for text in ('a,b,c\n1,"x, ""y""\nz",3\n', "a,b\r\n1,\r\n,2\r\n", 'a\n""\n', 'a,b\n1,he "said, so"\n',
+                     "a,b\n\n1,2", ""):
+            got = [[text[a:b].replace('""', '"') if q else text[a:b] for a, b, q in row] for row in ci.csv_cells(text)]
+            self.assertEqual(got, [r for r in csv.reader(io.StringIO(text, newline="")) if r], repr(text))
+        self.assertIsNone(ci.csv_cells('a,"b\n1,2\n'))
 
     def test_cv3_warn_ignores_python_def_resid_helper_and_unrelated_loops(self):
         # Pattern from real IV/validity scripts: helper `def resid(...)` using lstsq + later loops

@@ -83,6 +83,83 @@ class ScanPackageTest(unittest.TestCase):
         self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
         self.assertIn("true-GAP command(s): ['gsem']", r.stdout)
 
+    def scan(self, text, name="a.do"):
+        (self.root / name).write_text(text, encoding="utf-8")
+        r = run_script("scan_package.py", str(self.root))
+        self.assertEqual(r.stderr, "")
+        return r
+
+    def test_mata_blocks_are_listed_with_line_and_length(self):
+        r = self.scan(
+            "/* two\n   lines */\n"
+            "mata:\n"
+            "real colvector mygmm(x)\n{\n  return(x)\n}\n"
+            "end\n"
+            "regress y x\n"
+            "mata: st_matrix(\"b\", mygmm(1))\n"
+            "mata clear\n"
+            "capture mata {\n  if (1) {\n    a = 1\n  }\n}\n"
+            "probit y x\n")
+        for line in ("a.do:3   6 line(s)", "a.do:10   1 line(s)", "a.do:12   5 line(s)"):
+            self.assertIn(line, r.stdout)
+        self.assertIn("3 block(s), 12 line(s)", r.stdout)
+        self.assertIn("regress×1", r.stdout)
+        self.assertIn("probit×1", r.stdout)
+        self.assertNotIn("UNKNOWN", r.stdout)
+
+    def test_an_unclosed_mata_block_and_a_mata_file_are_reported(self):
+        self.scan("mata\nx = 1\nregress y x\n")
+        r = self.scan("real f() return(1)\n", name="lib.mata")
+        self.assertIn("a.do:1   3 line(s)   (no end found", r.stdout)
+        self.assertIn("lib.mata:1   1 line(s)", r.stdout)
+
+    def test_options_decide_the_class_of_the_known_gaps(self):
+        for stmt, label in (
+            ("xtreg y x, re vce(robust)", "xtreg, re"),
+            ("xtreg y x if inlist(a, 1, 2)", "xtreg, re"),
+            ("xi: xtreg y i.a, be", "xtreg, be"),
+            ("eststo m1: qui xtreg y x, mle", "xtreg, mle"),
+            ("xtpoisson y x, irr", "xtpoisson, re"),
+            ("xtlogit y x, pa", "xtlogit, pa"),
+            ("acreg y x, network links_mat(l*) id(i) time(t)", "acreg, links_mat network"),
+            ("acreg y x [pw=w], spatial latitude(a) longitude(b) dist(9)", "acreg, [weight]"),
+        ):
+            with self.subTest(stmt):
+                r = self.scan(stmt + "\n")
+                self.assertEqual(r.returncode, 2, r.stdout)
+                self.assertRegex(r.stdout, r"GAP +" + label.replace("[", r"\[").replace("]", r"\]"))
+
+    def test_supported_options_stay_open(self):
+        for stmt in ("xtreg y x if inlist(a, 1, 2), fe vce(cluster re)", "xtlogit y x", "xtpoisson y x, fe",
+                     "bysort g: xtreg y x, fe", "xtivreg y (x = z), fe",
+                     "acreg y x, spatial latitude(a) longitude(b) dist(9) bartlett"):
+            with self.subTest(stmt):
+                r = self.scan(stmt + "\n")
+                self.assertEqual(r.returncode, 0, r.stdout)
+                self.assertNotIn("GAP", r.stdout)
+
+    def test_options_held_in_a_macro_are_flagged(self):
+        r = self.scan("xtreg y x, `opts'\n")
+        self.assertRegex(r.stdout, r"PARTIAL +xtreg, <macro>")
+
+    def test_the_scanner_and_the_database_agree(self):
+        spec = importlib.util.spec_from_file_location("scan_package", SCRIPTS / "scan_package.py")
+        scan = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(scan)
+        c = sqlite3.connect(REFS / "ports.sqlite")
+        rows = c.execute("SELECT keyword, class FROM commands WHERE section = 'Estimation'").fetchall()
+        c.close()
+        known = {}
+        for words, cls in rows:
+            for w in words.split():
+                known.setdefault(w, set()).add(cls)
+        for cmd in scan.PARTIAL:
+            self.assertIn("PARTIAL", known.get(cmd, ()), cmd)
+        for cmd in scan.GAP:
+            self.assertEqual(known.get(cmd), {"GAP"}, cmd)
+        for cmd in ("xtreg", "xtivreg", "xtpoisson", "acreg"):
+            self.assertEqual(known[cmd], {"OPEN", "GAP"}, cmd)
+
 
 class PortsKBTest(unittest.TestCase):
     def test_cli_queries(self):
