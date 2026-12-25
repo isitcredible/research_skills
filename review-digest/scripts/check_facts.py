@@ -453,14 +453,38 @@ def acc_has(acc, rel):
 
 def load_rulings(ledger_path):
     """Rulings recorded in ISSUES.exceptions.md (or legacy ISSUES.facts.md) —
-    `backticked` phrases (>=15 chars) from the flagged ledger line."""
-    out = set()
+    [(phrase_cf, full_line_cf)] for each line carrying a `backticked` phrase
+    (>=15 chars). Pairing the phrase with its own ruling line ensures a style
+    false-positive keep or image-confirmed quote on a line cannot silently
+    clear an unrelated unverified number on that same line."""
+    out = []
     for path in _exceptions_paths(ledger_path):
-        text = open(path, encoding="utf-8", errors="replace").read()
-        out.update(norm(m.group(1)).casefold()
-                   for m in re.finditer(r"`([^`]+)`", text)
-                   if len(norm(m.group(1))) >= 15)
+        for raw_line in open(path, encoding="utf-8", errors="replace"):
+            line_cf = norm(raw_line).casefold()
+            for m in re.finditer(r"`([^`]+)`", raw_line):
+                phrase = norm(m.group(1)).casefold()
+                if len(phrase) >= 15:
+                    out.append((phrase, line_cf))
     return out
+
+
+def is_number_ruled(s, v, flagged_line, rulings):
+    """True when an entry in ISSUES.exceptions.md matches `flagged_line` via
+    its backticked phrase AND explicitly mentions the flagged number `s`/`v`."""
+    s_cf = s.casefold()
+    for phrase, rline in rulings:
+        if phrase not in flagged_line:
+            continue
+        if s_cf in rline:
+            return True
+        for m in NUM_RE.finditer(rline):
+            try:
+                rv = float(m.group(1).replace(",", "").replace("−", "-"))
+            except ValueError:
+                continue
+            if abs(rv - v) <= 1e-9:
+                return True
+    return False
 
 
 def load_disposition_lines(ledger_path):
@@ -717,7 +741,7 @@ def main():
                     n_ok += 1
                 else:
                     flagged = norm(line).casefold()
-                    ruled = any(r in flagged for r in rulings)
+                    ruled = is_number_ruled(s, v, flagged, rulings)
                     if ruled:
                         n_ok += 1
                     else:
@@ -744,7 +768,7 @@ def main():
                 flagged = norm(line).casefold()
                 coarser = [h for d2 in range(d)
                            for h in exact_index.get((d2, v), [])]
-                if any(r in flagged for r in rulings):
+                if is_number_ruled(s, v, flagged, rulings):
                     n_ok += 1
                     print(f"    {s} ~ derived / not literal in corpus — "
                           "ruled in ISSUES.exceptions.md")

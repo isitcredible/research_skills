@@ -306,9 +306,11 @@ _DESIGN_PARTITION_RE = re.compile(
     r"explicit[- ]partition|design[- ]split", re.I,
 )
 _LOO_OR_DATA_EXEMPT_RE = re.compile(
-    r"single[- ]unit|leave[- ]one(?:[- ][a-z]+)?[- ]out|\bloo\b|drop[- ]one|single[- ]country|"
-    r"single[- ]observation|measured[- ]only|data[- ]quality|non[- ]imputed|"
-    r"source[- ]only|complete[- ]case", re.I,
+    r"single[- ]unit|leave[- ]one(?:[- ][a-z]+)?[- ]out|\bloo\b|drop[- ]one|"
+    r"(?:leave|drop)[- ](?:two|three|2|3)[- ]clusters?(?:[- ]out)?|"
+    r"(?:1|2|3|one|two|three)[- ]clusters?|"
+    r"single[- ]country|single[- ]observation|measured[- ]only|data[- ]quality|"
+    r"non[- ]imputed|source[- ]only|complete[- ]case", re.I,
 )
 _INTERACTION_TEST_RE = re.compile(
     r"interact|gelman[- ]stern|difference[- ]test|between[- ]group|"
@@ -480,10 +482,10 @@ def moments_check(path, single=False):
 
     warns = []
     mb, mv, sd = b["mean"], v["mean"], b["sd"]
-    if None not in (mb, mv, sd):
-        if abs(mb) > 0 and (sd <= 0 or abs(mb) >= 0.05 * sd) and abs(mv / mb) > 10:
+    if None not in (mb, mv):
+        if abs(mb) > 0 and (sd is None or sd <= 0 or abs(mb) >= 0.05 * sd) and abs(mv / mb) > 10:
             warns.append(f"variant outcome mean {mv:g} is {abs(mv/mb):.0f}× baseline {mb:g}")
-        elif sd > 0 and abs(mv - mb) > 10 * sd:
+        elif sd is not None and sd > 0 and abs(mv - mb) > 10 * sd:
             warns.append(f"variant outcome mean moved {abs(mv-mb)/sd:.0f} SD from baseline")
     if None not in (b["n"], v["n"]) and 5 * abs(v["n"] - b["n"]) > abs(b["n"]):
         warns.append(f"N goes from {b['n']:g} to {v['n']:g}, a change of more than 20 per cent")
@@ -524,9 +526,10 @@ def module_walk_check(root, fails, warns=None, modules_dir=None):
             mods = [m.lower() for c in cells for m in plain_re.findall(c)]
         flags = [re.sub(r"[*_`]", "", c).strip().lower() for c in cells]
         not_fired = [i for i, f in enumerate(flags)
-                     if f in ("no", "not fired", "not applicable", "na", "n/a")]
+                     if f in ("no", "not fired", "not applicable", "na", "n/a", "unfired")
+                     or re.search(r"\b(?:did not|never|not)\s+fire|\bno\s*[—–-]\s*did not fire", f)]
         fired_at = [i for i, f in enumerate(flags)
-                    if f in ("yes", "gap") or ("fire" in f and not f.startswith("not"))]
+                    if i not in not_fired and (f in ("yes", "gap") or "fire" in f)]
         # The fired/not-fired value is the cell under the header's fired or
         # status column; failing that, the first such value after the module's
         # name. An `NA` in a later cell (no report, no seed) says nothing about
@@ -697,6 +700,9 @@ def no_pass_reason(mrow, kind="", movement=None):
     its notes. `movement` is what movement_reader() gives for the row, (case,
     lost effect); without it the case is read from the notes alone. The result
     of a row that records no case (an `inference` row, a placebo) is not read."""
+    st = field(mrow, "state").lower()
+    if st in ("withdrawn", "superseded", "not_applicable", "not_run", "blocked"):
+        return f"state={st}"
     val = field(mrow, "validity").lower()
     if val in BAD_VALIDITY:
         return val
@@ -1096,6 +1102,10 @@ def _baseline_maps(mrows, rrows, index):
     _build_result_index() of the results rows `rrows`."""
     base_by_fam, base_by_est = {}, {}
     for r in mrows:
+        st = field(r, "state").lower()
+        val = field(r, "validity").lower()
+        if st in ("superseded", "withdrawn", "not_applicable") or val in BAD_VALIDITY:
+            continue
         if field(r, "variant_class").lower() != "baseline":
             continue
         rr = _match_result_row(r, *index)
@@ -1108,47 +1118,48 @@ def _baseline_maps(mrows, rrows, index):
         if b0 is None and se0 is None:
             continue
         fam, est, unit = field(r, "family"), field(rr, "estimand_id"), field(rr, "scale_unit")
-        ends = _to_float(rr.get("ci_low")), _to_float(rr.get("ci_high"))
-        hw0, ci0 = half_width(se0, *ends), half_width(None, *ends)
+        lo0, hi0 = _to_float(rr.get("ci_low")), _to_float(rr.get("ci_high"))
+        hw0, ci0 = half_width(se0, lo0, hi0), half_width(None, lo0, hi0)
         if fam and fam not in base_by_fam:
-            base_by_fam[fam] = (b0, se0, est, unit, hw0, ci0)
+            base_by_fam[fam] = (b0, se0, est, unit, hw0, ci0, lo0, hi0)
         if est and est not in base_by_est:
-            base_by_est[est] = (b0, se0, unit, hw0, ci0)
+            base_by_est[est] = (b0, se0, unit, hw0, ci0, lo0, hi0)
     for rr in rrows:
         est = field(rr, "estimand_id")
         if est and est not in base_by_est:
             b0, se0 = _to_float(rr.get("published_estimate")), _to_float(rr.get("published_se"))
             if b0 is not None or se0 is not None:
-                base_by_est[est] = (b0, se0, field(rr, "scale_unit"), half_width(se0), None)
+                base_by_est[est] = (b0, se0, field(rr, "scale_unit"), half_width(se0), None, None, None)
     return base_by_fam, base_by_est
 
 
 def _baseline_for(row, rrow, base_by_fam, base_by_est=None):
-    """(estimate, standard error, half-width of its interval) of the baseline
+    """(estimate, standard error, half-width, ci_low, ci_high) of the baseline
     a row's result is set beside: the published pair on its results row, else
     its estimand's or family's. The half-width is the one the baseline row's
     `ci_low` and `ci_high` give wherever that row fills them, whatever the
     row's own results row repeats."""
     b0, se0 = _to_float(rrow.get("published_estimate")), _to_float(rrow.get("published_se"))
-    hw0, ci0 = half_width(se0), None
+    hw0, ci0, lo0, hi0 = half_width(se0), None, None, None
     fam = field(row, "family")
     row_est = field(rrow, "estimand_id")
     row_unit = field(rrow, "scale_unit")
     if base_by_est and row_est in base_by_est:
-        eb0, ese0, eunit, ehw0, eci0 = base_by_est[row_est]
+        eb0, ese0, eunit, ehw0, eci0, elo0, ehi0 = base_by_est[row_est]
         if _units_compatible(row_unit, eunit):
-            ci0 = eci0
+            ci0, lo0, hi0 = eci0, elo0, ehi0
             if b0 is None or se0 is None:
                 b0 = eb0 if b0 is None else b0
                 se0, hw0 = (ese0, ehw0) if se0 is None else (se0, hw0)
     if fam in base_by_fam:
-        fb0, fse0, fest, funit, fhw0, fci0 = base_by_fam[fam]
+        fb0, fse0, fest, funit, fhw0, fci0, flo0, fhi0 = base_by_fam[fam]
         if (not row_est or not fest or row_est == fest) and _units_compatible(row_unit, funit):
-            ci0 = fci0 if ci0 is None else ci0
+            if ci0 is None:
+                ci0, lo0, hi0 = fci0, flo0, fhi0
             if b0 is None or se0 is None:
                 b0 = fb0 if b0 is None else b0
                 se0, hw0 = (fse0, fhw0) if se0 is None else (se0, hw0)
-    return b0, se0, (hw0 if ci0 is None else ci0)
+    return b0, se0, (hw0 if ci0 is None else ci0), lo0, hi0
 
 
 def movement_reader(mrows, rrows):
@@ -1166,9 +1177,13 @@ def movement_reader(mrows, rrows):
         if not rrow:
             return recorded_case(notes)[0], False, False, None
         b1 = _to_float(rrow.get("estimate"))
-        b0, _, hw0 = _baseline_for(row, rrow, base_by_fam, base_by_est)
-        lost = effect_lost(notes, b1, b0, hw0)
-        return (recorded_case(notes, b1, b0, lost)[0], lost, bool(b0 is not None and hw0 and abs(b0) <= hw0),
+        b0, _, hw0, lo0, hi0 = _baseline_for(row, rrow, base_by_fam, base_by_est)
+        lost = effect_lost(notes, b1, b0, hw0, lo0, hi0)
+        if lo0 is not None and hi0 is not None and hi0 > lo0:
+            null_base = lo0 <= 0 <= hi0
+        else:
+            null_base = bool(b0 is not None and hw0 and abs(b0) <= hw0)
+        return (recorded_case(notes, b1, b0, lost)[0], lost, null_base,
                 _to_float(rrow.get("p_value")))
     return read
 
@@ -1180,7 +1195,7 @@ def _row_numeric_flags(row, rrow, vc, base_by_fam, base_by_est=None):
     b1, se1 = _to_float(rrow.get("estimate")), _to_float(rrow.get("std_error"))
     p1 = _to_float(rrow.get("p_value"))
     lo, hi = _to_float(rrow.get("ci_low")), _to_float(rrow.get("ci_high"))
-    b0, se0, hw0 = _baseline_for(row, rrow, base_by_fam, base_by_est)
+    b0, se0, hw0, lo0, hi0 = _baseline_for(row, rrow, base_by_fam, base_by_est)
     if (lo is None or hi is None) and b1 is not None and se1 is not None and se1 > 0:
         lo, hi = b1 - 1.96 * se1, b1 + 1.96 * se1
     nonsig = ((p1 is not None and p1 > 0.05)
@@ -1190,7 +1205,7 @@ def _row_numeric_flags(row, rrow, vc, base_by_fam, base_by_est=None):
     if vc in ROBUSTNESS_CLASSES:
         # Neither flag is a case: once the movement test is on record, the
         # case is read from it and both are silent.
-        if case_recorded(field(row, "notes"), effect_lost(field(row, "notes"), b1, b0, hw0)):
+        if case_recorded(field(row, "notes"), effect_lost(field(row, "notes"), b1, b0, hw0, lo0, hi0)):
             return flags
         if b0 is not None and lo is not None and hi is not None and lo <= b0 <= hi:
             flags.append(f"95% CI [{lo:g}, {hi:g}] covers baseline {b0:g} — "
@@ -1255,14 +1270,14 @@ def sensitivity_discipline_check(mcols, mrows, rrows, fails, warns):
         for pid in sf_ids:
             if pid not in by_id:
                 fails.append(f"{rid}: stacked_from parent '{pid}' not found in battery-manifest.csv")
-        if vc == "stacked" and (st in DONE or role == "verdict-bearing"):
+        if vc == "stacked" and st not in ("superseded", "withdrawn", "not_applicable", "blocked") and (st in DONE or role == "verdict-bearing"):
             if len(sf_ids) < 2:
                 fails.append(f"{rid}: variant_class='stacked' requires >= 2 single-component parent IDs "
                              f"in stacked_from (got {len(sf_ids)})")
             for pid in sf_ids:
                 if pid in by_id and _match_result_row(by_id[pid], by_spec, by_spec_prefix, unique_by_art) is None:
                     fails.append(f"{rid}: stacked_from parent '{pid}' has no matching row in results.csv")
-        if vc == "subsample" and role == "verdict-bearing":
+        if vc == "subsample" and role == "verdict-bearing" and st not in ("superseded", "withdrawn", "not_applicable", "blocked"):
             sub_parents = [pid for pid in sf_ids
                            if pid in by_id and field(by_id[pid], "variant_class").lower() == "subsample"]
             if sub_parents and not _DESIGN_PARTITION_RE.search(blob):
@@ -1283,8 +1298,8 @@ def sensitivity_discipline_check(mcols, mrows, rrows, fails, warns):
                 warns.append(f"Check 13 ({rid}): {fl}")
             # The lost effect of review Rule 8, as the two estimates show it.
             b1 = _to_float(rrow.get("estimate")) if rrow else None
-            b0, _, hw0 = _baseline_for(row, rrow, base_by_fam, base_by_est) if rrow else (None, None, None)
-            lost = vc in ROBUSTNESS_CLASSES and effect_lost(field(row, "notes"), b1, b0, hw0)
+            b0, _, hw0, lo0, hi0 = _baseline_for(row, rrow, base_by_fam, base_by_est) if rrow else (None, None, None, None, None)
+            lost = vc in ROBUSTNESS_CLASSES and effect_lost(field(row, "notes"), b1, b0, hw0, lo0, hi0)
             case, against, _ = (read_case(field(row, "notes"), lost) if vc in ROBUSTNESS_CLASSES
                                 else ("", "", ()))
             contradicted = against.startswith(CONTRADICTS)
@@ -1460,8 +1475,16 @@ _ADD_HEAD = re.compile(r"ADD(?![A-Za-z])")
 # What to do with an `### ADD…` block ruled `sound`: follows the block's name.
 ADD_SOUND = ("is ruled `sound` but still titled ADD: retitle it with the number of the "
              "finding that adopted it, or rule it `withdraw`")
-_BLOCK_ID = re.compile(r"([A-Z]{1,4}\d+[a-z]?)\b")
+_BLOCK_ID = re.compile(
+    r"(?!(?:CO2|NO2|SO2|PM2|O2|H2|N2|R2|M2|B2)\b)"
+    r"(?:((?:CL|CH|CTL|DID|EXP|PAN|QM|RDD|SCL|SSH|SN|SC|TH|TS|WA|XS|IV|MS|[DFCLPEJ])\d+[a-z]?)\b"
+    r"|([A-Z]{1,4}\d+[a-z]?)(?=[.:—–\-(]|$))")
 _NAMED_ID = re.compile(r"\b((?:[DF]|CL)\d+[a-z]?)\b")
+
+
+def _match_block_id(head):
+    m = _BLOCK_ID.match(head)
+    return (m.group(1) or m.group(2)) if m else None
 # A dispute the operator decided by keeping the review's text, written under
 # the unchanged ruling: `operator: keep — <reason> (2026-12-25)`.
 _OPERATOR_KEEP = re.compile(
@@ -1480,9 +1503,9 @@ def standing_finding_ids(root):
         if not p.is_file():
             continue
         for head in _BLOCK_HEAD.findall(p.read_text(encoding="utf-8", errors="replace")):
-            m = _BLOCK_ID.match(head)
-            if m:
-                out.setdefault(m.group(1), p.relative_to(root).as_posix())
+            bid = _match_block_id(head)
+            if bid:
+                out.setdefault(bid, p.relative_to(root).as_posix())
     return out
 
 
@@ -1527,8 +1550,8 @@ def soundness_rulings(record_text, synthesis_text="", claim_ids=(), standing_ids
             continue
         ruling = rm.group(1).lower()
         is_add = bool(_ADD_HEAD.match(head))
-        idm = _BLOCK_ID.match(head)
-        ids = {idm.group(1)} if idm else set(_NAMED_ID.findall(head))
+        bid = _match_block_id(head)
+        ids = {bid} if bid else set(_NAMED_ID.findall(head))
         if any(pat.match(head) for _, pat in SECTION_BLOCKS):
             ids = set()
         if ruling not in SOUND_RULINGS:
@@ -1592,9 +1615,11 @@ def soundness_check(root, fails, warns):
     syn_ids = set(_FINDING_HEAD.findall(stext))
 
     kept = []
-    for head, ruling, state in soundness_rulings(text, stext, claim_ids, standing):
-        idm = _BLOCK_ID.match(head)
-        label = idm.group(1) if idm else f"'{head}'"
+    rulings_list = soundness_rulings(text, stext, claim_ids, standing)
+    active_heads = [h for h, r, _ in rulings_list if r != "withdraw"]
+    for head, ruling, state in rulings_list:
+        bid = _match_block_id(head)
+        label = bid if bid else f"'{head}'"
         if state == "kept":
             kept.append(label)
         elif state == "none":
@@ -1612,14 +1637,14 @@ def soundness_check(root, fails, warns):
                        "a decision the operator sent (audit-review, step 5): correct what it names, have "
                        "the auditor read the result, and rule it 'sound'; or leave the audit INTERIM")
         elif state == "open" and ruling == "withdraw" and not _NAMED_ID.search(head) and not (
-                idm or _ADD_HEAD.match(head)):
+                bid or _ADD_HEAD.match(head)):
             out.append(f"{SOUNDNESS}: block '{head}' is ruled 'withdraw' but its heading names no "
                        "finding or claim, so nothing shows that what it ruled on is gone — begin the "
                        "heading with the ID, or title it '### ADD. …' if it was a proposed addition")
-        elif (state == "open" and ruling == "withdraw" and idm and idm.group(1) in standing
-              and idm.group(1) not in syn_ids | claim_ids):
-            out.append(f"{SOUNDNESS}: block '{head}' is ruled 'withdraw' but {idm.group(1)} still heads "
-                       f"a block of {standing[idm.group(1)]} — a withdrawn finding is also taken out of "
+        elif (state == "open" and ruling == "withdraw" and bid and bid in standing
+              and bid not in syn_ids | claim_ids):
+            out.append(f"{SOUNDNESS}: block '{head}' is ruled 'withdraw' but {bid} still heads "
+                       f"a block of {standing[bid]} — a withdrawn finding is also taken out of "
                        "the report or chain map that first stated it (audit-review, step 6), so that "
                        "no later stage picks it up there")
         elif state == "open" and _ADD_HEAD.match(head):
@@ -1644,8 +1669,8 @@ def soundness_check(root, fails, warns):
         cent = (r.get(ck) or "").strip().lower() if ck else ""
         holds = (r.get(hk) or "").strip().lower() if hk else ""
         if (cid and cent in ("headline", "supporting")
-                and not any(re.search(rf"(?<!\w){re.escape(cid)}(?!\w)", h) for h in heads)):
-            out.append(f"{SOUNDNESS}: {cent} claim {cid} is not named in any block heading — every "
+                and not any(re.search(rf"(?<!\w){re.escape(cid)}(?!\w)", h) for h in active_heads)):
+            out.append(f"{SOUNDNESS}: {cent} claim {cid} is not named in any block heading (excluding withdrawn blocks) — every "
                        "headline and supporting claim is audited, whatever its grade, in a block of "
                        "its own or in that of the finding that decides it (`(rows: CL01, CL02)`)")
         if (cid and dk and cent in ("headline", "supporting")
@@ -1713,7 +1738,8 @@ def main():
                 and not set(paths(row, "artifact")) & res_artifacts
                 and rid not in res_specs and rid not in res_spec_prefixes):
             fails.append(f"{rid}: artifact '{art}' has no results.csv row")
-        if field(row, "variant_of") and state in DONE:
+        v_of = field(row, "variant_of")
+        if v_of and v_of.lower() not in (NA, "none", "-") and state in DONE:
             for col in ("patch", "moments"):
                 if col == "moments" and field(row, col).lower() == MOMENTS_EXEMPT:
                     continue

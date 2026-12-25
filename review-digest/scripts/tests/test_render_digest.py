@@ -170,11 +170,24 @@ def test_docstring_uses_current_layout():
     ("status: open\n- finding-bearing: no\n", False),
     ("- **status:** open\n**finding-bearing:** no\n", False),
     ("status: open\nfinding-bearing: yes\n", True),
+    ("finding-bearing: yes\n", True),
+    ("", True),
+    ("status: resolved\n", True),
+    ("route: FOR-AUDIT-REVIEW\n", True),
 ])
 def test_errata_fields_parse_in_any_case_bullet_or_bold(tmp_path, body, blocks):
     write(tmp_path, {"ERRATA.md": "# Errata\n\n### E1. Slip in Table 2\n" + body})
     assert rd.parse_errata(str(tmp_path / "ERRATA.md")) == (
         ["E1. Slip in Table 2"] if blocks else [])
+
+
+def test_errata_header_only_or_intro_does_not_block(tmp_path):
+    write(tmp_path, {"ERRATA.md": "# Errata\n\nNone so far.\n"})
+    assert rd.parse_errata(str(tmp_path / "ERRATA.md")) == []
+    write(tmp_path, {"ERRATA.md": "# Errata\n\nIntro.\n\n### E1. Fixed\nstatus: closed\n"})
+    assert rd.parse_errata(str(tmp_path / "ERRATA.md")) == []
+    write(tmp_path, {"ERRATA.md": "route: FOR-AUDIT-REVIEW\nTable 2 wrong.\n"})
+    assert rd.parse_errata(str(tmp_path / "ERRATA.md")) == ["route: FOR-AUDIT-REVIEW\nTable 2 wrong."]
 
 
 # ---- an issue may cite a file inside a declared directory primary ----------
@@ -1315,3 +1328,23 @@ def test_standing_findings_are_read_alike_by_both_skills(tmp_path):
     (tmp_path / "SYNTHESIS.md").write_text(syn.format("TRUSTWORTHY"))
     out = rd.soundness_refusals(str(tmp_path))
     assert len(out) == 1 and "closes F1 by `operator: keep` while SYNTHESIS.md says Replication: TRUSTWORTHY" in out[0], out
+
+
+def test_fidelity_read_retained_round1_or_blockquote_unsound_does_not_deadlock(tmp_path):
+    _complete_job(tmp_path, 50)
+    sha = rd.sha256_file(str(tmp_path / "ISSUES.md"))
+    write(tmp_path, {
+        "work/digest/reader-check.md": (
+            "### 1. Title\n"
+            "> ruling: unsound\n"
+            "Checked against the synthesis, claim ledger, and primary logs in both rounds; the wording "
+            "was updated cleanly in round 2 with all numbers, scope qualifiers, table references, and "
+            "verbatim quotations verified directly against the accepted inputs and no remaining mismatch "
+            "between the issue body, title, and synthesis.\n"
+            "ruling: fair\n\n"
+            f"issues-sha256: {sha}\n"
+        ),
+    })
+    assert rd.judgement_refusals(str(tmp_path), sha, [1]) == []
+    # A trailing ## Stamp after ### Missing\nNone. is not parsed as a missing fault
+    assert rd.fairness_missing_items("### Missing\nNone.\n\n## Stamp\nissues-sha256: " + sha + "\n") == []

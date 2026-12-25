@@ -8,6 +8,64 @@ from `0.9.13` onward this file is the sole release log.
 
 Below 1.0 any release may change what the skills require of a run.
 
+## 0.9.22 — 2026-12-25
+
+Post-audit hardening and a compression pass across the core review-suite skills.
+Fixes bugs found in the gate scripts, tightens few-cluster and leave-one-out rules,
+and cuts the eight core `SKILL.md` files from 31,116 to 14,589 words (−53 per cent)
+without dropping any soundness, audit, or verification rule.
+
+- **Compressed core skill files (`review`, `audit-review`, `review-digest`).**
+  Removed duplicated essays that already live in `review/references/`
+  (`soundness.md`, `construction-validity.md`, `few-clusters.md`,
+  `design-matrix.md`) and prose restatements of script internals. Fairness and
+  fidelity digest readers now specify what is wrong and what a revision must say
+  without drafting replacement copy, so the compiler writes the fix and the same
+  reader can verify and stamp it (only verbatim or near-verbatim reader-drafted
+  wording requires a fresh reader); downstream propagation of already-verified
+  audit fixes into stage and module reports no longer spawns another full-paper
+  soundness auditor. Added round caps on audit slip-fix re-reads (2 rounds) and
+  digest fairness passes (3 total passes, at most 2 corrections per block).
+- **Statistical and workflow rules (`review`, `audit-review`, `review-digest`).**
+  - Leave-one-out checks dropping 1–3 clusters (or 1 unclustered unit) are exempt
+    from paired-resample movement intervals (where omitted folds force zero
+    differences) and use `change:` checked numerically against `matters:`;
+    dropping 4 or more clusters requires a paired interaction or Gelman–Stern
+    test.
+  - Under few or unequal clusters or shocks, the null-imposed jackknife/WCR-S
+    Anderson–Rubin set decides for instrumented estimates, with jackknife VtF as a
+    companion (`few-clusters.md`, `iv-shift-share.md`, `iv-diagnostics/SKILL.md`).
+    Clarified Hansen's adjusted CV3 interval versus Bell–McCaffrey CR2.
+  - Fixed the omitted-variable bias sign in `construction-validity.md`, aligned
+    the shift-share shock-cluster exposure-sum rule, scoped mandatory Shapley
+    variance shares to headline estimates and claims about explanatory share,
+    aligned pre-deposit-policy severity wording in `review-digest`, and synced
+    re-audit status resets in `audit-review`.
+- **Gate scripts.**
+  - `build_challenge_packet.py` and `check_manifest.py`: fixed `95% CI` and
+    `95 per cent CI` parsing so `95` is never read as a point estimate; fixed
+    asymmetric confidence intervals in `effect_lost()`; added numeric checking of
+    `change:` shifts against `matters:` (rejecting `claim unaltered` when the
+    shift reaches `matters:`); stopped withdrawn tests from counting as passed
+    checks and stopped withdrawn findings from hiding claims listed beside them;
+    aligned estimand/unit baseline matching and 1–3 cluster leave-one-out
+    exemptions.
+  - `check_inference.py`: updated F7 to accept `boottest …, ar jk`, jackknife or
+    WCR-S Anderson–Rubin sets, randomization inference on Anderson–Rubin, and
+    jackknife VtF, while rejecting ordinary CR1 null-imposed AR and `AR(1)` /
+    `AR(p)` false positives.
+  - `check_facts.py`, `check_style.py`, `render_digest.py`, `build_manifest.py`,
+    and `check_coverage.py`: fixed cross-gate exception bypasses in
+    `ISSUES.exceptions.md`, `ERRATA.md` gating alignment, `reader-check.md`
+    deadlocks, and manifest/coverage edge cases.
+  - 754 tests pass from the release repository.
+- **`code-translator` 0.5.1.** `scan_package.py` now preserves commands after
+  `by`/`bysort`/`svy:` prefixes, leading braces, and leading local or global
+  macros (including colons and nested locals), handles nested parentheses,
+  macros before commas, `qui: mata:`, `///` continuations, and `://` URLs,
+  eliminates the `acreg id(network)` false gap, and stops bare `xtivreg2` from
+  poisoning other options.
+
 ## 0.9.21 — 2026-12-25
 
 Every stage that writes, passes, or rules on a finding now answers for whether the

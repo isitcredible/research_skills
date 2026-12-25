@@ -209,7 +209,7 @@ def plumbing_flags(path):
 
 # Plain-language notes: never failures, never kept — rewrite or leave.
 INTERNAL_ID = re.compile(
-    r"\b(?:CL|CH|CTL|DID|EXP|PAN|QM|RDD|SCL|SSH|SN|SC|TH|TS|WA|XS|IV|"
+    r"\b(?:CL|CH|CTL|DID|EXP|PAN|QM|RDD|SCL|SSH|SN|SC|TH|TS|WA|XS|IV|MS|"
     r"[PCLDFE])\d{1,3}[a-z]?\b")
 RECORD_LABEL = re.compile(
     r"\b(?:COMPLETE|INTERIM|BLOCKED|NOT_APPLICABLE|NOT_RUN|NONREPRODUCED|"

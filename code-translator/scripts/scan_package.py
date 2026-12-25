@@ -123,7 +123,7 @@ DO_COMMENT = re.compile(r'//.*$')
 BLOCK_COMMENT = re.compile(r'/\*.*?\*/')
 
 
-MATA_OPEN = re.compile(r'(?:(?:qui\w*|cap\w*|noi\w*|version\s+[\d.]+\s*:)\s*)*mata\b\s*(:|\{)?\s*(.*)$')
+MATA_OPEN = re.compile(r'(?:(?:qui\w*|cap\w*|noi\w*):?\s*|version\s+[\d.]+\s*:\s*)*mata\b\s*(:|\{)?\s*(.*)$')
 
 
 def _mata(s):
@@ -141,9 +141,22 @@ def _mata(s):
 
 
 def _no_comments(text):
-    """Text without comments, line numbers kept."""
+    """Text without comments, line numbers kept (joining `///` continuations onto their start line)."""
     text = re.sub(r'/\*.*?\*/', lambda m: '\n' * m.group(0).count('\n') or ' ', text, flags=re.S)
-    return re.sub(r'(?<![:/])//[^\n]*', '', text)
+    # Join `///` continuations onto the start line while inserting a blank line after to preserve line numbers.
+    lines = text.splitlines()
+    out, i = [], 0
+    while i < len(lines):
+        cur = lines[i]
+        joined = 0
+        while re.search(r'(?<![:/])///[^\n]*$', cur) and i + 1 < len(lines):
+            cur = re.sub(r'(?<![:/])///[^\n]*$', ' ', cur) + lines[i + 1]
+            i += 1
+            joined += 1
+        out.append(re.sub(r'(?<![:/])//[^\n]*', '', cur))
+        out.extend([''] * joined)
+        i += 1
+    return '\n'.join(out)
 
 
 def mata_blocks(path):
@@ -182,29 +195,40 @@ def _top(line, ch):
     return -1
 
 
+def _strip_parens(s):
+    """Strip balanced parenthesized groups iteratively so nested parens cannot leak tokens."""
+    while True:
+        nxt = re.sub(r'\([^()]*\)', ' ', s)
+        if nxt == s:
+            return nxt
+        s = nxt
+
+
 def option_class(cmd, statement):
     """(label, class, note) where the options of a supported command decide its class, else None."""
     if cmd not in PANEL_MODELS and cmd != 'acreg':
         return None
     comma = _top(statement, ',')
     body, opts = (statement, '') if comma < 0 else (statement[:comma], statement[comma + 1:])
-    macro = '`' in opts or '$' in opts
+    macro = '`' in statement or '$' in statement
+    flat_opts = _strip_parens(opts.lower())
     if cmd == 'acreg':
-        hits = sorted({h.lower() for h in ACREG_GAP.findall(opts)})
+        hits = sorted({h.lower() for h in ACREG_GAP.findall(flat_opts)})
         if re.search(r'\[\s*\w*w\w*\s*=', body):
             hits.append('[weight]')
         if hits:
             return f'acreg, {" ".join(hits)}', 'GAP', 'no port for this mode'
     else:
         ported, default = PANEL_MODELS[cmd]
-        words = re.findall(r'[a-z]\w*', re.sub(r'\([^()]*\)', ' ', opts.lower()))
+        words = re.findall(r'[a-z]\w*', flat_opts)
         model = next((w for w in MODEL_WORDS if w in words), None)
         if model is None and not macro:
             model = default
         if model in ported:
             return None
         if model is not None:
-            return f'{cmd}, {model}'.rstrip(', '), 'GAP', f'only {"/".join(sorted(ported))} is ported'
+            label = f'{cmd}, {model}' if model else f'{cmd}, <no-model>'
+            return label, 'GAP', f'only {"/".join(sorted(ported))} is ported'
     if macro:
         return f'{cmd}, <macro>', 'PARTIAL', 'options are in a macro: read them, some modes have no port'
     return None
@@ -245,9 +269,9 @@ def do_commands(path):
     statement running from it to the end."""
     text = open(path, encoding='utf-8', errors='replace').read()
     text = re.sub(r'/\*.*?\*/', ' ', text, flags=re.S)      # block comments
-    # `///` at end of line is a continuation — merge before stripping `//`
+    # `///` at end of line is a continuation — merge before stripping `//` (preserving `://` URLs)
     text = re.sub(r'///[^\S\n]*\n', ' ', text)
-    text = re.sub(r'//[^\n]*', '', text)                   # line comments
+    text = re.sub(r'(?<![:/])//[^\n]*', '', text)          # line comments
     for raw in _statements(text):
         yield from _commands_in(raw.strip())
 
@@ -266,31 +290,45 @@ def _commands_in(line):
         toks = re.findall(r'[A-Za-z_][A-Za-z0-9_.]*', line)
         if not toks:
             return
-    # strip prefixes incl. `bys g: cmd` / `xi: cmd` / `svy: cmd`
-    i = 0
-    while i < len(toks):
-        t = toks[i].rstrip(':').lower()
+    # strip prefixes incl. `bys g: cmd` / `xi: cmd` / `svy: cmd`, braces, and leading macros (`` `qui' cmd ``)
+    rest = line
+    while rest:
+        stripped = re.sub(r"^(?:[{}]+|`+[^']*'+:?|[$]\{?[\w.]+\}?:?)\s*", "", rest)
+        if stripped != rest:
+            rest = stripped
+            continue
+        m_tok = re.match(r'^([A-Za-z_][A-Za-z0-9_.]*)(:)?(.*)$', rest)
+        if not m_tok:
+            break
+        raw_tok, has_colon, tail = m_tok.group(1), bool(m_tok.group(2)), m_tok.group(3)
+        t = raw_tok.lower()
         if t in PREFIXES:
             if t == 'xi':
-                yield 'xi', line
-                if not re.match(r'(?i)\s*(?:\w+\s+)*?xi\b[^:]*:', line):
+                yield 'xi', rest
+                colon = _top(rest, ':')
+                if colon < 0:
                     break                     # `xi i.year*x` is the command form, not a prefix
-            i += 1
-            # `bysort g1 g2: cmd` — skip key vars until ':'
+                rest = rest[colon + 1:].strip()
+                continue
             if t in ('bysort', 'bys', 'by', 'svy'):
-                while i < len(toks) and ':' not in toks[i - 1]:
-                    if ':' in toks[i]:
-                        i += 1
-                        break
-                    i += 1
+                colon = _top(rest, ':')
+                if colon < 0:
+                    break
+                rest = rest[colon + 1:].strip()
+                continue
+            if t == 'version':
+                colon = _top(rest, ':')
+                if colon >= 0:
+                    rest = rest[colon + 1:].strip()
+                    continue
+                break
+            rest = tail.lstrip(':').strip()
             continue
         cmd = ALIASES.get(t, t)
-        at = re.search(r'(?<![\w.])' + re.escape(toks[i]) + r'(?![\w.])', line)
-        stmt = line[at.start():] if at else line
-        yield cmd, stmt
-        colon = _top(stmt, ':') if cmd in COLON_PREFIX else -1
+        yield cmd, rest
+        colon = _top(rest, ':') if cmd in COLON_PREFIX else -1
         if colon >= 0:
-            yield from _commands_in(stmt[colon + 1:].strip())
+            yield from _commands_in(rest[colon + 1:].strip())
         break
 
 

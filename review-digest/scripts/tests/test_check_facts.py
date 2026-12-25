@@ -309,3 +309,13 @@ def test_image_confirmed_quote_ruling_requires_existing_file_path(tmp_path):
     del files["ISSUES.facts.md"]
     rc, out = facts(tmp_path, f'The text states "{quote}".', files)
     assert rc == 0 and "image-confirmed" in out, out
+
+
+def test_style_keep_in_exceptions_never_clears_unrelated_number(tmp_path):
+    body = "The experiment assigns half the subjects to written prompts and finds a 999.99% increase."
+    files = {
+        "SYNTHESIS.md": "Real estimate is 5.0%.\n",
+        "ISSUES.exceptions.md": "- `assigns half the subjects to written prompts` — style false-positive keep\n",
+    }
+    rc, out = facts(tmp_path, body, files)
+    assert rc == 1 and "999.99 not found in corpus" in out, out

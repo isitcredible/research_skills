@@ -7,7 +7,7 @@ Design-specific checklists and tested Stata recipes (`ivreg2`, `weakivtest`, `we
 Core:
 - First-stage coefficient and strength with design-consistent inference (Montiel Olea–Pflueger effective F; `check_inference.py` F13).
 - Reduced form (probe confounding on instrument → outcome directly).
-- Weak-instrument-robust confidence set or test (Anderson–Rubin / CLR; jackknife VtF under few/unequal clusters, `check_inference.py` F1, F6–F7).
+- Weak-instrument-robust confidence set or test (Anderson–Rubin / CLR; null-imposed jackknife/WCR-S Anderson–Rubin decides under few/unequal clusters with jackknife VtF as companion, `check_inference.py` F1, F6–F7).
 - Cluster count at the assignment or instrument-variation level (nominal G and partial-leverage G*).
 - Sensitivity to plausible controls and influential groups (leave-group-out first stages; FS vs RF source accounting via `../../scripts/source_accounting.py --mode iv`).
 
@@ -23,7 +23,7 @@ Never treat a large non-robust first-stage statistic as proof of identification;
 
 - `ivreg2`'s `e(widstat)` returns **Cragg–Donald** without a `vce` option and **Kleibergen–Paap rk Wald F** under `robust`/`cluster()`/`bw()`. Under a clustered run it prints both — read the printed label, never memory, and state which command produced a quoted F.
 - For Montiel Olea–Pflueger effective F (`weakivtest` after `ivreg2`): if `weakivtest` refuses an `ivreghdfe` post-estimation state, partial out absorbed FEs and exogenous controls from `y`, `x`, and `z` via `reghdfe …, absorb(…) resid` and run `ivreg2` + `weakivtest` on the residuals (or compute $F_{\text{eff}}$ directly from the residualised first stage).
-- `e()` may hold NO Anderson–Rubin scalars (`di e(arfp)` returns missing silently) — use `weakiv ivreg2 y (x = z), cluster(g) null(0)` (`e(ar_p)`) for an independent AR route. Reduced-form Wald F and `weakiv`'s LM $\chi^2$ are different statistics and need not agree; with few clusters, the tie-breaker is CV3 / jackknife VtF first and null-imposed grid-inverted WCR-S second (`few-clusters.md`, `../construction-validity.md`), not an asymptotic label.
+- `e()` may hold NO Anderson–Rubin scalars (`di e(arfp)` returns missing silently) — use `weakiv ivreg2 y (x = z), cluster(g) null(0)` (`e(ar_p)`) for an independent AR route. Reduced-form Wald F and `weakiv`'s LM $\chi^2$ are different statistics and need not agree; with few or unequal clusters, the deciding weak-IV-robust set is null-imposed jackknife/WCR-S Anderson–Rubin (`boottest …, ar jk` or delete-one-cluster/shock jackknife AR), with CV3 / jackknife VtF reported beside it as a companion (`few-clusters.md`, `../construction-validity.md`), not an asymptotic label.
 
 ## Shift-share and exposure-weighted designs — checklist
 

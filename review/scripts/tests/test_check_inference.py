@@ -523,5 +523,27 @@ class InferenceGateTest(unittest.TestCase):
         self.assertEqual(code, 0, out)
         self.assertNotIn("CV3/jackknife loop", out)
 
+    def test_f7_rejects_cr1_null_imposed_ar_and_ar1_false_positives(self):
+        rep = self.root / "analysis/code-and-data/iv-diagnostics-REPORT.md"
+        rep.parent.mkdir(parents=True, exist_ok=True)
+        for bad_line in (
+            "WCR-S p = 0.04; residuals show AR(1) autocorrelation; effective F = 12.1\n",
+            "WCR-S p = 0.04; residuals follow AR(p) errors; effective F = 12.1\n",
+            "Null-imposed AR confidence set with ordinary CR1 clustered errors; effective F = 12.1\n",
+        ):
+            rep.write_text(bad_line)
+            code, out = run(self.root)
+            self.assertEqual(code, 1, (bad_line, out))
+            self.assertIn("F7 ", out, (bad_line, out))
+        for good_line in (
+            "Null-imposed Anderson-Rubin set via WCR-S (`boottest y, ar jk`); effective F = 12.1\n",
+            "`boottest y, ar jk`: 95% CI [-0.2, 0.8]; effective F = 12.1\n",
+            "Delete-one-cluster jackknife AR set is unbounded; effective F = 4.5\n",
+            "Randomization inference on the Anderson-Rubin statistic p = 0.08; effective F = 9.2\n",
+        ):
+            rep.write_text(good_line)
+            code, out = run(self.root)
+            self.assertEqual(code, 0, (good_line, out))
+
 if __name__ == "__main__":
     unittest.main()

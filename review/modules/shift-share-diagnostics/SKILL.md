@@ -211,25 +211,29 @@ below.
     - delete one shock cluster at a time (broad sector, or whatever level
       the shocks co-move at).
 
-    **How a shock is deleted.** Delete shock k by adding its share S_k (for
-    a cluster, every member's share; in stacked designs, in every period)
-    as a unit-level control and re-fitting the whole estimator: every
-    control, the intercept and the first stage. This is CV3's
-    re-fit-everything rule (MNW 2023 eq. 15). It is also the companion
-    unit-level control that BHJ 2022 Prop. 5 requires for a shock-level
-    deletion; row deletion in the shock-level form with S_k added to the
-    unit controls is the same estimator. Do NOT drop the shock's row from a
-    shock-level regression whose controls were partialled once on the full
-    sample. That leaves the deleted shift in the leave-out denominator
-    through the other rows, and when one shock is large the jackknife is
-    wrong in either direction, and not by a little: with one dominant shock
-    it can inflate a standard error several-fold and move p-values across
-    .05 both ways. The
-    many-small-shocks asymptotics that license row deletion do not cover a
-    dominant shock. **Validation, required:** the leave-top-shock-out
-    estimate must equal the unit-level regression with that shock's share
-    controlled; assert it before reporting any jackknife.
-    Use t with K−2 (shocks) or G−1 (clusters) degrees of freedom.
+    **How a shock or shock cluster is deleted.** To delete a single shock
+    $k$, add its share $S_k$ (in stacked designs, in every period) as a
+    unit-level control and re-fit the whole estimator: every control, the
+    intercept, and the first stage. To delete a **shock cluster** $C$, drop
+    $\sum_{k \in C} s_{ik} g_k$ from the shift-share variable $Z_i$ and add
+    the **single cluster exposure sum** $S_{i,C} = \sum_{k \in C} s_{ik}$
+    (per period in stacked designs) as a unit-level control — do **not** add
+    every member shock's share individually, which adds $|C| \times T$
+    controls, alters the control set, and can cause singularity. This is
+    CV3's re-fit-everything rule (MNW 2023 eq. 15) and the companion
+    missing-share adjustment of BHJ 2022 Prop. 5. Do NOT drop the shock's
+    row from a shock-level regression whose controls were partialled once on
+    the full sample. That leaves the deleted shift in the leave-out
+    denominator through the other rows, and when one shock is large the
+    jackknife is wrong in either direction, and not by a little: with one
+    dominant shock it can inflate a standard error several-fold and move
+    p-values across .05 both ways. The many-small-shocks asymptotics that
+    license row deletion do not cover a dominant shock. **Validation,
+    required:** the leave-top-shock-out estimate must equal the unit-level
+    regression with that shock's share controlled; assert it before
+    reporting any jackknife.
+    Use t with K−2 (shocks, incomplete shares; K−1 if complete shares) or
+    G−1 (clusters) degrees of freedom.
   - *Report G\*.* Compute it from the partial leverages of the demeaned
     shocks, at both levels, with the top-leverage shocks named.
   - *Cross-check and contrast.* The shock-level CV1 should match the AKM

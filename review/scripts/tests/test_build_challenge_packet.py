@@ -833,6 +833,39 @@ class PacketTest(unittest.TestCase):
         self.assertIn("CL01_to_CL20_20rows_", names[0])
         self.assertIn("CL01_to_CL21_20rows_", names[1])
 
+    def test_movement_parser_and_asymmetric_effect_lost_regressions(self):
+        import sys
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+        import build_challenge_packet as bcp
+        # "95% CI" and "95 per cent CI" must parse est=None (never 95 or 9),
+        # accepting valid intervals and rejecting intervals that fall short of matters:
+        self.assertEqual(bcp.read_figures("matters: 0.05; movement: 95% CI [-0.8, -0.5]")[2], None)
+        self.assertEqual(bcp.read_figures("matters: 0.05; movement: 95 per cent CI [-0.8, -0.5]")[2], None)
+        self.assertEqual(bcp.read_case("matters: 0.05; movement: 95% CI [-0.8, -0.5]; case: moved towards zero")[0], "towards")
+        self.assertEqual(bcp.read_case("matters: 0.05; movement: 95 per cent CI [-0.8, -0.5]; case: moved towards zero")[0], "towards")
+        word, why, _ = bcp.read_case("matters: 0.05; movement: 95% CI [-0.02, -0.01]; case: moved towards zero")
+        self.assertEqual(word, "untested")
+        self.assertIn("does not reach what would matter", why)
+        # Estimate outside its own interval contradicts itself
+        word2, why2, _ = bcp.read_case("matters: 0.05; movement: 0.10 [-0.02, -0.01]; case: moved towards zero")
+        self.assertEqual(word2, "untested")
+        self.assertIn("outside its interval", why2)
+        # Asymmetric baseline CI: [-0.1, 1.5] includes zero so baseline is not significant (not lost);
+        # [0.1, 2.5] excludes zero so dropping from 1.0 to 0.2 IS lost.
+        self.assertFalse(bcp.effect_lost("matters: 0.5", 0.2, 1.0, 0.8, ci_low=-0.1, ci_high=1.5))
+        self.assertTrue(bcp.effect_lost("matters: 0.5", 0.2, 1.0, 1.2, ci_low=0.1, ci_high=2.5))
+        # Leave-one-out / measurement change: checks against matters:
+        word3, why3, missing3 = bcp.read_case("matters: 0.5; change: 1.0 to 0.1; case: claim narrowed")
+        self.assertEqual((word3, why3, missing3), ("narrowed", "", ()))
+        word4, why4, _ = bcp.read_case("matters: 0.5; change: 1.0 to 0.1; case: claim unaltered")
+        self.assertEqual(word4, "untested")
+        self.assertIn("reaches what would matter", why4)
+        # Exact boundary float precision (0.3 - 0.1 = 0.19999999999999998 in IEEE-754)
+        word5, why5, _ = bcp.read_case("matters: 0.2; change: 0.3 to 0.1; case: claim unaltered")
+        self.assertEqual(word5, "untested")
+        self.assertIn("reaches what would matter", why5)
+        self.assertEqual(bcp.read_case("matters: 0.5; change: 1.0 to 0.8; case: claim unaltered")[0], "unaltered")
+
 
 if __name__ == "__main__":
     unittest.main()

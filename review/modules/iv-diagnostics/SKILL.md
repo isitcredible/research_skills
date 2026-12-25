@@ -82,27 +82,29 @@ not run IV diagnostics on an OLS paper to fill a checklist.
     and, for VtF, the null-imposed residual correlation r̂ — computed on
     cluster-robust inputs (CV3 SEs and a cluster-consistent first-stage F);
     see `../../references/methods/mackinnon_nielsen_webb_2023_few_clusters.md`
-    — the AR set inherits the cluster asymptotics that G* measures. The
-    jackknife VtF set of the next check is then the deciding one, with the
-    null-imposed AR set beside it (`../../SKILL.md` Rule 9).
-- **VtF on jackknife inputs — required, and not what `vtf` does.** In any
-  design with few or unequal clusters or shocks, the VtF set is computed from
-  the jackknife covariance of the reduced-form and first-stage coefficients
-  (π̂, γ̂), built from the same leave-out fits as CV3 (and, for shift-share,
-  from the delete-one-shock fits): F̂ = γ̂²/V̂_γγ and r̂(b₀) from that matrix,
-  critical values looked up in the authors' `vtf95.mmat`, the set inverted
-  over b₀. Stata's `vtf.ado` cannot do this: it takes only `robust` or
-  `cluster()` and so always returns the CR1/HC1 set. Run it only as a
-  companion row tagged `VtF-CR1-robustness`; a CR1 VtF that "barely widens"
-  the printed interval is the CR1 variance agreeing with itself, not evidence
-  of strength. With jackknife F̂ ≤ 3.84 the VtF set is unbounded; report it so.
-  The tool lacking the option is never a reason to skip the computation or to
-  log it as a limitation: build it by hand from the leave-out fits.
-  `check_inference.py` F6/F7 enforce this. The VtF set is defined for one
-  instrument and one endogenous regressor: where the estimate has more of
-  either, write the line `VtF-jackknife: not applicable — <reason>` in the
-  report, which F7 accepts, and let the null-imposed AR set on jackknife
-  inputs decide.
+    — the AR set inherits the cluster asymptotics that G* measures. When
+    clusters or shocks are few or unequal, the **null-imposed AR set**
+    (WCR-S `boottest …, ar jk` or delete-one-cluster/shock jackknife AR)
+    decides (`../../SKILL.md` Rule 9), with the jackknife VtF set reported
+    beside it as a companion.
+- **VtF on jackknife inputs — companion check, and not what `vtf` does.**
+  Lee et al.'s `vtf95.mmat` critical values are derived under large-$G$
+  normal asymptotics ($1.96^2 = 3.84$), so at small $G$ they are
+  anti-conservative (e.g., at $G = 10$, $t_{9,0.975}^2 = 5.12$, where
+  CV3-AR is properly unbounded for $\hat{F}_{\text{jack}} = 4.5$ while
+  `vtf95.mmat` returns a bounded set). Report the jackknife VtF set beside
+  the deciding null-imposed AR set for single-instrument designs where
+  clusters or shocks are few or unequal: compute $(\hat{\pi}, \hat{\gamma})$
+  from the same leave-out fits as CV3 (and, for shift-share, from the
+  delete-one-shock fits), $\hat{F} = \hat{\gamma}^2/\hat{V}_{\gamma\gamma}$
+  and $\hat{r}(b_0)$ from that matrix, and invert over $b_0$. Stata's
+  `vtf.ado` takes only `robust` or `cluster()` and returns the CR1/HC1 set
+  (run it only as a companion row tagged `VtF-CR1-robustness`). With
+  jackknife $\hat{F} \le 3.84$ the VtF set is unbounded; report it so.
+  `check_inference.py` F6/F7 require either a null-imposed jackknife/WCR-S
+  AR set or a jackknife VtF set (or `VtF-jackknife: not applicable — <reason>`
+  where neither applies, such as large-$N$ unclustered or multi-instrument
+  models where standard AR/CLR decides).
 - **Null-imposed Anderson–Rubin sets (`boottest` ≥ 4.5.4 or manual grid).**
   Require Stata `boottest` ≥ 4.5.4 (`which boottest`): from v4.5.4 onward,
   `boottest …, ar jk` imposes the null in the AR auxiliary regression and

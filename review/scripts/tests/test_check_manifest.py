@@ -1339,6 +1339,21 @@ class SensitivityDisciplineTest(ManifestSchemaTest):
         self.assertNotIn("Check 13 (one_b): multi-unit", proc.stdout)
         self.assertIn("Check 13 (many): multi-unit subsample row has no paired interaction", proc.stdout)
 
+    def test_leave_two_to_three_clusters_exempt_four_clusters_warns(self):
+        (self.root / "work/sub.json").write_text(MOMENTS_OK)
+        man = SENS_HEADER + "".join(
+            f"{rid},{fam},h,drop clusters,work/out.txt,NA,done,clean,verdict-bearing,,,work/sub.json,,,"
+            f"{words}; {RECORD},subsample,,na,\n"
+            for rid, fam, words in (("two_c", "F1", "leave-two-clusters-out"),
+                                    ("three_c", "F2", "drop 3 clusters"),
+                                    ("four_c", "F3", "drop 4 clusters")))
+        self.write_results(RES_SENS_HEADER + "".join(
+            f"{rid},work/out.txt,1.0,2.0,0.62,-2.92,4.92,10.0,2.0\n" for rid in ("two_c", "three_c", "four_c")))
+        proc = self.run_manifest(man)
+        self.assertNotIn("Check 13 (two_c): multi-unit", proc.stdout)
+        self.assertNotIn("Check 13 (three_c): multi-unit", proc.stdout)
+        self.assertIn("Check 13 (four_c): multi-unit subsample row has no paired interaction", proc.stdout)
+
     def test_subsample_without_moments_and_family_without_baseline_warn(self):
         for name in ("p.diff",):
             (self.root / "work" / name).write_text("{}\n")
@@ -2260,10 +2275,6 @@ class v0912RegressionTest(unittest.TestCase):
         self.assertNotIn("v_zscore: variant outcome mean", proc.stdout)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class TransmissionSentenceTest(unittest.TestCase):
     """A joint with no transmission-test sentence is a WARN, never a FAIL."""
 
@@ -2333,3 +2344,22 @@ class TransmissionSentenceTest(unittest.TestCase):
                  "- Balance on rainfall: shows a gap of 0.2 SD.\n\n"
                  "| Route | What it shows |\n|---|---|\n| J9 | not separable |\n")
         self.assertEqual(self._run("Transmission (J1): needed.", rival), ([], []))
+
+    def test_audit_regression_fixes(self):
+        import sys
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+        import check_manifest as cm
+        # Retired manifest rows never pass Check 11 holds test:
+        mrow = {
+            "id": "R1", "state": "withdrawn", "validity": "clean",
+            "variant_class": "single_change", "row_role": "verdict-bearing",
+            "notes": "matters: 0.5; movement: 0.01 [-0.02, 0.04]; case: stable",
+        }
+        self.assertIn("withdrawn", cm.no_pass_reason(mrow, "causal effect"))
+        # Chemical/stat headings like "CO2 emissions" do not falsely close on withdraw
+        r = cm.soundness_rulings("### CO2 emissions\nruling: withdraw\n", "## Findings\n", {"CL01"})
+        self.assertEqual(r, [("CO2 emissions", "withdraw", "open")])
+
+
+if __name__ == "__main__":
+    unittest.main()

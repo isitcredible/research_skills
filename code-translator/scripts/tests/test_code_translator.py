@@ -130,13 +130,44 @@ class ScanPackageTest(unittest.TestCase):
                 self.assertRegex(r.stdout, r"GAP +" + label.replace("[", r"\[").replace("]", r"\]"))
 
     def test_supported_options_stay_open(self):
-        for stmt in ("xtreg y x if inlist(a, 1, 2), fe vce(cluster re)", "xtlogit y x", "xtpoisson y x, fe",
-                     "bysort g: xtreg y x, fe", "xtivreg y (x = z), fe",
-                     "acreg y x, spatial latitude(a) longitude(b) dist(9) bartlett"):
+        for stmt, expected in (
+            ("xtreg y x if inlist(a, 1, 2), fe vce(cluster re)", "xtreg"),
+            ("xtlogit y x", "xtlogit"),
+            ("xtpoisson y x, fe", "xtpoisson"),
+            ("bysort g: xtreg y x, fe", "xtreg"),
+            ("xtivreg y (x = z), fe", "xtivreg"),
+            ("acreg y x, spatial latitude(a) longitude(b) dist(9) bartlett", "acreg"),
+            ("acreg y x, spatial latitude(a) longitude(b) dist(9) id(network) time(year)", "acreg"),
+        ):
             with self.subTest(stmt):
                 r = self.scan(stmt + "\n")
                 self.assertEqual(r.returncode, 0, r.stdout)
                 self.assertNotIn("GAP", r.stdout)
+                self.assertIn(expected, r.stdout)
+
+    def test_prefix_and_nested_paren_regressions(self):
+        for stmt, needle in (
+            ("bysort g: gsem (y <- x)", "gsem"),
+            ("svy: xtreg y x, re", "xtreg, re"),
+            ("xtreg y x, vce(bootstrap, reps(50) fe) re", "xtreg, re"),
+            ("`qui' gsem (y <- x)", "gsem"),
+            ("`qui': gsem (y <- x)", "gsem"),
+            ("$qui: gsem (y <- x)", "gsem"),
+            ("``qui'' gsem (y <- x)", "gsem"),
+            ("{ gsem (y <- x) }", "gsem"),
+        ):
+            with self.subTest(stmt):
+                r = self.scan(stmt + "\n")
+                self.assertEqual(r.returncode, 2, r.stdout)
+                self.assertIn(needle, r.stdout)
+
+    def test_macro_before_comma_and_bare_xtivreg2_isolation(self):
+        r = self.scan("acreg y x `opts'\n")
+        self.assertRegex(r.stdout, r"PARTIAL +acreg, <macro>")
+        r2 = self.scan("xtivreg2 y (x = z)\nxtivreg2 y (x = z), fe\n")
+        self.assertEqual(r2.returncode, 2, r2.stdout)
+        self.assertRegex(r2.stdout, r"GAP +xtivreg2, <no-model>×1")
+        self.assertRegex(r2.stdout, r"OPEN +xtivreg2×1")
 
     def test_options_held_in_a_macro_are_flagged(self):
         r = self.scan("xtreg y x, `opts'\n")

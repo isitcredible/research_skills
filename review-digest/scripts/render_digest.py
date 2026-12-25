@@ -430,15 +430,22 @@ def dir_listing_sha256(path):
 
 
 def parse_errata(path):
-    """Titles of open ERRATA items that block completion: status: open
-    without an explicit `finding-bearing: no`. ###-headed blocks where
-    headers exist; a headerless file is one block."""
+    """Titles of ERRATA items that block completion: every item that is
+    neither `status: closed` nor `finding-bearing: no`. A half-written
+    item (missing `status:` or using another status value) blocks.
+    ###-headed blocks where headers exist; a headerless file is one block,
+    skipping a title/intro chunk with no errata fields."""
     text = open(path, encoding="utf-8", errors="replace").read()
     chunks = (re.split(r"(?m)^(?=### )", text) if "### " in text
               else [text])
     blocked = []
     for chunk in chunks:
-        if errata_field(chunk, "status") != "open":
+        if not chunk.startswith("### ") and not any(
+            errata_field(chunk, k)
+            for k in ("status", "finding-bearing", "route", "FOR-AUDIT-REVIEW")
+        ):
+            continue  # file heading or introduction, not an item
+        if errata_field(chunk, "status") == "closed":
             continue
         if errata_field(chunk, "finding-bearing") == "no":
             continue
@@ -705,9 +712,10 @@ FRESH_READS = (
 )
 STAMP_RE = re.compile(r"^[ \t>*_`-]*issues-sha256[*_`]*\s*:[*_`\s]*([0-9a-f]{64})[*_`]*\s*$",
                       re.M | re.I)
-UNSOUND_RE = re.compile(r"^[ \t>*_`-]*ruling[*_`]*\s*:\s*[*_`]*unsound\b", re.M | re.I)
-RULING_RE = re.compile(r"^[ \t>*_`-]*ruling[*_`]*\s*:[*_`\s]*([a-z]+)", re.M | re.I)
+UNSOUND_RE = re.compile(r"^[ \t*_`-]*ruling[*_`]*\s*:\s*[*_`]*unsound\b", re.M | re.I)
+RULING_RE = re.compile(r"^[ \t*_`-]*ruling[*_`]*\s*:[*_`\s]*([a-z]+)", re.M | re.I)
 BLOCK_HEAD_RE = re.compile(r"^###[ \t]+(.+?)[ \t]*$", re.M)
+_BLOCK_END_RE = re.compile(r"^(?:##[ \t]+|---+[ \t]*$)", re.M)
 # A fairness-read block: `### 3. Title` (also `### Issue 3 …`, `### #3 …`),
 # `### Summary`, `### Assessment`.
 FAIR_ISSUE_RE = re.compile(r"(?:issue\s+)?#?(\d+)(?!\w)", re.I)
@@ -743,8 +751,16 @@ _ADD_HEAD = re.compile(r"ADD(?![A-Za-z])")
 # What to do with an `### ADD…` block ruled `sound`: follows the block's name.
 ADD_SOUND = ("is ruled `sound` but still titled ADD: retitle it with the number of the "
              "finding that adopted it, or rule it `withdraw`")
-_BLOCK_ID = re.compile(r"([A-Z]{1,4}\d+[a-z]?)\b")
+_BLOCK_ID = re.compile(
+    r"(?!(?:CO2|NO2|SO2|PM2|O2|H2|N2|R2|M2|B2)\b)"
+    r"(?:((?:CL|CH|CTL|DID|EXP|PAN|QM|RDD|SCL|SSH|SN|SC|TH|TS|WA|XS|IV|MS|[DFCLPEJ])\d+[a-z]?)\b"
+    r"|([A-Z]{1,4}\d+[a-z]?)(?=[.:—–\-(]|$))")
 _NAMED_ID = re.compile(r"\b((?:[DF]|CL)\d+[a-z]?)\b")
+
+
+def _match_block_id(head):
+    m = _BLOCK_ID.match(head)
+    return (m.group(1) or m.group(2)) if m else None
 # A dispute the operator decided by keeping the text as it is, written under
 # the unchanged ruling: `operator: keep — <reason> (2026-12-25)`. Read in the
 # audit's soundness record and in the fairness read alike.
@@ -777,9 +793,9 @@ def standing_finding_ids(review_dir):
             continue
         with open(path, encoding="utf-8", errors="replace") as fh:
             for head in BLOCK_HEAD_RE.findall(fh.read()):
-                m = _BLOCK_ID.match(head)
-                if m:
-                    out.setdefault(m.group(1), rel.replace(os.sep, "/"))
+                bid = _match_block_id(head)
+                if bid:
+                    out.setdefault(bid, rel.replace(os.sep, "/"))
     return out
 
 
@@ -810,8 +826,8 @@ def soundness_rulings(record_text, synthesis_text="", claim_ids=(), standing_ids
             out.append((head, None, "none"))
             continue
         ruling = rm.group(1).lower()
-        idm = _BLOCK_ID.match(head)
-        ids = {idm.group(1)} if idm else set(_NAMED_ID.findall(head))
+        bid = _match_block_id(head)
+        ids = {bid} if bid else set(_NAMED_ID.findall(head))
         if any(pat.match(head) for _, pat in SECTION_BLOCKS):
             ids = set()
         if ruling not in SOUND_RULINGS:
@@ -903,8 +919,8 @@ def soundness_refusals(review_dir):
         for head, ruling, state in soundness_rulings(text, syn_text,
                                                      _claim_ids(review_dir),
                                                      standing_finding_ids(review_dir)):
-            idm = _BLOCK_ID.match(head)
-            label = idm.group(1) if idm else f"'{head}'"
+            bid = _match_block_id(head)
+            label = bid if bid else f"'{head}'"
             if state == "kept":
                 kept.append(label)
             elif state == "open" and ruling == "sound" and _ADD_HEAD.match(head):
@@ -941,6 +957,13 @@ def soundness_refusals(review_dir):
 
 
 # ---- the two fresh reads ---------------------------------------------------
+def _block_body(text, heads, i):
+    end = heads[i + 1].start() if i + 1 < len(heads) else len(text)
+    chunk = text[heads[i].end():end]
+    m_end = _BLOCK_END_RE.search(chunk)
+    return chunk[:m_end.start()] if m_end else chunk
+
+
 def fairness_blocks(text):
     """{key: (heading, last ruling or None, text)} for the blocks of a fairness
     read. key is an issue number (int) for `### <n>. …`, "Summary" or
@@ -952,15 +975,16 @@ def fairness_blocks(text):
     heads = list(BLOCK_HEAD_RE.finditer(text))
     blocks = {}
     for i, m in enumerate(heads):
-        head = m.group(1)
-        body = text[m.end(): heads[i + 1].start() if i + 1 < len(heads) else len(text)]
-        if FAIR_MISSING_RE.fullmatch(head):
+        head = m.group(1).strip()
+        clean_head = re.sub(r"^[*_`]+|[*_`]+$", "", head).strip()
+        body = _block_body(text, heads, i)
+        if FAIR_MISSING_RE.fullmatch(clean_head):
             continue
-        im, sm = FAIR_ISSUE_RE.match(head), FAIR_SECTION_RE.match(head)
-        key = int(im.group(1)) if im else (sm.group(1).capitalize() if sm else head)
+        im, sm = FAIR_ISSUE_RE.match(clean_head), FAIR_SECTION_RE.match(clean_head)
+        key = int(im.group(1)) if im else (sm.group(1).capitalize() if sm else clean_head)
         rulings = RULING_RE.findall(body)
         _, before, earlier = blocks.get(key, (None, None, ""))
-        blocks[key] = (head, rulings[-1].lower() if rulings else before, earlier + "\n" + body)
+        blocks[key] = (clean_head, rulings[-1].lower() if rulings else before, earlier + "\n" + body)
     return blocks
 
 
@@ -971,9 +995,10 @@ def fairness_missing_items(text):
     heads = list(BLOCK_HEAD_RE.finditer(text))
     items = []
     for i, m in enumerate(heads):
-        if not FAIR_MISSING_RE.fullmatch(m.group(1)):
+        clean_head = re.sub(r"^[*_`]+|[*_`]+$", "", m.group(1).strip()).strip()
+        if not FAIR_MISSING_RE.fullmatch(clean_head):
             continue
-        body = text[m.end(): heads[i + 1].start() if i + 1 < len(heads) else len(text)]
+        body = _block_body(text, heads, i)
         body = re.sub(r"(?mi)^[ \t>*_`-]*ruling[*_`]*\s*:.*$", "", STAMP_RE.sub("", body))   # it takes no ruling
         for para in re.split(r"\n\s*\n|\n(?=[ \t]*(?:[-*+]|\d+[.)])[ \t])", body):
             item = " ".join(re.sub(r"^[ \t]*(?:[-*+]|\d+[.)])[ \t]+", "", para).split())
@@ -1157,7 +1182,24 @@ def judgement_refusals(review_dir, ledger_sha, issue_ranks=(), assessment=None):
                        f"word(s) apart from its stamp, where at least "
                        f"{FIDELITY_MIN_WORDS} are expected ({rel}) — the reader "
                        "records what it checked and found (review-digest step 3b)")
-        if UNSOUND_RE.search(text):
+        # Fidelity read: evaluate per-block last ruling (or whole-file last
+        # ruling when unblocked) and ignore `>` block quotes, so retaining
+        # round-1 history does not deadlock `--finalize` after a later pass.
+        f_blocks = fairness_blocks(text)
+        unresolved_unsound = False
+        if f_blocks:
+            for _, (_, f_ruling, f_body) in f_blocks.items():
+                if f_ruling == "unsound":
+                    last = list(RULING_RE.finditer(f_body))[-1]
+                    if not OPERATOR_KEEP_RE.search(f_body, last.end()):
+                        unresolved_unsound = True
+                        break
+        else:
+            all_r = list(RULING_RE.finditer(text))
+            if all_r and all_r[-1].group(1).lower() == "unsound":
+                if not OPERATOR_KEEP_RE.search(text, all_r[-1].end()):
+                    unresolved_unsound = True
+        if unresolved_unsound:
             out.append(f"the {what} still rules an issue unsound ({rel}) — fix "
                        "it in the ledger if the digest introduced the fault, or "
                        "log a finding-bearing erratum and return the review to "

@@ -148,16 +148,20 @@ module, as below.
      chosen for its result: randomization inference where assignment was random and
      treated clusters are few; for any instrumented estimate, the weak-instrument-
      robust set, built on jackknife inputs where clusters or shocks are few or
-     unequal (`../iv-diagnostics/`); otherwise CV3, read with the adjusted
-     interval of step 2 where few clusters are treated. Where assignment was not
-     random and only one or two clusters are treated, CV3 is undefined or its
-     adjusted interval has about one degree of freedom, and it cannot decide:
-     name instead, still before computing anything,
+     unequal (null-imposed AR decides, `../iv-diagnostics/`; where a randomized
+     trial with few treated clusters is also instrumented, randomization inference
+     on the Anderson–Rubin statistic meets both); otherwise CV3, using Hansen's
+     adjusted CV3 interval or the Bell–McCaffrey CR2 Satterthwaite interval where
+     few clusters are treated (`../../references/designs/few-clusters.md`). Where
+     assignment was not random and only one or two clusters are treated, CV3 is
+     undefined or its adjusted interval has about one degree of freedom, and it
+     cannot decide: name instead, still before computing anything,
      the method whose assumptions this design can best defend (randomization
      inference where there is a case that treated and untreated units are
-     exchangeable; a conformal or prediction interval where the pre-treatment
-     period is long and the errors are stable over it,
-     `../synthetic-control-diagnostics/`), and state that assumption in the row.
+     exchangeable in both size and error variance — plain permutation over-rejects
+     severely when treated clusters are more variable; or a conformal or prediction
+     interval where the pre-treatment period is long and the errors are stable over
+     it, `../synthetic-control-diagnostics/`), and state that assumption in the row.
      Only where none can be defended is the inference uninformative
      (`../../SKILL.md` Rule 9). Grade on the deciding method and report the
      others beside it. Where CV3, WCR-S, WCR-C and randomization disagree, report the

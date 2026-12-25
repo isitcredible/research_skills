@@ -126,8 +126,8 @@ END_STATE = re.compile(r"\b(NONREPRODUCED|PROXY|BLOCKED|NOT_APPLICABLE)\b")
 REPRODUCED = re.compile(r"\breproduc(?:ed|es)\b", re.I)
 NEGATED = re.compile(r"(\bnot|n't|\byet|\bbe|\bbeen)[\s_-]+(\w+[\s_-]+)?$", re.I)
 STATE_COLS = ("state", "status")
-LISTING = re.compile(r"(?:listing|checked|inventory)\s*[:=]\s*<?([^\s>)`,;]+)", re.I)
-LISTING_ONLY = re.compile(r"\blisting\s*[:=]\s*<?([^\s>)`,;]+)", re.I)
+LISTING = re.compile(r"[*_`]*(?:listing|checked|inventory)[*_`]*\s*[:=]\s*[*_`<]*([^\s>)`,;*]+)", re.I)
+LISTING_ONLY = re.compile(r"\b[*_`]*listing[*_`]*\s*[:=]\s*[*_`<]*([^\s>)`,;*]+)", re.I)
 # sections of SYNTHESIS.md that carry no evidence lines by design
 PLAIN_SECTIONS = re.compile(r"##\s+(?:What the paper establishes\b|Status\b)", re.I)
 
@@ -268,15 +268,17 @@ def ledger_records(path, text):
 def record_status(record, state):
     """'resolved' (an end state), 'unchecked' (logged as unexamined) or None
     (the record cites the exhibit without recording a state for it)."""
-    for text in ([state] if state is not None else []) + [record]:
-        if END_STATE.search(text):
+    if state is not None:
+        if END_STATE.search(state) or re.match(r"\s*done\b", state):
             return "resolved"
-    if state is not None and re.match(r"\s*done\b", state):
+        if UNCHECKED.search(state):
+            return "unchecked"
+    if END_STATE.search(record):
         return "resolved"
     for m in REPRODUCED.finditer(record):
         if not NEGATED.search(record[:m.start()]):
             return "resolved"
-    if UNCHECKED.search(state if state is not None else record):
+    if UNCHECKED.search(record):
         return "unchecked"
     return None
 
@@ -521,8 +523,7 @@ def main():
         for ln, line in enumerate(lines, 1):
             if blocks[ln - 1] is None or not (DEFERRAL.search(line) or ADJUDICATE.search(line)):
                 continue
-            hit = LISTING.search("\n".join(lines[max(0, ln - 3):ln + 2]))
-            cands = ([hit.group(1)] if hit else []) + LISTING_ONLY.findall(blocks[ln - 1])
+            cands = LISTING.findall("\n".join(lines[max(0, ln - 3):ln + 2])) + LISTING_ONLY.findall(blocks[ln - 1])
             tgts = [(root / c.rstrip(".")).resolve() for c in cands]
             if any(t.is_file() and root in t.parents for t in tgts):
                 continue

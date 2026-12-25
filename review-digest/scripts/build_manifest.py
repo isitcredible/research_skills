@@ -319,9 +319,9 @@ def main():
     status, audit, inputs, primaries, excluded, conflicts = \
         parse_handoff(handoff)
 
-    raw_in = {p.split("§")[0].split("#")[0].strip() for p in inputs}
-    pr_set = {p.split("§")[0].split("#")[0].strip() for p in primaries}
-    ex_set = {e["path"] for e in excluded}
+    raw_in = {re.sub(r"^\./+", "", p.split("§")[0].split("#")[0].strip()) for p in inputs}
+    pr_set = {re.sub(r"^\./+", "", p.split("§")[0].split("#")[0].strip()) for p in primaries}
+    ex_set = {re.sub(r"^\./+", "", e["path"]) for e in excluded}
     ex_files = set()
     for ep in ex_set:
         full_ep = os.path.join(review_dir, ep)

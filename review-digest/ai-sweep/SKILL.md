@@ -70,7 +70,7 @@ Scoping flags:
 
 - `--skip-fields 'system_prompt|notes'`: a field-name pattern for lines that never render. A matching `field: |` / `field: >-` block scalar exempts its whole indented block. Sweep only what a reader sees.
 - YAML frontmatter and `#` comments in `.yaml/.yml` are exempt without flags. Fenced code and `<style>`/`<script>` blocks are skipped.
-- `--no-plumbing` turns off the plumbing axis. review-digest's ledger shim uses it, because the ledger's unrendered lines (`sources:`, `evidence:`) name review files; the digest's own check covers the rendered text.
+- `--no-plumbing` turns off the plumbing axis altogether. `review-digest`'s `check_style.py` passes `--skip-fields` to exempt unrendered ledger metadata (`sources:`, `evidence:`) and `--no-plumbing` only because `check_style.py` and the digest's fidelity reader enforce the digest's own process-narration rules on the rendered text.
 - `--mechanical-only`, `--warn-only`, `--rescan`, `--threshold`, `--watch`, `--plumb`, `--chunk-chars`, `--overlap`, `--timeout`, and `--retries`. The last two set the seconds per attempt and the number of extra attempts on the scanner. A stalled or incomplete scan fails the gate; it never hangs it.
 - `--scan-dir` is a CACHE dir that the script owns. The default is `<file>/.style-scan/`.
   - An `.ai-sweep-owned` marker file gates every deletion.
@@ -128,7 +128,7 @@ Two escape-closers:
 
 ## Where it sits
 
-- **The engine is canonical here.** review-digest's step-2 prose check calls it through its `scripts/check_style.py`, a shim that supplies the ledger battery, the ledger's internal-field list, and `--no-plumbing`. The ledger narrates the review's process by design, so its no-plumbing rule is the digest's own read, not this net.
+- **The engine is canonical here.** `review-digest`'s step-2 prose check calls it through its `scripts/check_style.py`, a shim that supplies the ledger battery, `--skip-fields` for unrendered ledger metadata, and `--no-plumbing` (process narration in rendered digest prose is enforced by `check_style.py`'s own rules and the fidelity read).
 - **Where the folder lives.** This skill lives inside review-digest (`review-digest/ai-sweep/`), which finds the engine at `ai-sweep/scripts`. To use the sweep on its own, link or copy this folder into the skills directory.
 - **Cut, but keep it somewhere.** Construction detail that the plumbing axis evicts from a deliverable belongs in a technical appendix or the project notes: "cut here, ensure it lives in the appendix", not delete.
 - **Tests.** Tests for the engine's deterministic parts (the mechanical tell pass, the keep record, the scanner-missing path) are in `scripts/tests/`: run `python3 -m pytest -q -p no:cacheprovider scripts/tests` from this folder.

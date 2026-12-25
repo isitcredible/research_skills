@@ -29,9 +29,10 @@ Checks (FAIL exits 1):
   F6  every Stata `vtf` call carries the tag `VtF-CR1-robustness`: vtf.ado takes only robust or cluster() (CR1/HC1)
       variance and has no jackknife input, so its output is a CR1 companion row, never the VtF result in a design with
       few or unequal clusters or shocks;
-  F7  a run with an IV-diagnostics report carries a VtF set computed on jackknife inputs: a line naming VtF with
-      `jackknife` or `CV3` (jackknife covariance of the reduced-form and first-stage coefficients, F-hat and r-hat
-      from it), or a line `VtF-jackknife: not applicable — <reason>`.
+  F7  a run with an IV-diagnostics report carries a null-imposed jackknife/WCR-S Anderson–Rubin set (or
+      randomization inference on the Anderson–Rubin statistic for randomized few-cluster IV), or a VtF set
+      computed on jackknife/CV3 inputs (jackknife covariance of the reduced-form and first-stage coefficients,
+      F-hat and r-hat from it), or a line `VtF-jackknife: not applicable — <reason>`.
   F8–F10 retired: fixed in Stata `boottest` 4.5.4/4.5.5 (2026-10-22/24), where `ar` imposes the null, `jk` matches
       MNW WCR-S at non-zero nulls and inverted CIs, and `boottest.ado` propagates non-zero `_rc` on refusal.
       Require `boottest` >= 4.5.4 (`which boottest`).
@@ -724,13 +725,19 @@ def main():
     for p in ivr_cands:
         if p not in ivr and not is_excluded(p) and not stub(p):
             ivr.append(p)
-    vjk = re.compile(r"VtF.*(jackknif|CV3)|(jackknif|CV3).*VtF|VtF-jackknife:\s*not applicable", re.I)
+    vjk = re.compile(
+        r"VtF.*(jackknif|CV3)|(jackknif|CV3).*VtF|[*_`]*VtF-jackknife[*_`]*:\s*not applicable|"
+        r"boottest[^\n]*(?:\bar\b[^\n]*\bjk\b|\bjk\b[^\n]*\bar\b)|"
+        r"(?:jackknif|CV3|WCR-S|delete-one-shock|delete-one-cluster|randomi[sz]ation\s+inference|permutation|\bRI\b).*(?:Anderson.?Rubin|\bAR\b(?!\s*\(\s*[0-9pq]\b))|"
+        r"(?:Anderson.?Rubin|\bAR\b(?!\s*\(\s*[0-9pq]\b)).*(?:jackknif|CV3|WCR-S|delete-one-shock|delete-one-cluster|randomi[sz]ation\s+inference|permutation|\bRI\b)",
+        re.I,
+    )
     eff = re.compile(r"(?:(?i:effective\s+F|F[_~]?eff\b|Montiel\s+Olea|Olea.{0,20}Pflueger|weakivtest|Effective-F:\s*not applicable)|\bMOP\b)")
     for p in ivr:
         rel = str(p.relative_to(root))
         txt = p.read_text(errors="ignore")
         if not any(vjk.search(l) for l in txt.splitlines()):
-            fails.append(f"F7 IV-diagnostics report without a VtF set on jackknife inputs: {rel}")
+            fails.append(f"F7 IV-diagnostics report without a jackknife/WCR-S Anderson-Rubin or jackknife VtF set: {rel}")
         if not any(eff.search(l) for l in txt.splitlines()):
             fails.append(f"F13 IV-diagnostics report without Montiel Olea-Pflueger effective F: {rel}")
 

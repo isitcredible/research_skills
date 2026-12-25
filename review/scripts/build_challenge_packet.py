@@ -159,7 +159,7 @@ NON_ACTIVE_STATES = {"superseded", "withdrawn", "not_applicable"}
 # The outcome of the movement test, as agents write it in a manifest row's
 # `notes` (references/construction-validity.md): `…; case: moved across zero`.
 # check_manifest.py reads the same field to silence its reminder.
-CASE_FIELD = re.compile(r"(?im)(?:^|[;,.\])|\d])[ \t]*[*_`]*case[*_`]*[ \t]*:[ \t]*([^;\n]*)")
+CASE_FIELD = re.compile(r"(?im)(?:^|[;,.\])])[ \t]*[*_`]*case[*_`]*[ \t]*:[ \t]*([^;\n]*)")
 CASE_COLUMNS = (("stable", "stable"),
                 ("towards", "moved towards or across zero"),
                 ("away", "moved away from zero"),
@@ -174,7 +174,7 @@ MEASUREMENT_COLUMNS = (("unaltered", "claim unaltered"),
 _LABEL = r"[*_`]*{}[*_`]*[ \t]*:"
 _ANY_LABEL = _LABEL.format(r"\b(?:matters|movement|change|case)")
 RECORD_FIELDS = {
-    name: re.compile(r"(?im)(?:^|[;,.\])|\d])[ \t]*" + _LABEL.format(name)
+    name: re.compile(r"(?im)(?:^|[;,.\])])[ \t]*" + _LABEL.format(name)
                      + r"((?:(?!" + _ANY_LABEL + r")[^;\n])*)")
     for name in ("matters", "movement", "change")}
 _PLACEHOLDER = re.compile(r"<[A-Za-z][^<>]*>(?:\s+to\b)?")
@@ -201,9 +201,11 @@ def _field_text(notes, name):
 _NUM = r"[+\-−]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+\-]?\d+)?"
 # `matters:` as a plain number, with nothing after it but a note in brackets.
 _MATTERS_NUM = re.compile(r"^(±\s*)?(" + _NUM + r")\s*(?:\([^()]*\))?\s*\.?$")
-# `movement: <estimate> [<low>, <high>]`; the estimate may be absent.
-_MOVEMENT_NUM = re.compile(r"^(" + _NUM + r")?[^\[\]]*\[\s*(" + _NUM + r")\s*(?:,|\bto\b)\s*("
-                           + _NUM + r")\s*\]")
+# `movement: <estimate> [<low>, <high>]`; the estimate may be absent, or prefixed (`diff = ...`),
+# and `95% CI [...]` / `95 per cent CI [...]` must never parse `95` or `9` as the point estimate.
+_INTERVAL_BRACK = re.compile(r"\[\s*(" + _NUM + r")\s*(?:,|\bto\b)\s*(" + _NUM + r")\s*\]")
+_INTERVAL_PAREN = re.compile(r"\(\s*(" + _NUM + r")\s*(?:,|\bto\b)\s*(" + _NUM + r")\s*\)")
+_EST_PREFIX = re.compile(r"^(?:[A-Za-z_ ]*=\s*)?(" + _NUM + r")(?![\d.])(?!\s*(?:%|(?:per\s*cent|percent)\b))", re.I)
 
 
 def _num(text):
@@ -221,10 +223,13 @@ def read_figures(notes):
         signed = m.group(2)[0] in "+-−"
     elif m:
         matters, signed = abs(_num(m.group(2))), False
-    m = _MOVEMENT_NUM.match(_field_text(notes, "movement"))
-    if m:
-        est = _num(m.group(1)) if m.group(1) else None
-        lo, hi = sorted((_num(m.group(2)), _num(m.group(3))))
+    mv_text = _field_text(notes, "movement")
+    im = _INTERVAL_BRACK.search(mv_text) or _INTERVAL_PAREN.search(mv_text)
+    if im:
+        prefix = mv_text[:im.start()].strip()
+        em = _EST_PREFIX.match(prefix) if prefix else None
+        est = _num(em.group(1)) if em else None
+        lo, hi = sorted((_num(im.group(1)), _num(im.group(2))))
     if matters == 0:
         matters = signed = None
     return matters, signed, est, lo, hi
@@ -266,19 +271,24 @@ def half_width(se, lo=None, hi=None):
     return 1.96 * se if se is not None and se > 0 else None
 
 
-def effect_lost(notes, remains, baseline, width):
+def effect_lost(notes, remains, baseline, width, ci_low=None, ci_high=None):
     """True where a variant lost the effect (review Rule 8): the baseline is
-    further from zero than the half-width `width` of its own interval, the
-    variant removes more than a quarter of it, and what remains is smaller than
-    that half-width. Never where `matters:` carries a sign saying that only a
-    movement away from zero matters: such a claim does not need the estimate
-    to differ from zero."""
+    distinguishable from zero at the deciding level (its CI excludes zero when
+    `ci_low`/`ci_high` are supplied, else `abs(baseline) > width`), the variant
+    removes more than a quarter of it, and what remains is smaller than the
+    half-width `width` of the baseline's interval. Never where `matters:`
+    carries a sign saying that only a movement away from zero matters: such a
+    claim does not need the estimate to differ from zero."""
     if remains is None or not baseline or not width:
         return False
     matters, signed = read_figures(notes)[:2]
     if signed and matters * baseline > 0:
         return False
-    return (abs(baseline) > width and remains / baseline < 1 - LOST_SHARE
+    if ci_low is not None and ci_high is not None and ci_high > ci_low:
+        baseline_sig = ci_low > 0 or ci_high < 0
+    else:
+        baseline_sig = abs(baseline) > width
+    return (baseline_sig and remains / baseline < 1 - LOST_SHARE
             and abs(remains) < width)
 
 
@@ -286,13 +296,32 @@ def case_contradiction(notes, word, lost=False):
     """Why the case `word` cannot be the one its own figures give, or "".
     Only what the three fields say is compared: nothing is said where
     `matters:` is not a plain number, apart from a `moved` whose interval
-    includes zero. `lost` says that the row's estimates show a lost effect
+    includes zero. For `change: <from> to <to>` rows (measurements and
+    leave-one-out checks), `claim unaltered` contradicts a numeric change that
+    reaches `matters:`. `lost` says that the row's estimates show a lost effect
     (effect_lost), on which `cannot separate` is the case Rule 8 gives however
     narrow the interval."""
     matters, signed, est, lo, hi = read_figures(notes)
+    if word in ("unaltered", "narrowed", "reversed"):
+        if matters is None:
+            return ""
+        cm = _CHANGE_NUM.match(_field_text(notes, "change"))
+        if not cm:
+            return ""
+        v0, v1 = _num(cm.group(1)), _num(cm.group(2))
+        delta = v1 - v0
+        size = abs(matters)
+        reaches = ((delta <= matters + 1e-12 if matters < 0 else delta >= matters - 1e-12)
+                   if signed else (abs(delta) >= size - 1e-12))
+        if word == "unaltered" and reaches:
+            return (f"`claim unaltered` is recorded, and the change {v0:g} to {v1:g} "
+                    f"(shift {delta:g}) reaches what would matter ({matters:g})")
+        return ""
     if lo is None or word not in ("stable", "towards", "away", "moved", "cannot"):
         return ""
     span = f"[{lo:g}, {hi:g}]"
+    if est is not None and not (lo - 1e-12 <= est <= hi + 1e-12):
+        return f"the estimated movement {est:g} lies outside its interval {span}"
     covers_zero = lo <= 0 <= hi
     if matters is None:
         if word in ("towards", "away", "moved") and covers_zero:
@@ -322,6 +351,8 @@ def case_contradiction(notes, word, lost=False):
         return f"a movement is recorded, and its interval {span} includes zero"
     if est is not None and not est_matters:
         return f"a movement is recorded, and the estimated movement {est:g} would not matter ({matters:g})"
+    if not reaches:
+        return f"a movement is recorded, and its interval {span} does not reach what would matter ({matters:g})"
     return ""
 
 
@@ -462,30 +493,48 @@ def _sensitivity_section(recs, rrows, all_recs=None):
     def match_r(m):
         return _match_result(m, ridx)
 
-    base_by_fam = {}
+    def _units_compat(u1, u2):
+        a, b = (u1 or "").strip().lower(), (u2 or "").strip().lower()
+        return (not a) or (not b) or a == b
+
+    base_by_fam, base_by_est = {}, {}
     for r in pool:
+        st = (r.get("state") or r.get("status") or "").strip().lower()
+        val = (r.get("validity") or "").strip().lower()
+        if st in NON_ACTIVE_STATES or val in {"invalid", "unvalidated", "not_run"}:
+            continue
         if (r.get("variant_class") or "").strip().lower() == "baseline":
             fam = (r.get("family") or "").strip()
             rr = match_r(r)
-            if fam and rr and fam not in base_by_fam:
+            if rr:
                 b0 = _f(rr.get("published_estimate"))
                 if b0 is None:
                     b0 = _f(rr.get("estimate"))
                 se0 = _f(rr.get("published_se"))
                 if se0 is None:
                     se0 = _f(rr.get("std_error"))
-                ends = _f(rr.get("ci_low")), _f(rr.get("ci_high"))
-                base_by_fam[fam] = (b0, se0, half_width(se0, *ends), half_width(None, *ends))
+                est = (rr.get("estimand_id") or "").strip()
+                unit = (rr.get("scale_unit") or "").strip()
+                lo0, hi0 = _f(rr.get("ci_low")), _f(rr.get("ci_high"))
+                hw0, ci0 = half_width(se0, lo0, hi0), half_width(None, lo0, hi0)
+                if fam and fam not in base_by_fam:
+                    base_by_fam[fam] = (b0, se0, est, unit, hw0, ci0, lo0, hi0)
+                if est and est not in base_by_est:
+                    base_by_est[est] = (b0, se0, unit, hw0, ci0, lo0, hi0)
 
     def baseline_estimate(m, rr):
         """The baseline a row's estimate is set beside: the published estimate
-        on its results row, else the one value its family's baseline rows for
-        the same estimand and unit agree on; None when there is no such value."""
+        on its results row, else the one value its family's active baseline
+        rows for the same estimand and unit agree on; None when there is none."""
         b0 = _f(rr.get("published_estimate")) if rr else None
         if b0 is not None or not rr:
             return b0
         found = set()
         for r in pool:
+            st = (r.get("state") or r.get("status") or "").strip().lower()
+            val = (r.get("validity") or "").strip().lower()
+            if st in NON_ACTIVE_STATES or val in {"invalid", "unvalidated", "not_run"}:
+                continue
             if ((r.get("variant_class") or "").strip().lower() != "baseline"
                     or (r.get("family") or "").strip() != (m.get("family") or "").strip()):
                 continue
@@ -508,10 +557,18 @@ def _sensitivity_section(recs, rrows, all_recs=None):
         lo, hi = _f(rr.get("ci_low")), _f(rr.get("ci_high"))
         b0, se0 = _f(rr.get("published_estimate")), _f(rr.get("published_se"))
         fam = (m.get("family") or "").strip()
+        row_est = (rr.get("estimand_id") or "").strip()
+        row_unit = (rr.get("scale_unit") or "").strip()
+        if (b0 is None or se0 is None) and row_est in base_by_est:
+            eb0, ese0, eunit = base_by_est[row_est][:3]
+            if _units_compat(row_unit, eunit):
+                b0 = b0 if b0 is not None else eb0
+                se0 = se0 if se0 is not None else ese0
         if (b0 is None or se0 is None) and fam in base_by_fam:
-            fb0, fse0 = base_by_fam[fam][:2]
-            b0 = b0 if b0 is not None else fb0
-            se0 = se0 if se0 is not None else fse0
+            fb0, fse0, fest, funit = base_by_fam[fam][:4]
+            if (not row_est or not fest or row_est == fest) and _units_compat(row_unit, funit):
+                b0 = b0 if b0 is not None else fb0
+                se0 = se0 if se0 is not None else fse0
         if (lo is None or hi is None) and b1 is not None and se1 is not None and se1 > 0:
             lo, hi = b1 - 1.96 * se1, b1 + 1.96 * se1
         nonsig = (p1 is not None and p1 > 0.05) or (p1 is None and lo is not None and hi is not None and lo <= 0 <= hi)
@@ -535,17 +592,36 @@ def _sensitivity_section(recs, rrows, all_recs=None):
         return fl
 
     def baseline_interval(m, rr):
-        """(estimate, half-width of its interval) of the baseline a row's
-        estimate is set beside: the published pair on its results row, else
-        its family's baseline row. The half-width is the one that row's
-        `ci_low` and `ci_high` give wherever it fills them."""
+        """(estimate, half-width, ci_low, ci_high) of the baseline a row's
+        estimate is set beside: matched by estimand/unit first, then family."""
         b0, se0 = (_f(rr.get("published_estimate")), _f(rr.get("published_se"))) if rr else (None, None)
-        fb0, fse0, fhw, fci = base_by_fam.get((m.get("family") or "").strip(), (None, None, None, None))
-        return (fb0 if b0 is None else b0), (fci if fci is not None else fhw if se0 is None else half_width(se0))
+        hw0, ci0, lo0, hi0 = half_width(se0), None, None, None
+        fam = (m.get("family") or "").strip()
+        row_est = (rr.get("estimand_id") or "").strip() if rr else ""
+        row_unit = (rr.get("scale_unit") or "").strip() if rr else ""
+        if row_est and row_est in base_by_est:
+            eb0, ese0, eunit, ehw0, eci0, elo0, ehi0 = base_by_est[row_est]
+            if _units_compat(row_unit, eunit):
+                ci0, lo0, hi0 = eci0, elo0, ehi0
+                if b0 is None or se0 is None:
+                    b0 = eb0 if b0 is None else b0
+                    se0, hw0 = (ese0, ehw0) if se0 is None else (se0, hw0)
+        if fam in base_by_fam:
+            fb0, fse0, fest, funit, fhw0, fci0, flo0, fhi0 = base_by_fam[fam]
+            if (not row_est or not fest or row_est == fest) and _units_compat(row_unit, funit):
+                if ci0 is None:
+                    ci0, lo0, hi0 = fci0, flo0, fhi0
+                if b0 is None or se0 is None:
+                    b0 = fb0 if b0 is None else b0
+                    se0, hw0 = (fse0, fhw0) if se0 is None else (se0, hw0)
+        return b0, (hw0 if ci0 is None else ci0), lo0, hi0
 
     def lost(m, rr):
         """Whether the row's and the baseline's estimates show a lost effect."""
-        return bool(rr) and effect_lost(m.get("notes"), _f(rr.get("estimate")), *baseline_interval(m, rr))
+        if not rr:
+            return False
+        b0, hw0, lo0, hi0 = baseline_interval(m, rr)
+        return effect_lost(m.get("notes"), _f(rr.get("estimate")), b0, hw0, lo0, hi0)
 
     def case_of(m):
         rr = match_r(m)
@@ -558,7 +634,7 @@ def _sensitivity_section(recs, rrows, all_recs=None):
         parents are all recorded stable."""
         fl = []
         if case == "stable" and lost(m, rr):
-            b0, hw = baseline_interval(m, rr)
+            b0, hw, _, _ = baseline_interval(m, rr)
             fl.append(f"recorded stable, but the effect is lost: more than a quarter of the baseline "
                       f"(b0={b0:g}) is gone, and what remains (b={_f(rr.get('estimate')):g}) is smaller than "
                       f"the half-width of the baseline's interval ({hw:g}). The case is `cannot separate`, "
@@ -586,6 +662,8 @@ def _sensitivity_section(recs, rrows, all_recs=None):
         rr = match_r(r)
         if pg and vc != "baseline":
             pg_seen.add(pg)
+        if (r.get("state") or r.get("status") or "").strip().lower() in NON_ACTIVE_STATES:
+            continue
         fl = row_flags(r, rr, vc)
         is_sens = (
             vc in TEST_CLASSES
@@ -670,7 +748,7 @@ def _sensitivity_section(recs, rrows, all_recs=None):
             by_case = {k: [] for k in labels}
             for rid, m, rr in items:
                 state = (m.get("state") or m.get("status") or "").strip()
-                if state.lower() in RETIRED_STATES:
+                if state.lower() in NON_ACTIVE_STATES:
                     retired.append(f"{rid} ({pg}; {state.lower()})")
                     continue
                 case, why, missing = case_of(m)
@@ -810,6 +888,8 @@ def _cited_ids(recs, cited_text):
     (the ledger's evidence field and the findings' evidence lines)."""
     out = set()
     for r in recs:
+        if (r.get("state") or r.get("status") or "").strip().lower() in NON_ACTIVE_STATES:
+            continue
         rid = (r.get("id") or r.get("check_id") or "").strip()
         if not rid:
             continue
@@ -833,7 +913,8 @@ def _is_review_built(r, ridx, cited_manifest_ids, has_class_col=False):
     rid = (r.get("id") or r.get("check_id") or "").strip()
     if rid and rid in cited_manifest_ids:
         return True
-    if any((r.get(c) or "").strip() for c in ("variant_of", "patch", "moments")):
+    if any((r.get(c) or "").strip() and (r.get(c) or "").strip().lower() not in ("na", "none", "-")
+           for c in ("variant_of", "patch", "moments")):
         return True
     if (r.get("validity") or "").strip().lower() == "unvalidated":
         return True

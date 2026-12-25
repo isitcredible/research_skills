@@ -41,7 +41,7 @@ Get-Command StataMP-64.exe, StataSE-64.exe, Stata-64.exe -ErrorAction SilentlyCo
 Get-ChildItem 'C:\Program Files' -Directory -Filter 'Stata*' -ErrorAction SilentlyContinue
 ```
 
-Inspect shell config, environment modules, package managers, containers, and launch scripts; record locations checked, chosen executable, version/edition, and licence status. Do not install or activate software without authorization; request permission if a sandbox blocks an installed executable; translate only after exhausting and logging native search. When Stata or MATLAB is genuinely absent, use the `code-translator` skill (if installed) to scan commands (`scripts/scan_package.py`), query `references/ports.sqlite` (`scripts/ports.py`), and draw on its bundled R/Python port library (`lib/common.R`, `lib/common.py`) or Octave shims, keeping author defects intact and verifying against author logs and print.
+Inspect shell config, environment modules, package managers, containers, and launch scripts; record locations checked, chosen executable, version/edition, and licence status. Do not install or activate software without authorization; request permission if a sandbox blocks an installed executable; translate only after exhausting and logging native search. When Stata or MATLAB is genuinely absent, use the `code-translator` skill (if installed) to scan commands (`scripts/scan_package.py`), query `references/ports.sqlite` (`scripts/ports.py`), and draw on its bundled R/Python port library (`lib/common.R`, `lib/common.py`) or write Octave shims per its recipes, keeping author defects intact and verifying against author logs and print.
 
 ## Shared cross-design idioms
 
@@ -208,7 +208,8 @@ import sympy as sp
 from scipy.optimize import minimize
 
 # 1. Declare exact paper domains and derive independently from primitives
-a, b, s = sp.symbols("a b s", positive=True, real=True)
+a, b = sp.symbols("a b", positive=True, real=True)
+s = sp.Symbol("s", positive=True, real=True)   # paper domain: s > 1
 x = sp.Symbol("x", positive=True, real=True)
 obj = a * x**(1 - 1/s) - b * x          # primitive objective (domain: s > 1)
 x_star = sp.solve(sp.diff(obj, x), x)[0]
@@ -221,16 +222,22 @@ ratio_sym = sp.simplify(x_star / printed)  # spots dropped constant factors imme
 f_der = sp.lambdify((a, b, s), x_star, "numpy")
 f_prt = sp.lambdify((a, b, s), printed, "numpy")
 rng = np.random.default_rng(20261223)
-A = 10.0**rng.uniform(-2, 2, 100)
-B = 10.0**rng.uniform(-2, 2, 100)
-S = np.concatenate([rng.uniform(1.05, 8.0, 96), [1.001, 1.01, 20.0, 50.0]])  # include edges
-rel_err = np.max(np.abs(f_der(A, B, S) - f_prt(A, B, S)) / np.maximum(np.abs(f_der(A, B, S)), 1e-12))
+A = 10.0**rng.uniform(-1, 1, 100)
+B = 10.0**rng.uniform(-1, 1, 100)
+S = np.concatenate([rng.uniform(1.05, 8.0, 96), [1.001, 1.01, 12.0, 20.0]])  # include edges
+val_der, val_prt = f_der(A, B, S), f_prt(A, B, S)
+# Scale relative errors by true value (never floor at 1e-12 on underflowed points); assert finite non-underflowed draws
+mask = np.isfinite(val_der) & (np.abs(val_der) > 1e-300)
+assert np.all(mask), "adjust parameter draw range to avoid float64 underflow/overflow"
+rel_err = np.max(np.abs(val_der[mask] - val_prt[mask]) / np.abs(val_der[mask]))
 
 # Central finite-difference check on a claimed comparative static dx*/da:
 dx_da_printed = sp.lambdify((a, b, s), sp.diff(printed, a), "numpy")
 eps = 1e-6 * A
 fd = (f_der(A + eps, B, S) - f_der(A - eps, B, S)) / (2 * eps)
-grad_err = np.max(np.abs(fd - dx_da_printed(A, B, S)) / np.maximum(np.abs(fd), 1e-12))
+g_prt = dx_da_printed(A, B, S)
+gmask = np.isfinite(fd) & (np.abs(fd) > 1e-300)
+grad_err = np.max(np.abs(fd[gmask] - g_prt[gmask]) / np.abs(fd[gmask]))
 
 # 3. Counterexample search for a sign/inequality claim g(theta) >= 0 on stated bounds
 # Minimize g over the stated hypothesis region from several seeded starts. A point is a
