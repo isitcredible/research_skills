@@ -54,14 +54,25 @@ coverage-na.csv:
    the root records `Deposit: none` — no inventory, no deposit coverage.
 4. NO SURFACE. No printed-surface source at all (no readable PDF text and
    no extracts) FAILs: an unenumerated surface is not a covered one.
+5. CONTRADICTED ROBUSTNESS CLAIMS. When `SYNTHESIS.md` and
+   `analysis/paper/robustness-claims.csv` both exist, every row classified
+   `CONTRADICTED` whose cited exhibit(s) or page locator never appears in
+   `SYNTHESIS.md` FAILs (`robustness:row<N>`); `QUALIFIED` rows whose cited
+   exhibit(s) never appear in `SYNTHESIS.md` WARN.
+6. FORMULA-MAP MISMATCHES. When `SYNTHESIS.md` and
+   `analysis/code-and-data/formula-map.csv` both exist, every `differs` or
+   `not-implemented` row whose exhibit, equation, page, or script anchor never
+   appears in `SYNTHESIS.md` FAILs (`formula-map:row<N>`); unanchored
+   free-text rows WARN.
 
 Dispositions: coverage-na.csv at the job root (override with --na) carries
 `ref,reason` rows; a `ref` equal to a coverage row's ref (`eq 3`, `eq A.9`,
-`Table IV`, `Figure 2`, or a deposit file path) reports that row `n/a`
-instead of failing it. A `ref` containing `*`/`?` or ending in `/` is a
-pattern (fnmatch; a trailing `/` covers everything under that directory)
-and clears matching deposit rows only. An empty reason is a FAIL; an n/a
-row or pattern that matches no coverage row warns.
+`Table IV`, `Figure 2`, `robustness:row12`, `formula-map:row20`, or a deposit
+file path) reports that row `n/a` instead of failing it. A `ref` containing
+`*`/`?` or ending in `/` is a pattern (fnmatch; a trailing `/` covers
+everything under that directory) and clears matching deposit rows only. An
+empty reason is a FAIL; an n/a row or pattern that matches no coverage row
+warns.
 
 WARN rows (never block):
 
@@ -104,8 +115,13 @@ from pathlib import Path
 EQ = re.compile(r"\(([A-Z]{1,2}\.\d+[a-z]?)\)")
 EQ_NUM = re.compile(r"\((\d{1,3}[a-z]?)\)[.,;:]?[^\S\n]*$")
 DISPLAY = re.compile(
-    r"\b(?i:Table|Figure)\s+([IVXLC]+\b|[A-Za-z]{1,2}\.?\d+[A-Za-z]?\b|\d+(?:\.\d+)?[A-Za-z]?\b)"
+    r"\b(?i:Table|Figure)\s+([A-Za-z]{1,2}\.?\d+[A-Za-z]?\b|[IVXLC]+\b(?!\.\d)|\d+(?:\.\d+)?[A-Za-z]?\b)"
 )
+EX_REF = re.compile(
+    r"\b(?i:Tables?|Tabs?\.|Figures?|Figs?\.?)\s+"
+    r"([A-Za-z]{1,2}\.?\d+[A-Za-z]?\b|[IVXLC]+\b(?!\.\d)|\d+(?:\.\d+)?[A-Za-z]?\b)"
+)
+PAGE_REF = re.compile(r"\bpp?\.?\s*(\d{1,4})\b", re.I)
 DEFERRAL = re.compile(
     r"(unshipped|not\s+shipped|not\s+in\s+the\s+(deposit|package|packet)|"
     r"absent\s+from\s+the\s+(deposit|package|packet)|"
@@ -226,6 +242,18 @@ def extract_text(root, extdir):
 
 def norm(ref):
     return ref.replace(" ", "").rstrip(".")
+
+
+def extract_exhibit_refs(text):
+    """Extract canonical `Table X` / `Figure X` refs from a ledger cell."""
+    out = []
+    for m in EX_REF.finditer(text or ""):
+        word = text[m.start():m.end()].split()[0].lower()
+        kind = "Figure" if word.startswith("fig") else "Table"
+        ref = f"{kind} {m.group(1).upper()}"
+        if ref not in out:
+            out.append(ref)
+    return out
 
 
 def display_pattern(ref):
@@ -535,6 +563,114 @@ def main():
             else:
                 warns.append(f"{rel}:{ln}: infeasibility claim — adjudicate the evidence — '{frag}'")
 
+    # --- synthesis handoff: CONTRADICTED robustness & formula-map mismatches --
+    syn_path = root / "SYNTHESIS.md"
+    if syn_path.is_file() and not is_excluded(syn_path):
+        syn_text = syn_path.read_text(encoding="utf-8", errors="replace")
+        syn_num_eqs = num_eq_tags(syn_text, False)
+        syn_norm = norm(syn_text)
+
+        rob_path = root / "analysis/paper/robustness-claims.csv"
+        if rob_path.is_file() and not is_excluded(rob_path):
+            try:
+                with rob_path.open(newline="", encoding="utf-8", errors="replace") as fh:
+                    for i, r in enumerate(csv.DictReader(fh), 2):
+                        toks = (r.get("classification") or "").strip().split()
+                        cls = toks[0].upper().rstrip(":;,.") if toks else ""
+                        if cls not in ("CONTRADICTED", "QUALIFIED"):
+                            continue
+                        ex = (r.get("cited_exhibit") or "").strip()
+                        pg_s = (r.get("page") or "").strip()
+                        claim_snip = re.sub(r"\s+", " ", (r.get("claim") or "").strip())[:70]
+                        ex_refs = extract_exhibit_refs(ex)
+                        pages = re.findall(r"\b\d{1,4}\b", pg_s)
+                        if ex_refs:
+                            hit = any(display_pattern(ref).search(syn_text) for ref in ex_refs)
+                        elif pages:
+                            hit = any(re.search(rf"\b{re.escape(p)}\b", syn_text) for p in pages)
+                        else:
+                            hit = None
+                        if cls == "CONTRADICTED":
+                            if hit is False:
+                                rows.append({
+                                    "ref": f"robustness:row{i}",
+                                    "kind": "robustness",
+                                    "carrier": "",
+                                    "status": "open",
+                                    "_prov": f"robustness-claims.csv row {i} ({ex or pg_s}): {claim_snip!r}",
+                                })
+                            elif hit is True:
+                                rows.append({
+                                    "ref": f"robustness:row{i}",
+                                    "kind": "robustness",
+                                    "carrier": "SYNTHESIS.md",
+                                    "status": "covered",
+                                })
+                            else:
+                                warns.append(
+                                    f"robustness-claims.csv row {i} (CONTRADICTED) has no exhibit or page anchor — "
+                                    f"confirm SYNTHESIS.md carries it ({claim_snip!r})"
+                                )
+                        elif cls == "QUALIFIED" and ex_refs and hit is False:
+                            warns.append(
+                                f"robustness-claims.csv row {i} (QUALIFIED, {ex}) not mentioned in SYNTHESIS.md — "
+                                "confirm it does not narrow a headline/supporting claim or hide a print contradiction"
+                            )
+            except csv.Error as e:
+                warns.append(f"analysis/paper/robustness-claims.csv unreadable ({e}) — robustness handoff check skipped")
+
+        fm_path = root / "analysis/code-and-data/formula-map.csv"
+        if fm_path.is_file() and not is_excluded(fm_path):
+            try:
+                with fm_path.open(newline="", encoding="utf-8", errors="replace") as fh:
+                    for i, r in enumerate(csv.DictReader(fh), 2):
+                        st = (r.get("status") or "").strip().lower()
+                        if st not in ("differs", "not-implemented"):
+                            continue
+                        pref = (r.get("printed_ref") or "").strip()
+                        impl = (r.get("implementing_file_line") or r.get("implementing") or "").strip()
+                        ex_refs = extract_exhibit_refs(pref)
+                        eq_refs = list(num_eq_tags(pref, False)) + EQ.findall(pref)
+                        pages = PAGE_REF.findall(pref)
+                        scripts = [
+                            os.path.basename(tok.split(":")[0])
+                            for tok in re.split(r"[;,\s]+", impl)
+                            if "." in tok.split(":")[0] and tok.upper() != "NA"
+                        ]
+                        if ex_refs:
+                            hit = any(display_pattern(ref).search(syn_text) for ref in ex_refs)
+                        elif eq_refs:
+                            hit = any(e in syn_num_eqs or norm(e) in syn_norm for e in eq_refs)
+                        elif pages:
+                            hit = any(re.search(rf"\b{re.escape(p)}\b", syn_text) for p in pages)
+                        elif scripts:
+                            hit = any(sc in syn_text for sc in scripts)
+                        else:
+                            hit = None
+                        snip = re.sub(r"\s+", " ", pref)[:75]
+                        if hit is False:
+                            rows.append({
+                                "ref": f"formula-map:row{i}",
+                                "kind": "formula-mismatch",
+                                "carrier": "",
+                                "status": "open",
+                                "_prov": f"formula-map.csv row {i} ({st}): {snip!r}",
+                            })
+                        elif hit is True:
+                            rows.append({
+                                "ref": f"formula-map:row{i}",
+                                "kind": "formula-mismatch",
+                                "carrier": "SYNTHESIS.md",
+                                "status": "covered",
+                            })
+                        else:
+                            warns.append(
+                                f"formula-map.csv row {i} ({st}: {snip!r}) has no exhibit/equation/page/script anchor — "
+                                "confirm SYNTHESIS.md records it under Data integrity or Findings"
+                            )
+            except csv.Error as e:
+                warns.append(f"analysis/code-and-data/formula-map.csv unreadable ({e}) — formula-map handoff check skipped")
+
     # --- dispositions ----------------------------------------------------------
     # a coverage-na.csv row whose ref equals a coverage row's ref clears that
     # row to n/a — with a recorded reason. A ref carrying `*`/`?` or ending in
@@ -593,6 +729,12 @@ def main():
                 warns.append(f"deposit data file '{ref}' never read or run — confirm it was audited")
         elif kind == "deferral":
             fails.append(f"{ref}: deposit-absence claim has no evidence listing — '{row.get('_frag', '')}'")
+        elif kind == "robustness":
+            fails.append(f"CONTRADICTED robustness claim '{ref}' is not carried into SYNTHESIS.md — "
+                         f"carry it into a finding or claim row, or rule n/a with a reason{prov_s}")
+        elif kind == "formula-mismatch":
+            fails.append(f"verified formula-map mismatch '{ref}' is not recorded in SYNTHESIS.md — "
+                         f"record it under Data integrity or Findings, or rule n/a with a reason{prov_s}")
 
     out = Path(a.out)
     if not out.is_absolute():

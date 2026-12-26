@@ -6,7 +6,7 @@ description: >-
   human evaluators. Use when asked to "make the reviewer digest", "write the issues
   file", "render the review", or produce an evaluator-facing version of a review.
 metadata:
-  version: "0.9.23"
+  version: "0.9.24"
 ---
 
 # Review digest
@@ -18,9 +18,9 @@ Distils an audited review (`SYNTHESIS.md`, `analysis/claims/claim-ledger.csv`, s
 - **Fair to the paper (`../review/references/soundness.md`):** every issue must accurately reflect the article, follow logically, apply a fitting test, and survive the article's reply. Never turn a sound finding unsound by compression.
 - **Paper is the subject, never the review:** no rendered narration of checking, re-runs, review files, IDs, status words, model/vendor names, or workflow choices. State review limits impersonally as what is not known; keep provenance in hidden `sources:`. Name sections by substance ("the wage simulation (Section 3.6, p. 48)", never "§3.6").
 - **Label every recalculation:** where an issue uses a number the paper does not report, state that the article does not report it, what was changed, which way it cuts, and the level as well as change ("the gap falls from 12 to 1"). One sentence may introduce a table/run within one issue; re-label briefly in Summary, Assessment, or any other issue citing it. If `SYNTHESIS.md` marks a recalculation as first-pass only, state it has not been independently repeated and cap `evidence:` at `plausible`.
-- **Keep limiting qualifiers & honest titles:** never trim scope qualifiers ("after 1880", "untested") to save words. Titles, `summary:` lines, and Summary verdicts claim no more than their bodies and never contradict one another.
+- **Keep limiting qualifiers & honest titles:** never trim scope qualifiers ("after 1880", "untested") to save words. Compression may trim repeated numbers and secondary SE ladders, never distinct verified mechanisms, data corruptions, or structural identification facts carried in `SYNTHESIS.md` (keep at least a crisp one-line summary in the relevant issue or the grouped verified-errors issue). Titles, `summary:` lines, and Summary verdicts claim no more than their bodies and never contradict one another.
 - **Extract, never re-decide:** findings, grades, and kernels come strictly from handed-off files; route upstream errors to `ERRATA.md` (step 3).
-- **Failures, not scorecards:** open no issue for passed checks (keep favourable evidence inside relevant issues), never count claims by grade ("Of 39 claims…"), state missing deposits as findings, put review limits (`untested-here`, `unverified-here`, `open because:`) in Caveats, name holding headline claims in Summary with short verdicts and no issue number, and treat untested assumptions behind a holding claim as a `Low` issue.
+- **Failures, not scorecards:** open no issue for passed checks (keep favourable evidence inside relevant issues), but never drop verified coding, data-construction, or exhibit-reporting errors merely because repairing them leaves a headline unchanged—group non-headline verified errors into one compact `Low` (or `Medium` when an exhibit is materially misstated) roll-up issue or table. Never count claims by grade ("Of 39 claims…"), state missing deposits as findings, put review limits (`untested-here`, `unverified-here`, `open because:`) in Caveats, name holding headline claims in Summary with short verdicts and no issue number, and treat untested assumptions behind a holding claim as a `Low` issue.
 - **Concise & readable:** no minimum length; target $\le 2{,}500$ rendered words (`--finalize` refuses $> 4{,}000$ excluding References). Write unpacked plain sentences; merge coupled findings; cross-reference ("see issue 3"). Use short tables only when clearer than prose, with plain labels, stated quantity, and takeaway. Report baseline + single decisive test at the deciding level (leave full SE ladders in `SYNTHESIS.md`). Spell out specialist terms on first use; reserve code backticks for variable/file names and literal `*`/`_` (never plain numbers or *p*-values); never mix `%` and `per cent`.
 
 ## Steps
@@ -33,7 +33,7 @@ Read `HANDOFF.md` (or `--stale-check` if a digest exists). Cite only `HANDOFF.ma
 ### 1. Write `ISSUES.md`
 Compile strictly in the format below from `SYNTHESIS.md`, `claim-ledger.csv`, and stage/module reports without introducing new findings or recalculations.
 - **Quotations:** open the article (and cited works) for every quote, reading its full sentence and paragraph; confirm contrasting quotes actually make different claims. Include the paper's reply with page (if absent from synthesis, log upstream wording fault).
-- **Coverage:** include every non-holding `headline`/`supporting` claim and design-level finding (omit inert peripheral slips or group into one compact Low list; never omit favourable evidence bearing on an issue).
+- **Coverage:** include every non-holding `headline`/`supporting` claim, every design-level finding, and a compact grouped `Low` issue (or table) recording all remaining verified `formula-map` mismatches, data-construction errors, and exhibit contradictions from `SYNTHESIS.md`'s `Data integrity` and `Findings` (omit only inert typos; never drop verified code/data bugs or favourable evidence bearing on an issue).
 - **Untested vs review limits:** write untested claims as "untested", never "fails"/"unsupported". Put `untested-here` (and `supporting`/`peripheral` `unverified-here`) in Caveats; `headline` `unverified-here` gets an issue.
 - **Interested operator:** if the operator/commissioner is an author or has a stated interest, state so in one plain sentence in Caveats.
 
@@ -75,7 +75,7 @@ Also write `### Summary` and `### Assessment` blocks (ruling + $\ge 15$ words ch
 **(b) The fidelity read: the digest against the review.**
 
 Given `ISSUES.md`, `SYNTHESIS.md`, `claim-ledger.csv`, `work/digest/fairness-read.md`, `check_facts.py` output, and the article + job copies of cited works (plus `ERRATA.md` on second read; open passages before requesting changes, stating what is wrong without drafting replacement copy; may search review files for repeated slips). Writes `work/digest/reader-check.md` covering:
-- **Bottom line & coverage:** matches `SYNTHESIS.md` lead/conclusions without softening/hardening; covers every non-holding headline/supporting claim and `D`-finding proportionately.
+- **Bottom line & coverage:** matches `SYNTHESIS.md` lead/conclusions without softening/hardening; covers every non-holding headline/supporting claim, every `D`-finding, every verified `Data integrity` / `formula-map` error, and every distinct mechanism, sample omission, or structural fault supporting a kept issue (flagging any verified mechanism or coding/data bug that compression silently dropped from `SYNTHESIS.md`).
 - **Carried over intact:** all limiting qualifiers preserved; titles/`summary:`/Summary verdicts match bodies; no strengthened nouns.
 - **Facts & attributions:** quantities match sources (no level/rate or %/pp mix-ups); every `check_facts.py` number and every whole number under 10 attached to the right quantity; recalculations labelled; material exceptions beside conclusions; external works in References.
 - **Motive & readability:** no unverified motive/intent; plain unpacked prose, real Assessment synthesis, bigger-picture **What we know**, and register check if `check_style.py` ran without a scanner.

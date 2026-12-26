@@ -102,7 +102,11 @@ under another transform or unit.
   untransformed outcome — consistent for the conditional mean on any
   non-negative outcome, continuous included, not only counts — zeros
   included, and compare with the transformed specification and its implicit
-  sample. Report e^β − 1 explicitly as θ_ATE%: a percentage of the *mean*,
+  sample. Flag Poisson/PPML run on a log- or IHS-transformed outcome as an
+  estimator–transform error: the exponential mean then targets
+  E[asinh(y)|X] (or E[ln(1+y)|X]) rather than E[y|X], breaking percentage
+  interpretation and compounding units sensitivity; re-estimate PPML on
+  untransformed levels. Report e^β − 1 explicitly as θ_ATE%: a percentage of the *mean*,
   levels-weighted and potentially tail-dominated — not an average of
   individual percentages; θ_Avg% ("what a reader thinks an asinh
   coefficient is") is not point-identified even on strictly positive

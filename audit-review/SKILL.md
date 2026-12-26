@@ -8,7 +8,7 @@ description: >-
   back to the review's verdict stage. Use after a review, before a digest, or to
   add new evidence to a finished review.
 metadata:
-  version: "0.9.23"
+  version: "0.9.24"
 ---
 
 # Audit a review
@@ -35,8 +35,8 @@ A *mechanical* worker lists gaps without deciding; an *analysis* worker executes
 
 - **Stages & artefacts:** verify all four stage reports (`paper`, `code-and-data`, `claims`, `challenge`), `SYNTHESIS.md`, `drift-table.md`, `robustness-claims.csv`, `formula-map.csv`, `battery-manifest.csv`, `results.csv`, `source-coverage.csv`, `module-walk.md`, fired module reports, `chain-map.md`, `claim-ledger.csv`, two-sided `challenge-REPORT*.md`, and `test:` on every `holds` row. Rebuild anything missing.
 - **Consistency & inference:** run `../review/scripts/check_manifest.py --root <job>` and `../review/scripts/check_inference.py --root <job>`. Fix inference failures by running the valid estimator (never tag as robustness to clear the gate); log superseded historical scripts in `inference-superseded.csv` (`path,reason,replaced_by`).
-- **Printed surface & deposit:** run `scripts/check_coverage.py --root <job>`. Fix failures by deriving the row, proving `BLOCKED`, or recording a reasoned ruling in `coverage-na.csv` (`ref,reason`). Hand-check untagged display equations against `formula-map.csv` and prose-only exhibit warnings against ledger rows.
-- **Challenge rulings & claims:** confirm every `ADD`, `WRONG`, and `STANDS WITH CHANGES` ruling was either adopted across affected files or set aside with a reason under `## Moves and rulings` (do not override verdict rejections here; step 3 tests their reasoning). List in `CHANGELOG.md` every stage/module report, chain map, or ledger note still carrying superseded wording for step 6. Have a worker re-read abstract, introduction, and conclusion (or opening/closing sections) to confirm every distinct load-bearing claim maps to `claim-ledger.csv` (adding pages to existing rows or opening new rows for genuine omissions).
+- **Printed surface & deposit:** run `scripts/check_coverage.py --root <job>`. Fix failures by deriving the row, proving `BLOCKED`, carrying uncovered `CONTRADICTED` robustness rows or `differs`/`not-implemented` `formula-map.csv` rows into `SYNTHESIS.md`, or recording a reasoned ruling in `coverage-na.csv` (`ref,reason`). Hand-check untagged display equations against `formula-map.csv`, prose-only exhibit warnings against ledger rows, and `QUALIFIED` robustness warnings for undisclosed print contradictions.
+- **Challenge rulings & claims:** confirm every `ADD`, `WRONG`, and `STANDS WITH CHANGES` ruling was either adopted across affected files or set aside with a reason under `## Moves and rulings` (do not override verdict rejections here; step 3 tests their reasoning). List in `CHANGELOG.md` every stage/module report, chain map, or ledger note still carrying superseded wording for step 6. Have a worker re-read abstract, introduction, and conclusion (or opening/closing sections) to confirm every distinct load-bearing claim—plus every `CONTRADICTED` row and headline-narrowing `QUALIFIED` row in `analysis/paper/robustness-claims.csv`—maps to `claim-ledger.csv` and `SYNTHESIS.md` (adding pages to existing rows or opening new rows for genuine omissions).
 - **Gaps & version:** every `BLOCKED`, `NOT_RUN`, or absence claim needs concrete proof (file/error, or `listing: <path>` within 2 lines in stage/module reports and anywhere in the finding block in `SYNTHESIS.md`); `NOT_APPLICABLE` needs its written reason. Run feasible tests a verdict relies on. Findings must rest on the published version (except drift table).
 
 ## 2. Accuracy

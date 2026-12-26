@@ -24,7 +24,7 @@ Read `chain-map.md`, `results.csv`, earlier stage reports, and every module repo
 - record untested margins in `not_established` (opening a separate row only if the paper states a claim on that margin);
 - overturned scope assumptions trigger re-checks of dependent claims.
 
-1. **Decompose drivers** (in `claims-REPORT.md`): functional form, sample/scope, between vs within variation, influential units, timing, placebos, construction seams, plus `theory-diagnostics` records. Conclusions resting on a `WHIMSICAL` premise support only their minimal repair.
+1. **Decompose drivers** (in `claims-REPORT.md`): functional form, sample/scope, between vs within variation, influential units, subgroup mechanism coherence (whether the specific sectors, groups, or units driving the main outcome also exhibit the claimed mechanism—not only leave-one-out stability), timing (including whether policy/treatment inputs actually cease during claimed persistence periods), placebos, construction seams, plus `theory-diagnostics` records. Conclusions resting on a `WHIMSICAL` premise support only their minimal repair.
 2. **State the supportable story** per family:
    - *Causal estimate:* who, exposure, mechanism, when, counterfactual, scope, magnitude in outcome units, design-appropriate significance, and Shapley share of total variance (never import causal nouns from the abstract; `../references/methods/gelman_hullman_kennedy_2024_causal_quartets.md`).
    - *Measurement:* what is measured, components/years covered, share of the whole, and range under alternative constructions at least as defensible (`../modules/measurement-diagnostics/`).
@@ -34,7 +34,7 @@ Read `chain-map.md`, `results.csv`, earlier stage reports, and every module repo
 
 ## Claim ledger (`analysis/claims/claim-ledger.csv`)
 
-Walk title, abstract, introduction, and conclusion (whole text if sectionless) sentence by sentence; write **one row per distinct load-bearing claim** (template `../assets/claim-ledger.csv`; do not paste the table into `claims-REPORT.md`).
+Walk title, abstract, introduction, and conclusion (whole text if sectionless) sentence by sentence; write **one row per distinct load-bearing claim** (template `../assets/claim-ledger.csv`; do not paste the table into `claims-REPORT.md`). Also open a row—or attach directly to the relevant existing row, quoting the contradicted sentence—for every `CONTRADICTED` row in `analysis/paper/robustness-claims.csv` and every `QUALIFIED` row whose qualification narrows a headline/supporting claim or exposes an undisclosed exhibit contradiction, even when the sentence sits in the body or appendix.
 
 - **`claim`:** exact verbatim sentence with page (include conditioning clause/sentence if dependent; never paraphrase or substitute labels like "hedged"). Read the body passage, footnotes, and appendix arguing the claim before grading.
 - **Restatements:** one row listing all page locators, quoting the strongest wording, with the highest centrality.

@@ -43,6 +43,23 @@ attainable.
 Weighted or adjusted summaries can invalidate a naive integer-feasibility
 check.
 
+Beyond integer granularity, check economic accounting identities and merge
+integrity on the analysis files:
+- **Domain composition:** tabulate broad classification groups (1-/2-digit
+  industry, sector, unit type) separately in treated and control samples to
+  catch out-of-domain units (such as mining inside a "manufacturing" panel).
+- **Stock–flow and share bounds:** check whether annual flows exceed stocks
+  (`I_t > K_t`), stocks drop implausibly between adjacent periods, ratios
+  exceed theoretical bounds (`VA/output`, or exposure "shares" exceeding 100%
+  from dividing by the wrong unit's output, e.g. Leontief row sums instead of
+  Ghosh allocation shares), or deflators differ silently across variables
+  (own-price vs common-index deflation).
+- **Hierarchical codes and panel merges:** check integer-stored classification
+  codes (SITC, HS, ISIC, FIPS, ZIP) for stripped leading zeros causing
+  cross-category misassignment, and list the largest absent units/countries in
+  multi-unit panels to catch silent merge casualties from historical vs
+  standard numeric/ISO codes.
+
 ## Excess similarity and duplicates
 
 Test:

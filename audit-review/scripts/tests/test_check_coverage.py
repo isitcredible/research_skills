@@ -530,5 +530,100 @@ class SurfaceAndDepositGateTest(_JobRootCase):
         self.assertIn("Appendix Figure 4B", out)
 
 
+class SynthesisHandoffAndRomanAppendixTest(_JobRootCase):
+    """Appendix C/I/V/X/L exhibits must not truncate to Roman numerals, and
+    CONTRADICTED robustness rows plus differs/not-implemented formula-map rows
+    must reach SYNTHESIS.md."""
+
+    def test_appendix_c_exhibits_not_truncated_to_roman_c(self):
+        build_root(
+            self.root,
+            surface="See Table C.1, Table C.2, Table C.3, Figure C.2, and Table IV.\n",
+            ledgers={
+                "analysis/code-and-data/formula-map.csv":
+                    "printed_ref,implementing_file_line,status,discrepancy\n"
+                    "Table C.1,a.do:1,identical,\n"
+                    "Table C.2,a.do:2,identical,\n"
+                    "Table C.3,a.do:3,identical,\n"
+                    "Figure C.2,a.do:4,identical,\n"
+                    "Table IV,a.do:5,identical,\n",
+            },
+        )
+        rc, out, rows = self.run_cov()
+        self.assertEqual(rc, 0, out)
+        for ref in ("Table C.1", "Table C.2", "Table C.3", "Figure C.2", "Table IV"):
+            self.assertIn(ref, rows, out)
+            self.assertEqual(rows[ref]["status"], "covered")
+        self.assertNotIn("Table C", rows)
+        self.assertNotIn("Figure C", rows)
+
+    def test_contradicted_robustness_missing_from_synthesis_fails_and_passes_when_carried(self):
+        rob = (
+            "claim,page,cited_exhibit,outcomes_covered,classification,evidence\n"
+            "'muted pre-trends',1714,Supp. Table C.2,exports,CONTRADICTED,gaps .298 .398\n"
+            "'similar pattern',1715,Supp. Table C.3,exports,QUALIFIED,joint p = .000\n"
+        )
+        build_root(
+            self.root,
+            surface="plain text\n",
+            ledgers={
+                "analysis/code-and-data/formula-map.csv":
+                    "printed_ref,implementing_file_line,status,discrepancy\neq. 1,a.do:1,identical,\n",
+                "analysis/paper/robustness-claims.csv": rob,
+            },
+            reports={"SYNTHESIS.md": "# Synthesis\n\n## Findings\n\n### F1. Output\nOnly Table II discussed.\n"},
+        )
+        rc, out, rows = self.run_cov()
+        self.assertEqual(rc, 1, out)
+        self.assertEqual(rows["robustness:row2"]["status"], "open")
+        self.assertIn("FAIL CONTRADICTED robustness claim 'robustness:row2'", out)
+        self.assertIn("WARN robustness-claims.csv row 3 (QUALIFIED, Supp. Table C.3)", out)
+
+        # Carrying Table C.2 into SYNTHESIS.md clears the FAIL; QUALIFIED Table C.3 still warns until added
+        (self.root / "SYNTHESIS.md").write_text(
+            "# Synthesis\n\n## Findings\n\n### F1. Pre-trends\nSupp. Table C.2 contradicts muted pre-trends.\n"
+        )
+        rc2, out2, rows2 = self.run_cov()
+        self.assertEqual(rc2, 0, out2)
+        self.assertEqual(rows2["robustness:row2"]["status"], "covered")
+        self.assertIn("WARN robustness-claims.csv row 3 (QUALIFIED, Supp. Table C.3)", out2)
+
+    def test_formula_map_differs_and_not_implemented_must_reach_synthesis(self):
+        fm = (
+            "printed_ref,implementing_file_line,status,discrepancy\n"
+            '"App. Fig. G.3, linkage controls",app_g.do:650,not-implemented,absorb fixed\n'
+            '"Supp. App. J.1 and Fig. B.2, main spec (Eq. 1)",app_b.do:57,differs,controls empty\n'
+            '"Eq. (3) before 1972; App. Figs B.4-B.6",dr.do:206,differs,no long2\n'
+        )
+        build_root(
+            self.root,
+            surface="plain text\n",
+            ledgers={"analysis/code-and-data/formula-map.csv": fm},
+            reports={
+                "SYNTHESIS.md":
+                    "# Synthesis\n\n## Data integrity\n\n"
+                    "Eq. (1) is checked; App. Figures B.4-B.6 omit long2.\n"
+            },
+        )
+        rc, out, rows = self.run_cov()
+        self.assertEqual(rc, 1, out)
+        self.assertEqual(rows["formula-map:row2"]["status"], "open")
+        # Row 3 cites Fig. B.2: generic Eq. (1) in SYNTHESIS.md must NOT falsely cover Fig. B.2
+        self.assertEqual(rows["formula-map:row3"]["status"], "open")
+        self.assertEqual(rows["formula-map:row4"]["status"], "covered")
+
+        # Clearing row 2 via coverage-na.csv and adding Fig. B.2 to SYNTHESIS.md passes
+        (self.root / "coverage-na.csv").write_text("ref,reason\nformula-map:row2,inert appendix check\n")
+        (self.root / "SYNTHESIS.md").write_text(
+            "# Synthesis\n\n## Data integrity\n\n"
+            "App. Figures B.4-B.6 omit long2; Supp. Figure B.2 drops controls.\n"
+        )
+        rc2, out2, rows2 = self.run_cov()
+        self.assertEqual(rc2, 0, out2)
+        self.assertEqual(rows2["formula-map:row2"]["status"], "n/a")
+        self.assertEqual(rows2["formula-map:row3"]["status"], "covered")
+        self.assertEqual(rows2["formula-map:row4"]["status"], "covered")
+
+
 if __name__ == "__main__":
     unittest.main()

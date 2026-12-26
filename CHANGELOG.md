@@ -8,6 +8,49 @@ from `0.9.13` onward this file is the sole release log.
 
 Below 1.0 any release may change what the skills require of a run.
 
+## 0.9.24 — 2026-12-26
+
+Closed handoff leaks between review stages and the digest, added raw-data and
+mechanism-coherence sanity checks, and fixed an exhibit-parsing bug in
+`check_coverage.py`:
+
+- **Robustness-claims handoff (`review/claims`, `review/verdict`, `audit-review`).**
+  Every `CONTRADICTED` row in `analysis/paper/robustness-claims.csv` (and every
+  `QUALIFIED` row that narrows a headline/supporting claim or exposes an
+  undisclosed exhibit contradiction) must now map into `claim-ledger.csv` and
+  `SYNTHESIS.md`, even when the sentence sits in the body or appendix.
+- **Verified code/data errors and mechanisms retained through synthesis and
+  digest (`review/verdict`, `review-digest`).** `SYNTHESIS.md`'s `Data integrity`
+  section must record every `differs` and `not-implemented` row from
+  `formula-map.csv`, every verified data-construction error, and every
+  exhibit-to-text contradiction regardless of whether repairing it flips a
+  headline. `review-digest` retains non-headline verified errors in a compact
+  grouped issue or table, and its fidelity read checks that compression does not
+  silently drop distinct verified mechanisms, sample omissions, or coding/data
+  bugs carried in `SYNTHESIS.md`.
+- **Raw-data, accounting, merge, and mechanism-coherence checks
+  (`review/code-and-data`, `review/claims`, `review/references/anomaly-tests.md`,
+  `review/modules/scale-sensitive-diagnostics`).** Added explicit checks for:
+  raw aggregate totals and treatment/policy shares across pre-, treatment-, and
+  post-policy periods; treated/control domain composition (and testing exclusion
+  of out-of-domain units); stock–flow and share-bound identities (e.g. flows
+  exceeding stocks, exposure shares above 100 per cent from wrong denominators,
+  mixed deflators); stripped leading zeros in integer-stored hierarchical codes
+  and largest absent units/countries from panel merges (diagnosing root causes
+  rather than logging symptoms alone); subgroup mechanism coherence (whether the
+  subgroups driving the main outcome also carry the claimed mechanism);
+  branch-by-branch FE/interaction matching in `formula-map.csv`; and flagging
+  Poisson/PPML estimated on log- or IHS-transformed outcomes.
+- **Coverage gate and Appendix C/I/V/X/L regex fix
+  (`audit-review/scripts/check_coverage.py`).** Added deterministic checks
+  failing uncovered `CONTRADICTED` robustness rows (`robustness:row<N>`) and
+  anchored `differs`/`not-implemented` `formula-map.csv` rows
+  (`formula-map:row<N>`) missing from `SYNTHESIS.md` (with `coverage-na.csv`
+  support and non-blocking warnings for uncovered `QUALIFIED` rows), and fixed
+  the `DISPLAY` regex ordering so Appendix `C`/`I`/`V`/`X`/`L` exhibits
+  (`Table C.2`, `Figure C.2`) are no longer truncated to Roman numerals
+  (`Table C`, `Figure C`).
+
 ## 0.9.23 — 2026-12-25
 
 Follow-up fixes for four gaps caught after `v0.9.22`:
