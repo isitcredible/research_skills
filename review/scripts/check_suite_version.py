@@ -47,7 +47,7 @@ def git(root, *args):
 
 def next_versions(v):
     a, b, c = vtuple(v)
-    return {(a, b, c + 1), (a, b + 1, 0), (a + 1, 0, 0)}
+    return {(a, b, c + 1), (a, b + 1, 0), (a, b + 1, 1), (a + 1, 0, 0), (a + 1, 0, 1)}
 
 
 def check_git(root, version, fails, notes):

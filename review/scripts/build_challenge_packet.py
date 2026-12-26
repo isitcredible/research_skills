@@ -37,44 +37,15 @@ the files on disk. It writes `work/challenge/evidence-under-test.md` (with
    cells that nothing cites; and, in an old manifest with no `variant_class`
    column at all, `rebuttal` rows that nothing cites. The agent is told to
    read battery-manifest.csv for anything a finding cites that is not here.
-   Section 3b lists every `single_change`, `stacked`, `subsample` and
-   `external_data` row, grouped or not, with its `row_role`, the `matters:`
-   and `movement:` (or `change:`) text of the manifest row's `notes`, and the
-   case recorded there for its movement (`case: stable | moved towards zero
-   | moved across zero | moved away from zero | cannot separate`), or "not
-   tested" where none is readable. The role and the figures are printed so
-   that the challenge can check the label and the case against them. A case
-   that its own figures contradict is shown as not tested, with the reason:
-   `stable` where the interval reaches a movement that would matter; `moved`
-   where the interval includes zero or the estimated movement would not
-   matter; `cannot separate` where the figures give one of the other two,
-   unless the row's and the baseline's estimates in results.csv show a lost
-   effect (review Rule 8: a baseline further from zero than the half-width
-   of its own interval, more than a quarter of it gone, and a remainder
-   smaller than that half-width; the half-width is half the distance from
-   `ci_low` to `ci_high` on the baseline's results row, or 1.96 standard
-   errors where those cells are empty), on which `cannot separate` is the
-   case the rule gives.
-   The comparison is made only where `matters:` is a plain number (a sign
-   on it means that only movements in that direction matter) and
-   `movement:` gives `<estimate> [<low>, <high>]`. It flags a variant whose
-   interval covers the baseline: the overlap shows nothing in either
-   direction, and whether the estimate moved is judged on the paired
-   difference. It flags a row recorded `stable` on which the estimates show
-   a lost effect (not where `matters:` carries a sign saying that only a
-   movement away from zero matters), and a `stacked` row recorded as moved
-   whose parents are all recorded `stable`: no component is enough alone,
-   and the challenge asks whether each is defensible. Its
-   perturbation-group table counts the rows of each group by the same
-   recorded case, never by significance; a row
-   with no readable `case:` counts as "movement not tested", and so does one
-   whose `case:` stands without `matters:` and `movement:` (each with text
-   after it), which a line under the table names. A measurement rebuilt
-   another way has no interval: its row reads `matters: …; change: <from> to
-   <to>; case: claim unaltered | claim narrowed | claim reversed`, and is
-   counted in three further columns, printed only when some row uses them. A
-   row whose state is `superseded` or `withdrawn` is left out of every count,
-   the total included, and named in a line under the table.
+   Section 3b lists every active sensitivity row (`single_change`, `stacked`,
+   `subsample`, `external_data`, flagged rows, or rows with `stacked_from`
+   parents) with its `row_role`, result, `stacked_from` parents, `notes`, and
+   basic precision/structural flags (CI covers baseline, SE inflation, wide
+   inference CI, nested subsample), followed by a full-denominator table of
+   every `perturbation_group` touched (listing active member rows with results
+   and `notes`, and naming retired `superseded`/`withdrawn` rows separately
+   underneath). The challenge agent reads paired-difference movements and
+   thresholds directly from `notes`.
 4. The chain map (`analysis/claims/chain-map.md`): its `### ` findings under
    `## Findings` and its `### CH<n>` blocks in any other section, with the
    same three lines or notes as in part 2 (a `### J1` heading outside
@@ -129,6 +100,30 @@ sys.dont_write_bytecode = True
 
 STAGE_REPORTS = ("review/paper-REPORT.md", "review/code-and-data-REPORT.md",
                  "review/claims-REPORT.md")
+INVESTIGATE_REPORT = "review/investigate-REPORT.md"
+_INTAKE_VER = re.compile(r"(?mi)^[ \t>*_`-]*Suite\s+version[*_`]*\s*:\s*[*_`]*v?(\d+\.\d+(?:\.\d+)?)")
+
+
+def intake_requires_investigate(root):
+    """True when 00_INTAKE.md records Suite version >= 0.10.0."""
+    p = Path(root) / "00_INTAKE.md"
+    if not p.is_file():
+        return False
+    m = _INTAKE_VER.search(p.read_text(encoding="utf-8", errors="replace"))
+    if not m:
+        return False
+    parts = [int(x) for x in m.group(1).split(".")]
+    parts += [0] * (3 - len(parts))
+    return tuple(parts[:3]) >= (0, 10, 0)
+
+
+def stage_reports_for(root, include_optional=False):
+    """Stage reports in pipeline order, inserting review/investigate-REPORT.md
+    when present, required by Suite version >= 0.10, or requested."""
+    if include_optional or (Path(root) / INVESTIGATE_REPORT).is_file() or intake_requires_investigate(root):
+        return ("review/paper-REPORT.md", "review/code-and-data-REPORT.md",
+                INVESTIGATE_REPORT, "review/claims-REPORT.md")
+    return STAGE_REPORTS
 MODULE_DIR = "analysis/code-and-data"
 MANIFEST = "analysis/code-and-data/battery-manifest.csv"
 RESULTS = "analysis/code-and-data/results.csv"
@@ -152,269 +147,9 @@ FINDING_ID_HEAD = re.compile(r"^([A-Z]{1,4}\d+[A-Za-z0-9._-]*)(?:[\s.:—–-]|$
 CHAIN_ID_HEAD = re.compile(r"^(CH\d+[A-Za-z0-9._-]*)(?:[\s.:—–-]|$)")
 FINDINGS_H2 = re.compile(r"##\s+.*\bfindings?\b", re.I)
 RETIRED_STATES = {"superseded", "withdrawn"}
-# The classes of row that test a movement (references/construction-validity.md).
+# The classes of row that test sensitivity (references/construction-validity.md).
 TEST_CLASSES = ("single_change", "stacked", "subsample", "external_data")
 NON_ACTIVE_STATES = {"superseded", "withdrawn", "not_applicable"}
-
-# The outcome of the movement test, as agents write it in a manifest row's
-# `notes` (references/construction-validity.md): `…; case: moved across zero`.
-# check_manifest.py reads the same field to silence its reminder.
-CASE_FIELD = re.compile(r"(?im)(?:^|[;,.\])])[ \t]*[*_`]*case[*_`]*[ \t]*:[ \t]*([^;\n]*)")
-CASE_COLUMNS = (("stable", "stable"),
-                ("towards", "moved towards or across zero"),
-                ("away", "moved away from zero"),
-                ("cannot", "cannot separate"),
-                ("untested", "movement not tested"))
-# A measurement rebuilt another way: its cases, in columns of their own.
-MEASUREMENT_COLUMNS = (("unaltered", "claim unaltered"),
-                       ("narrowed", "claim narrowed"),
-                       ("reversed", "claim reversed"))
-# What a `case:` rests on: `matters:`, and `movement:` or, for a measurement,
-# `change:`. A field's text ends at a semicolon, a line break or the next label.
-_LABEL = r"[*_`]*{}[*_`]*[ \t]*:"
-_ANY_LABEL = _LABEL.format(r"\b(?:matters|movement|change|case)")
-RECORD_FIELDS = {
-    name: re.compile(r"(?im)(?:^|[;,.\])])[ \t]*" + _LABEL.format(name)
-                     + r"((?:(?!" + _ANY_LABEL + r")[^;\n])*)")
-    for name in ("matters", "movement", "change")}
-_PLACEHOLDER = re.compile(r"<[A-Za-z][^<>]*>(?:\s+to\b)?")
-# How read_case() begins its reason when a case's own figures contradict it.
-CONTRADICTS = "the record contradicts itself: "
-
-
-def _field_filled(notes, name):
-    """True when `notes` hold `<name>:` with text after it; the template's own
-    placeholders (`<estimate> [<low>, <high>]`) are not text."""
-    return any(re.search(r"\w", _PLACEHOLDER.sub("", v).replace("_", ""))
-               for v in RECORD_FIELDS[name].findall(notes or ""))
-
-
-def _field_text(notes, name):
-    """The text after `<name>:` in `notes`, placeholders removed; "" when none."""
-    for v in RECORD_FIELDS[name].findall(notes or ""):
-        v = " ".join(_PLACEHOLDER.sub("", v).split()).strip(" ,*_`")
-        if re.search(r"\w", v.replace("_", "")):
-            return v
-    return ""
-
-
-_NUM = r"[+\-−]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+\-]?\d+)?"
-# `matters:` as a plain number, with nothing after it but a note in brackets.
-_MATTERS_NUM = re.compile(r"^(±\s*)?(" + _NUM + r")\s*(?:\([^()]*\))?\s*\.?$")
-# `movement: <estimate> [<low>, <high>]`; the estimate may be absent, or prefixed (`diff = ...`),
-# and `95% CI [...]` / `95 per cent CI [...]` must never parse `95` or `9` as the point estimate.
-_INTERVAL_BRACK = re.compile(r"\[\s*(" + _NUM + r")\s*(?:,|\bto\b)\s*(" + _NUM + r")\s*\]")
-_INTERVAL_PAREN = re.compile(r"\(\s*(" + _NUM + r")\s*(?:,|\bto\b)\s*(" + _NUM + r")\s*\)")
-_EST_PREFIX = re.compile(r"^(?:[A-Za-z_ ]*=\s*)?(" + _NUM + r")(?![\d.])(?!\s*(?:%|(?:per\s*cent|percent)\b))", re.I)
-
-
-def _num(text):
-    return float(text.replace("−", "-"))
-
-
-def read_figures(notes):
-    """(matters, signed, estimate, low, high) as far as `notes` give them as
-    numbers; None for each that is not there. `signed` is true where `matters:`
-    carries a sign, which says that only movements in that direction matter."""
-    matters = signed = est = lo = hi = None
-    m = _MATTERS_NUM.match(_field_text(notes, "matters"))
-    if m and not m.group(1):
-        matters = _num(m.group(2))
-        signed = m.group(2)[0] in "+-−"
-    elif m:
-        matters, signed = abs(_num(m.group(2))), False
-    mv_text = _field_text(notes, "movement")
-    im = _INTERVAL_BRACK.search(mv_text) or _INTERVAL_PAREN.search(mv_text)
-    if im:
-        prefix = mv_text[:im.start()].strip()
-        em = _EST_PREFIX.match(prefix) if prefix else None
-        est = _num(em.group(1)) if em else None
-        lo, hi = sorted((_num(im.group(1)), _num(im.group(2))))
-    if matters == 0:
-        matters = signed = None
-    return matters, signed, est, lo, hi
-
-
-# `change: <from> to <to>`, as far as both ends are numbers.
-_CHANGE_NUM = re.compile(r"^(" + _NUM + r")[^;\n]*?\bto\s+(" + _NUM + r")")
-
-
-def unread_matters(notes):
-    """The text of `matters:` where `notes` also give a `movement:` and the
-    size is not a plain number, so that no case is compared with it; ""
-    otherwise."""
-    text = _field_text(notes, "matters")
-    if not text or not _field_filled(notes, "movement") or read_figures(notes)[0] is not None:
-        return ""
-    return text
-
-
-def change_crosses_zero(notes):
-    """The text of a measurement's `change: <from> to <to>` where the two
-    figures have opposite signs; "" otherwise."""
-    text = _field_text(notes, "change")
-    m = _CHANGE_NUM.match(text)
-    return text if m and _num(m.group(1)) * _num(m.group(2)) < 0 else ""
-
-
-# Review Rule 8's lost effect, as a script can see it. The quarter is the
-# default the rule states; check_manifest.py applies the same function.
-LOST_SHARE = 0.25
-
-
-def half_width(se, lo=None, hi=None):
-    """The half-width of a baseline's interval: half the distance between the
-    ends recorded for it where both are given, else 1.96 standard errors; None
-    where neither is there."""
-    if lo is not None and hi is not None and hi > lo:
-        return (hi - lo) / 2
-    return 1.96 * se if se is not None and se > 0 else None
-
-
-def effect_lost(notes, remains, baseline, width, ci_low=None, ci_high=None):
-    """True where a variant lost the effect (review Rule 8): the baseline is
-    distinguishable from zero at the deciding level (its CI excludes zero when
-    `ci_low`/`ci_high` are supplied, else `abs(baseline) > width`), the variant
-    removes more than a quarter of it, and what remains is smaller than the
-    half-width `width` of the baseline's interval. Never where `matters:`
-    carries a sign saying that only a movement away from zero matters: such a
-    claim does not need the estimate to differ from zero."""
-    if remains is None or not baseline or not width:
-        return False
-    matters, signed = read_figures(notes)[:2]
-    if signed and matters * baseline > 0:
-        return False
-    if ci_low is not None and ci_high is not None and ci_high > ci_low:
-        baseline_sig = ci_low > 0 or ci_high < 0
-    else:
-        baseline_sig = abs(baseline) > width
-    return (baseline_sig and remains / baseline < 1 - LOST_SHARE
-            and abs(remains) < width)
-
-
-def case_contradiction(notes, word, lost=False):
-    """Why the case `word` cannot be the one its own figures give, or "".
-    Only what the three fields say is compared: nothing is said where
-    `matters:` is not a plain number, apart from a `moved` whose interval
-    includes zero. For `change: <from> to <to>` rows (measurements and
-    leave-one-out checks), `claim unaltered` contradicts a numeric change that
-    reaches `matters:`. `lost` says that the row's estimates show a lost effect
-    (effect_lost), on which `cannot separate` is the case Rule 8 gives however
-    narrow the interval."""
-    matters, signed, est, lo, hi = read_figures(notes)
-    if word in ("unaltered", "narrowed", "reversed"):
-        if matters is None:
-            return ""
-        cm = _CHANGE_NUM.match(_field_text(notes, "change"))
-        if not cm:
-            return ""
-        v0, v1 = _num(cm.group(1)), _num(cm.group(2))
-        delta = v1 - v0
-        size = abs(matters)
-        reaches = ((delta <= matters + 1e-12 if matters < 0 else delta >= matters - 1e-12)
-                   if signed else (abs(delta) >= size - 1e-12))
-        if word == "unaltered" and reaches:
-            return (f"`claim unaltered` is recorded, and the change {v0:g} to {v1:g} "
-                    f"(shift {delta:g}) reaches what would matter ({matters:g})")
-        return ""
-    if lo is None or word not in ("stable", "towards", "away", "moved", "cannot"):
-        return ""
-    span = f"[{lo:g}, {hi:g}]"
-    if est is not None and not (lo - 1e-12 <= est <= hi + 1e-12):
-        return f"the estimated movement {est:g} lies outside its interval {span}"
-    covers_zero = lo <= 0 <= hi
-    if matters is None:
-        if word in ("towards", "away", "moved") and covers_zero:
-            return f"a movement is recorded, and its interval {span} includes zero"
-        return ""
-    size = abs(matters)
-    if signed:
-        reaches = lo <= matters if matters < 0 else hi >= matters
-        est_matters = est is not None and (est <= matters if matters < 0 else est >= matters)
-    else:
-        reaches = lo <= -size or hi >= size
-        est_matters = est is not None and abs(est) >= size
-    moved = not covers_zero and est_matters
-    if word == "stable":
-        return (f"`stable` is recorded, and the interval {span} reaches a movement that would matter "
-                f"({matters:g})") if reaches else ""
-    if word == "cannot":
-        if not reaches and not lost:
-            return (f"`cannot separate` is recorded, and the interval {span} excludes every movement "
-                    f"that would matter ({matters:g}): the case is stable, since the row's and the "
-                    "baseline's estimates in results.csv do not show a lost effect")
-        if moved:
-            return (f"`cannot separate` is recorded, and the interval {span} excludes zero around a "
-                    f"movement that would matter ({matters:g}): the case is moved")
-        return ""
-    if covers_zero:
-        return f"a movement is recorded, and its interval {span} includes zero"
-    if est is not None and not est_matters:
-        return f"a movement is recorded, and the estimated movement {est:g} would not matter ({matters:g})"
-    if not reaches:
-        return f"a movement is recorded, and its interval {span} does not reach what would matter ({matters:g})"
-    return ""
-
-
-def _case_word(text):
-    """One recorded case as a CASE_COLUMNS key; "moved" when no direction is
-    given, "unclear" when it gives two, None when it is not a case."""
-    v = re.sub(r"[\s_-]+", " ", re.sub(r"[*`\"“”]", "", text)).strip().lower()
-    if re.match(r"stable\b", v):
-        return "stable"
-    if re.match(r"(?:cannot|can not|can['’]?t) (?:be )?separated?\b", v):
-        return "cannot"
-    m = re.match(r"claim (unaltered|narrowed|reversed)\b", v)
-    if m:
-        return m.group(1)
-    if re.match(r"moved\b", v):
-        said = v.split("(")[0]
-        towards, away = re.search(r"\b(?:towards?|across)\b", said), re.search(r"\baway\b", said)
-        if towards and away:
-            return "unclear"
-        return "towards" if towards else "away" if away else "moved"
-    return None
-
-
-def read_case(notes, lost=False):
-    """(word, why, missing) for a manifest row's `notes`. `word` is a key of
-    CASE_COLUMNS or MEASUREMENT_COLUMNS, or "moved" for a movement with no
-    direction. It is "untested" where no `case:` is written, where it cannot be
-    read or its own figures contradict it (`why` says why), and where the
-    fields it rests on have no text (`missing` names them). `lost` is passed
-    to case_contradiction(). check_manifest.py uses this to silence its
-    reminder and to fail a record that contradicts itself."""
-    values = [v.strip() for v in CASE_FIELD.findall(notes or "") if v.strip()]
-    if not values:
-        return "untested", "", ()
-    quoted = "`case: " + "; case: ".join(values) + "`"
-    # The unfilled template lists every case between bars: that is no answer.
-    words = {_case_word(seg) for v in values for seg in v.split("|")
-             if _case_word(seg) or "|" not in v}
-    if None in words or not words:
-        return "untested", f"{quoted} is not one of the cases", ()
-    if len(words) > 1 or words == {"unclear"}:
-        return "untested", f"{quoted} names more than one case", ()
-    word = words.pop()
-    needed = ("matters", "change" if word in dict(MEASUREMENT_COLUMNS) else "movement")
-    if not all(_field_filled(notes, name) for name in needed):
-        return "untested", "", needed
-    against = case_contradiction(notes, word, lost)
-    if against:
-        return "untested", CONTRADICTS + against, ()
-    return word, "", ()
-
-
-def recorded_case(notes, estimate=None, baseline=None, lost=False):
-    """read_case(), with the direction of a bare `moved` taken from the two
-    estimates; "untested" where they show none."""
-    word, why, missing = read_case(notes, lost)
-    if word != "moved":
-        return word, why, missing
-    if estimate is None or not baseline or estimate == baseline:
-        return "untested", ("`case: moved` gives no direction, and the row's and the baseline's "
-                            "estimates do not show one"), ()
-    return ("towards" if estimate * baseline < 0 or abs(estimate) < abs(baseline) else "away"), "", ()
 
 
 def _build_result_index(rrows):
@@ -501,7 +236,7 @@ def _sensitivity_section(recs, rrows, all_recs=None):
     for r in pool:
         st = (r.get("state") or r.get("status") or "").strip().lower()
         val = (r.get("validity") or "").strip().lower()
-        if st in NON_ACTIVE_STATES or val in {"invalid", "unvalidated", "not_run"}:
+        if st in NON_ACTIVE_STATES or val in {"invalid", "unvalidated", "not-run", "not_run"}:
             continue
         if (r.get("variant_class") or "").strip().lower() == "baseline":
             fam = (r.get("family") or "").strip()
@@ -515,39 +250,10 @@ def _sensitivity_section(recs, rrows, all_recs=None):
                     se0 = _f(rr.get("std_error"))
                 est = (rr.get("estimand_id") or "").strip()
                 unit = (rr.get("scale_unit") or "").strip()
-                lo0, hi0 = _f(rr.get("ci_low")), _f(rr.get("ci_high"))
-                hw0, ci0 = half_width(se0, lo0, hi0), half_width(None, lo0, hi0)
                 if fam and fam not in base_by_fam:
-                    base_by_fam[fam] = (b0, se0, est, unit, hw0, ci0, lo0, hi0)
+                    base_by_fam[fam] = (b0, se0, est, unit)
                 if est and est not in base_by_est:
-                    base_by_est[est] = (b0, se0, unit, hw0, ci0, lo0, hi0)
-
-    def baseline_estimate(m, rr):
-        """The baseline a row's estimate is set beside: the published estimate
-        on its results row, else the one value its family's active baseline
-        rows for the same estimand and unit agree on; None when there is none."""
-        b0 = _f(rr.get("published_estimate")) if rr else None
-        if b0 is not None or not rr:
-            return b0
-        found = set()
-        for r in pool:
-            st = (r.get("state") or r.get("status") or "").strip().lower()
-            val = (r.get("validity") or "").strip().lower()
-            if st in NON_ACTIVE_STATES or val in {"invalid", "unvalidated", "not_run"}:
-                continue
-            if ((r.get("variant_class") or "").strip().lower() != "baseline"
-                    or (r.get("family") or "").strip() != (m.get("family") or "").strip()):
-                continue
-            br = match_r(r)
-            if not br or any((rr.get(c) or "").strip() and (br.get(c) or "").strip()
-                             and (rr.get(c) or "").strip().lower() != (br.get(c) or "").strip().lower()
-                             for c in ("estimand_id", "scale_unit")):
-                continue
-            v = _f(br.get("published_estimate"))
-            v = _f(br.get("estimate")) if v is None else v
-            if v is not None:
-                found.add(v)
-        return found.pop() if len(found) == 1 else None
+                    base_by_est[est] = (b0, se0, unit)
 
     def row_flags(m, rr, vc):
         fl = []
@@ -560,12 +266,12 @@ def _sensitivity_section(recs, rrows, all_recs=None):
         row_est = (rr.get("estimand_id") or "").strip()
         row_unit = (rr.get("scale_unit") or "").strip()
         if (b0 is None or se0 is None) and row_est in base_by_est:
-            eb0, ese0, eunit = base_by_est[row_est][:3]
+            eb0, ese0, eunit = base_by_est[row_est]
             if _units_compat(row_unit, eunit):
                 b0 = b0 if b0 is not None else eb0
                 se0 = se0 if se0 is not None else ese0
         if (b0 is None or se0 is None) and fam in base_by_fam:
-            fb0, fse0, fest, funit = base_by_fam[fam][:4]
+            fb0, fse0, fest, funit = base_by_fam[fam]
             if (not row_est or not fest or row_est == fest) and _units_compat(row_unit, funit):
                 b0 = b0 if b0 is not None else fb0
                 se0 = se0 if se0 is not None else fse0
@@ -574,8 +280,7 @@ def _sensitivity_section(recs, rrows, all_recs=None):
         nonsig = (p1 is not None and p1 > 0.05) or (p1 is None and lo is not None and hi is not None and lo <= 0 <= hi)
         if nonsig and vc in TEST_CLASSES:
             if b0 is not None and lo is not None and hi is not None and lo <= b0 <= hi:
-                fl.append(f"CI [{lo:g},{hi:g}] covers b0={b0:g} — the overlap shows nothing in "
-                          "either direction: judge the movement on the paired difference, with its own interval")
+                fl.append(f"CI [{lo:g},{hi:g}] covers b0={b0:g} — judge movement on paired difference")
             if b0 and se0 and b1 is not None and se1 is not None and abs(b1 / b0) >= 0.75 and (se1 / se0) > 1.25:
                 fl.append(f"SE inflation ({se1/se0:.2f}x; coef {b1/b0:.2f}x)")
         elif nonsig and vc == "inference" and lo is not None and hi is not None and se0 and se0 > 0:
@@ -591,65 +296,7 @@ def _sensitivity_section(recs, rrows, all_recs=None):
             fl.append("nested subsample")
         return fl
 
-    def baseline_interval(m, rr):
-        """(estimate, half-width, ci_low, ci_high) of the baseline a row's
-        estimate is set beside: matched by estimand/unit first, then family."""
-        b0, se0 = (_f(rr.get("published_estimate")), _f(rr.get("published_se"))) if rr else (None, None)
-        hw0, ci0, lo0, hi0 = half_width(se0), None, None, None
-        fam = (m.get("family") or "").strip()
-        row_est = (rr.get("estimand_id") or "").strip() if rr else ""
-        row_unit = (rr.get("scale_unit") or "").strip() if rr else ""
-        if row_est and row_est in base_by_est:
-            eb0, ese0, eunit, ehw0, eci0, elo0, ehi0 = base_by_est[row_est]
-            if _units_compat(row_unit, eunit):
-                ci0, lo0, hi0 = eci0, elo0, ehi0
-                if b0 is None or se0 is None:
-                    b0 = eb0 if b0 is None else b0
-                    se0, hw0 = (ese0, ehw0) if se0 is None else (se0, hw0)
-        if fam in base_by_fam:
-            fb0, fse0, fest, funit, fhw0, fci0, flo0, fhi0 = base_by_fam[fam]
-            if (not row_est or not fest or row_est == fest) and _units_compat(row_unit, funit):
-                if ci0 is None:
-                    ci0, lo0, hi0 = fci0, flo0, fhi0
-                if b0 is None or se0 is None:
-                    b0 = fb0 if b0 is None else b0
-                    se0, hw0 = (fse0, fhw0) if se0 is None else (se0, hw0)
-        return b0, (hw0 if ci0 is None else ci0), lo0, hi0
-
-    def lost(m, rr):
-        """Whether the row's and the baseline's estimates show a lost effect."""
-        if not rr:
-            return False
-        b0, hw0, lo0, hi0 = baseline_interval(m, rr)
-        return effect_lost(m.get("notes"), _f(rr.get("estimate")), b0, hw0, lo0, hi0)
-
-    def case_of(m):
-        rr = match_r(m)
-        return recorded_case(m.get("notes"), _f(rr.get("estimate")) if rr else None, baseline_estimate(m, rr),
-                             lost(m, rr))
-
-    def case_flags(m, rr, vc, case):
-        """Flags read from the recorded case: a `stable` row on which the
-        estimates show a lost effect, and a stack recorded as moved whose
-        parents are all recorded stable."""
-        fl = []
-        if case == "stable" and lost(m, rr):
-            b0, hw, _, _ = baseline_interval(m, rr)
-            fl.append(f"recorded stable, but the effect is lost: more than a quarter of the baseline "
-                      f"(b0={b0:g}) is gone, and what remains (b={_f(rr.get('estimate')):g}) is smaller than "
-                      f"the half-width of the baseline's interval ({hw:g}). The case is `cannot separate`, "
-                      "unless the claim does not need the estimate to differ from zero")
-        parents = [x.strip() for x in (m.get("stacked_from") or "").split(";")
-                   if x.strip() and x.strip().lower() != "na"]
-        if vc == "stacked" and parents and case in ("towards", "away"):
-            if all(pid in by_id and case_of(by_id[pid])[0] == "stable" for pid in parents):
-                fl.append("only the stack moved (each parent is recorded stable): no component is enough "
-                          "alone; is each one defensible?")
-        return fl
-
-    labels = dict(CASE_COLUMNS + MEASUREMENT_COLUMNS)
     sens_rows = []
-    sens_unread = []            # ungrouped rows whose record could not be read, and why
     pg_map = {}
     pg_seen = set()
     for r in recs:
@@ -672,31 +319,13 @@ def _sensitivity_section(recs, rrows, all_recs=None):
         )
         if not is_sens:
             continue
-        # The case recorded for the row's movement. A row in no perturbation
-        # group is counted nowhere else, so its record is shown here.
-        case_cell = matters_cell = movement_cell = "—"
-        if vc in TEST_CLASSES:
-            case, why, missing = case_of(r)
-            case_cell = "not tested" if case == "untested" else labels[case]
-            if not pg and (why or missing):
-                sens_unread.append(f"{rid}: " + (why or "case recorded without " + " or ".join(
-                    f"`{name}:`" for name in missing)))
-            fl += case_flags(r, rr, vc, case)
-            matters_cell = _field_text(r.get("notes"), "matters") or "—"
-            change = _field_text(r.get("notes"), "change")
-            movement_cell = (_field_text(r.get("notes"), "movement")
-                             or (f"change: {change}" if change else "—"))
         parents = [x.strip() for x in (r.get("stacked_from") or "").split(";")
                    if x.strip() and x.strip().lower() != "na"]
-
-        def parent_cell(pid):
-            if pid not in by_id:
-                return f"{pid} (MISSING)"
-            pcase = case_of(by_id[pid])[0]
-            return (f"{pid} ({_fmt_res(match_r(by_id[pid]))}; case: "
-                    + ("not tested" if pcase == "untested" else labels[pcase]) + ")")
-
-        parent_str = "; ".join(parent_cell(pid) for pid in parents) if parents else "—"
+        parent_str = "; ".join(
+            f"{pid} ({_fmt_res(match_r(by_id[pid])) if pid in by_id else 'MISSING'})"
+            for pid in parents
+        ) if parents else "—"
+        notes_str = " ".join((r.get("notes") or "").split()) or "—"
         sens_rows.append((
             rid,
             (r.get("family") or "").strip(),
@@ -705,10 +334,8 @@ def _sensitivity_section(recs, rrows, all_recs=None):
             (r.get("causal_timing") or "").strip() or "—",
             pg or "—",
             _fmt_res(rr),
-            matters_cell,
-            movement_cell,
-            case_cell,
             parent_str,
+            notes_str,
             "; ".join(fl) if fl else "—",
         ))
     # Populate full perturbation-group denominators from pool for every group touched
@@ -726,59 +353,37 @@ def _sensitivity_section(recs, rrows, all_recs=None):
     out = ["### 3b. Sensitivity discipline and perturbation groups", ""]
     if sens_rows:
         hdr = ("id", "family", "variant_class", "row_role", "causal_timing", "perturbation_group",
-               "result", "matters", "movement", "case", "stacked_from parents", "flags")
+               "result", "stacked_from parents", "notes", "flags")
         out += ["| " + " | ".join(hdr) + " |", "|" + "---|" * len(hdr)]
         for row_t in sens_rows:
             out.append("| " + " | ".join(c.replace("|", "\\|").replace("\n", " ") for c in row_t) + " |")
-        out += ["", "`matters`, `movement` (for a measurement, `change:`) and `case` are the movement test "
-                "as the manifest row's `notes` record it; \"not tested\" means that no complete record is "
-                "there (`matters:`, `movement:` or `change:`, and `case:`) or that the record contradicts "
-                "itself, whatever the row's own significance. Check each case against its figures, and "
-                "each `row_role` against what the row tests: a `rebuttal` row bears on no grade, so a "
-                "perturbation of the estimate the claim needs must not carry that label."]
-        if sens_unread:
-            out += ["", "Shown as not tested because the record could not be read: "
-                    + "; ".join(sens_unread).replace("\n", " ") + "."]
-        out.append("")
+        out += ["", "Read paired-difference movements, thresholds, and classifications from `notes`, "
+                "and check each `row_role` against what the row tests (`rebuttal` rows bear on no claim grade).", ""]
 
     if pg_map:
-        members, unread, retired, counts = [], [], [], []
-        incomplete = {}             # the fields a case rests on -> rows that lack one
+        out += ["#### Perturbation groups (full denominators)", "",
+                "| perturbation_group | total (m) | active member rows |",
+                "|---|---|---|"]
+        retired = []
         for pg, items in sorted(pg_map.items()):
-            by_case = {k: [] for k in labels}
+            active = []
             for rid, m, rr in items:
                 state = (m.get("state") or m.get("status") or "").strip()
                 if state.lower() in NON_ACTIVE_STATES:
                     retired.append(f"{rid} ({pg}; {state.lower()})")
                     continue
-                case, why, missing = case_of(m)
-                by_case[case].append(f"{rid} ({_fmt_res(rr)}"
-                                     + (f"; state {state}" if state and state.lower() != "done" else "") + ")")
-                if why:
-                    unread.append(f"{rid}: {why}")
-                if missing:
-                    incomplete.setdefault(missing, []).append(rid)
-            counts.append((pg, {k: len(v) for k, v in by_case.items()}))
-            members.append(f"- {pg}: " + ("; ".join(f"{labels[k]}: {', '.join(v)}"
-                                                    for k, v in by_case.items() if v) or "no row counted"))
-        measured = {k for k, _ in MEASUREMENT_COLUMNS}
-        shown = [k for k in labels if k not in measured or any(c[j] for _, c in counts for j in measured)]
-        out += ["#### Perturbation groups, by the recorded case of each row's movement", "",
-                "| perturbation_group | total (m) | " + " | ".join(labels[k] for k in shown) + " |",
-                "|" + "---|" * (len(shown) + 2)]
-        out += ["| " + pg.replace("|", "\\|") + f" | {sum(c.values())} | "
-                + " | ".join(str(c[k]) for k in shown) + " |" for pg, c in counts]
-        for needed, ids in sorted(incomplete.items(), reverse=True):
-            out += ["", "Counted as movement not tested: case recorded without "
-                    + " or ".join(f"`{name}:`" for name in needed) + ": " + ", ".join(ids) + "."]
+                note = " ".join((m.get("notes") or "").split())
+                bits = [_fmt_res(rr)]
+                if state and state.lower() != "done":
+                    bits.append(f"state {state}")
+                if note:
+                    bits.append(note)
+                active.append(f"{rid} ({'; '.join(bits)})")
+            cell = "; ".join(active) if active else "no active row"
+            out.append(f"| {pg.replace('|', '\\|')} | {len(active)} | {cell.replace('|', '\\|')} |")
         if retired:
-            out += ["", "Left out of these counts because the manifest marks them superseded or withdrawn: "
+            out += ["", "Excluded from counts as superseded/withdrawn/not_applicable: "
                     + ", ".join(retired) + "."]
-        out += ["", "Rows by case, as the manifest's `notes` record it (`case:`); a row with none counts as "
-                "movement not tested:", ""] + members
-        if unread:
-            out += ["", "Counted as not tested because the recorded case could not be read: "
-                    + "; ".join(unread).replace("\n", " ") + "."]
         out.append("")
     return out
 
@@ -991,7 +596,7 @@ def findings_packet(root, a, rows):
                 blocks.append((rel, n, head, fields, outside, fid))
                 found.add(fid)
 
-    for p in [root / r for r in STAGE_REPORTS] + sorted((root / MODULE_DIR).glob("*-REPORT.md")):
+    for p in [root / r for r in stage_reports_for(root, include_optional=True)] + sorted((root / MODULE_DIR).glob("*-REPORT.md")):
         rel = p.relative_to(root).as_posix()
         if p.is_file() and (rel == module_rel
                             or not NA_STUB.search(p.read_text(encoding="utf-8", errors="replace"))):
@@ -1187,7 +792,7 @@ def main():
     else:
         parts.append("The ledger records no kind of claim (it has no `kind` column).")
     parts += ["", "## 2. Findings in the stage and module reports", ""]
-    reports = [root / p for p in STAGE_REPORTS]
+    reports = [root / p for p in stage_reports_for(root)]
     reports += sorted((root / MODULE_DIR).glob("*-REPORT.md"))
     nfind = 0
     owned_finding_blobs = []

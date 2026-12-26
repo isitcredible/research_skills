@@ -28,7 +28,6 @@ def run(root, *args):
                        capture_output=True, text=True)
     return r.returncode, r.stdout + r.stderr
 
-MOVED = "matters: 0.03; movement: -0.06 [-0.08, -0.04]; case: moved"
 NO_ANSWER_NOTE = "paper's answer: (no `paper's answer:` line under this finding: none was recorded)"
 
 
@@ -211,29 +210,20 @@ class PacketTest(unittest.TestCase):
         self.assertEqual(code, 0, out)
         p = self.packet()
         self.assertIn("### 3b. Sensitivity discipline and perturbation groups", p)
-        self.assertIn("P1 (b=2.25, SE=1.23, p=0.067; case: not tested)", p)
-        self.assertIn("P2 (b=1.82, SE=1.09, p=0.096; case: not tested)", p)
-        self.assertIn("CI [-1.64,3.8] covers b0=2.66 — the overlap shows nothing in either direction: "
-                      "judge the movement on the paired difference, with its own interval", p)
-        # a stack that lost significance beside significant parents is no flag: the
-        # movement of each is what is read, and none is recorded here
-        self.assertNotIn("stacked-only null", p)
-        self.assertNotIn("only the stack moved", p)
+        self.assertIn("P1 (b=2.25, SE=1.23, p=0.067)", p)
+        self.assertIn("P2 (b=1.82, SE=1.09, p=0.096)", p)
+        self.assertIn("CI [-1.64,3.8] covers b0=2.66 — judge movement on paired difference", p)
         self.assertIn("wide CI (2331 =", p)
-        # no row records a `case:`, so nothing is counted from its p-value
-        self.assertIn("| perturbation_group | total (m) | stable | moved towards or across zero | "
-                      "moved away from zero | cannot separate | movement not tested |", p)
-        self.assertIn("| ess_stack | 3 | 0 | 0 | 0 | 0 | 3 |", p)
-        # every test row is listed with its case, grouped or not: P1 and P2 belong to no group
+        self.assertIn("#### Perturbation groups (full denominators)", p)
+        self.assertIn("| perturbation_group | total (m) | active member rows |", p)
+        self.assertIn("| ess_stack | 3 | ST1 (b=1.08, SE=1.39, p=0.438); ST2 (b=6.65, SE=2.78, p=0.017); "
+                      "ST3 (b=2.4, SE=1.15, p=0.037) |", p)
         self.assertIn("| id | family | variant_class | row_role | causal_timing | perturbation_group | result | "
-                      "matters | movement | case | stacked_from parents | flags |", p)
+                      "stacked_from parents | notes | flags |", p)
         self.assertIn("| P1 | F1 | single_change | verdict-bearing | pre_treatment | — | "
-                      "b=2.25, SE=1.23, p=0.067 | — | — | not tested |", p)
-        self.assertIn("| INF1 | F1 | inference | verdict-bearing | na | — | b=-294.5, SE=594.6, p=0.62 | — | — | — |", p)
-        for word in ("weakened", "surviving", "strengthened"):
-            self.assertNotIn(word, p)
+                      "b=2.25, SE=1.23, p=0.067 | — | — |", p)
+        self.assertIn("| INF1 | F1 | inference | verdict-bearing | na | — | b=-294.5, SE=594.6, p=0.62 |", p)
 
-    # ---- perturbation groups: counted by the recorded case, never by p ---------
     CASE_HEAD = ("id,family,hypothesis,spec,artifact,seed,state,validity,row_role,"
                  "variant_of,patch,moments,variant_class,stacked_from,causal_timing,perturbation_group,notes\n"
                  "B1,F1,base,baseline,b.log,NA,done,clean,verdict-bearing,,,,baseline,,na,,\n")
@@ -251,165 +241,35 @@ class PacketTest(unittest.TestCase):
         self.assertEqual(code, 0, out)
         return self.packet()
 
-    def test_group_rows_are_counted_by_recorded_case_not_by_significance(self):
-        p = self.group_packet([
-            ("V1", 0.09, 0.055, "", "matters: 0.03; movement: 0.00 [-0.01, 0.01]; case: stable"),   # insignificant, unmoved
-            ("V2", 0.03, 0.003, "", "matters: 0.03; movement: -0.06 [-0.08, -0.04]; case: moved towards zero"),
-            ("V3", -0.05, 0.01, "", "matters: 0.03; movement: -0.14 [-0.2, -0.1]; Case: Moved Across Zero."),
-            ("V4", 0.20, 0.01, "", "matters: 0.03, movement: 0.11 [0.05, 0.17]; CASE : moved away from zero"),
-            ("V5", 0.08, 0.40, "", "matters: 0.03; movement: -0.01 [-0.02, 0.00] case: stable (SE doubled)"),
-            ("V6", 0.05, 0.40, "", "**matters:** 0.03; movement: -0.04 [-0.2, 0.1]; **case:** cannot separate"),
-            ("V7", 0.02, 0.60, "", "matters: 0.03"),
-            ("V8", 0.02, 0.60, "", "a special case: stable weights are used"),
+    def test_perturbation_group_surfaces_notes_and_excludes_retired_rows(self):
+        self.group_packet([
+            ("V1", 0.09, 0.055, "", "paired diff 0.00 [-0.01, 0.01]; stable"),
+            ("V2", 0.03, 0.003, "", "paired diff -0.06 [-0.08, -0.04]; moved towards zero"),
+            ("V3", 0.03, 0.01, "", "old run"),
+            ("V4", 0.02, 0.60, "", ""),
         ])
-        self.assertIn("| g1 | 8 | 2 | 2 | 1 | 1 | 2 |", p)
-        line = next(l for l in p.splitlines() if l.startswith("- g1: "))
-        self.assertIn("stable: V1 (b=0.09, SE=0.03, p=0.055), V5 (b=0.08, SE=0.03, p=0.4)", line)
-        self.assertIn("moved towards or across zero: V2 (b=0.03, SE=0.03, p=0.003), V3 (", line)
-        self.assertIn("movement not tested: V7 (b=0.02, SE=0.03, p=0.6), V8 (", line)
-        self.assertNotIn("could not be read", p)
-        self.assertNotIn("case recorded without", p)
-
-    def test_a_case_without_its_record_counts_as_not_tested_and_is_named(self):
-        p = self.group_packet([
-            ("V1", 0.09, 0.05, "", "case: stable"),
-            ("V2", 0.09, 0.05, "", "movement: 0.00 [-0.01, 0.01]; case: stable"),
-            ("V3", 0.09, 0.05, "", "matters: 0.03; case: moved towards zero"),
-            ("V4", 0.09, 0.05, "", "matters: ; movement: 0.00 [-0.01, 0.01]; case: stable"),
-            ("V5", 0.09, 0.05, "", "matters: 0.03; movement:; case: stable"),
-            ("V6", 0.09, 0.05, "", "matters: <the size of movement that would matter to the claim>; "
-                                   "movement: <estimate> [<low>, <high>]; case: stable"),
-            ("V7", 0.09, 0.05, "", "matters: 0.03; movement: <0.01 [-0.01, 0.01]; case: stable"),
-            ("V8", 0.09, 0.05, "", "matters: 0.03"),                  # no case yet: nothing to name
-        ])
-        self.assertIn("| g1 | 8 | 1 | 0 | 0 | 0 | 7 |", p)
-        self.assertIn("Counted as movement not tested: case recorded without `matters:` or `movement:`: "
-                      "V1, V2, V3, V4, V5, V6.\n", p)
-
-    def test_a_larger_standard_error_is_not_a_case(self):
-        # A wide interval does not say whether the estimate moved: the case is
-        # read from the interval of the movement, and "precision loss" is none.
-        p = self.group_packet([
-            ("V1", 0.08, 0.40, "", "matters: 0.03; movement: -0.01 [-0.02, 0.00]; case: precision loss"),
-            ("V2", 0.08, 0.40, "", "matters: 0.03; movement: -0.01 [-0.02, 0.00]; case: stable"),
-        ])
-        self.assertNotIn("precision loss |", p)
-        self.assertIn("| g1 | 2 | 1 | 0 | 0 | 0 | 1 |", p)
-        self.assertIn("V1: `case: precision loss` is not one of the cases", p)
-
-    def test_every_test_row_shows_its_case_grouped_or_not(self):
-        # A row in no perturbation group is counted in no table, so the list
-        # of rows says whether its movement was tested; a significant p does not.
-        man = self.CASE_HEAD
-        res = "spec_id,artifact,estimate,std_error,p_value,published_estimate,estimand_id,scale_unit\nB1,b.log,0.09,0.02,0.001,,,\n"
-        rows = (("U1", "verdict-bearing", "single_change", 0.045, ""),                    # halved, still significant
-                ("U2", "verdict-bearing", "subsample", 0.045,
-                 "matters: 0.03; movement: -0.045 [-0.07, -0.02]; case: moved towards zero"),
-                ("U3", "rebuttal", "external_data", 0.09, "matters: 0.03; case: stable"),
-                ("U4", "verdict-bearing", "single_change", 0.09, "case: weakened"),
-                ("U5", "verdict-bearing", "correction", 0.05, ""))
-        for rid, role, vc, est, notes in rows:
-            man += f'{rid},F1,h,s,{rid}.log,NA,done,clean,{role},,,,{vc},,pre_treatment,,"{notes}"\n'
-            res += f"{rid},{rid}.log,{est},0.015,0.003,,,\n"
-        (self.root / "analysis/code-and-data/battery-manifest.csv").write_text(man)
-        (self.root / "analysis/code-and-data/results.csv").write_text(res)
-        self.assertEqual(run(self.root)[0], 0)
-        p = self.packet()
-        listed = p.split("### 3b. Sensitivity discipline and perturbation groups")[1].splitlines()
-        cell = {l.split("|")[1].strip(): l.split("|")[10].strip() for l in listed if l.startswith("| U")}
-        self.assertEqual(cell, {"U1": "not tested", "U2": "moved towards or across zero",
-                                "U3": "not tested", "U4": "not tested"})          # a correction is not a test row
-        note = next(l for l in p.splitlines() if l.startswith("Shown as not tested because"))
-        self.assertIn("U3: case recorded without `matters:` or `movement:`", note)
-        self.assertIn("U4: `case: weakened` is not one of the cases", note)
-        self.assertNotIn("U1", note)                                             # nothing recorded yet
-        self.assertNotIn("#### Perturbation groups", p)
-
-    def test_measurements_are_counted_in_columns_of_their_own(self):
-        change = "matters: a change of sign; change: 0.1 to {}; case: claim {}"
-        rows = [("V1", 0.10, "", "", change.format(0.11, "unaltered")),
-                ("V2", 0.05, "", "", change.format(0.05, "narrowed")),
-                ("V3", -0.2, "", "", change.format(-0.2, "reversed")),
-                ("V4", -0.2, "", "", "matters: a change of sign; case: claim reversed"),
-                ("V5", -0.2, "", "", "change: 0.1 to -0.2; case: claim reversed"),
-                ("V6", -0.2, "", "", "matters: a change of sign; change: <from> to <to>; case: claim reversed"),
-                ("V7", -0.2, "", "", "matters: x; change: 1 to 2; case: claim unaltered | claim narrowed | claim reversed"),
-                ("V8", 0.09, 0.05, "", "matters: 0.03; movement: 0.00 [-0.01, 0.01]; case: stable")]
-        p = self.group_packet(rows)
-        self.assertIn("| cannot separate | movement not tested | claim unaltered | claim narrowed | claim reversed |", p)
-        self.assertIn("| g1 | 8 | 1 | 0 | 0 | 0 | 4 | 1 | 1 | 1 |", p)
-        self.assertIn("claim reversed: V3 (b=-0.2, SE=0.03)", next(l for l in p.splitlines() if l.startswith("- g1: ")))
-        self.assertIn("case recorded without `matters:` or `change:`: V4, V5, V6.\n", p)
-        self.assertIn("V7: ", next(l for l in p.splitlines() if "could not be read" in l))
-        # no column for them where no row is counted there
-        self.assertNotIn("| claim reversed |", self.group_packet(rows[3:]))
-
-    def test_bare_moved_takes_its_direction_from_the_estimates(self):
-        p = self.group_packet([
-            ("V1", 0.03, 0.2, "", MOVED),              # nearer zero than the family baseline
-            ("V2", -0.30, 0.2, "", MOVED),             # opposite sign, though larger
-            ("V3", 0.15, 0.2, "", MOVED + " (materially)"),
-            ("V4", 0.15, 0.2, "0.40", MOVED),          # its own published estimate comes first
-            ("V5", "", "", "", MOVED),
-        ])
-        self.assertIn("| g1 | 5 | 0 | 3 | 1 | 0 | 1 |", p)
-        self.assertIn("Counted as not tested because the recorded case could not be read: V5: `case: moved` "
-                      "gives no direction", p)
-
-    def test_bare_moved_without_a_comparable_baseline_is_not_guessed(self):
-        p = self.group_packet([("V1", 0.03, 0.2, "", MOVED)],
-                              baseline="B1,b.log,0.09,0.04,0.02,,E1,\nB2,b2.log,9,4,0.02,,E2,\n")
-        self.assertIn("| g1 | 1 | 0 | 1 | 0 | 0 | 0 |", p)      # V1 names no estimand: B1 is comparable
-        res = self.root / "analysis/code-and-data/results.csv"
-        res.write_text(res.read_text().replace("V1,V1.log,0.03,0.03,0.2,,,", "V1,V1.log,0.03,0.03,0.2,,E9,"))
-        self.assertEqual(run(self.root)[0], 0)
-        self.assertIn("| g1 | 1 | 0 | 0 | 0 | 0 | 1 |", self.packet())
-
-    def test_unreadable_cases_count_as_not_tested_and_are_named(self):
-        p = self.group_packet([
-            ("V1", 0.03, 0.2, "", "case: stable | moved towards zero | moved across zero | cannot separate"),
-            ("V2", 0.03, 0.2, "", "case: weakened"),
-            ("V3", 0.03, 0.2, "", "case: stable; case: moved away from zero"),
-            ("V4", 0.03, 0.2, "", "case:"),
-        ])
-        self.assertIn("| g1 | 4 | 0 | 0 | 0 | 0 | 4 |", p)
-        note = next(l for l in p.splitlines() if l.startswith("Counted as not tested"))
-        self.assertIn("V1: ", note); self.assertIn("names more than one case", note)
-        self.assertIn("V2: `case: weakened` is not one of the cases", note)
-        self.assertIn("V3: ", note)
-        self.assertNotIn("V4", note)                                 # nothing recorded yet
-
-    def test_superseded_and_withdrawn_rows_are_named_and_not_counted(self):
-        notes = "matters: 0.03; movement: -0.06 [-0.08, -0.04]; case: "
-        self.group_packet([("V1", 0.09, 0.05, "", "matters: 0.03; movement: 0.00 [-0.01, 0.01]; case: stable"),
-                           ("V2", 0.03, 0.01, "", notes + "moved towards zero"),
-                           ("V3", 0.03, 0.01, "", notes + "weakened"), ("V4", 0.03, 0.01, "", "")])
         man = self.root / "analysis/code-and-data/battery-manifest.csv"
         man.write_text(man.read_text().replace("V2.log,NA,done", "V2.log,NA,superseded")
                        .replace("V3.log,NA,done", "V3.log,NA,withdrawn"))
         self.assertEqual(run(self.root)[0], 0)
         p = self.packet()
-        self.assertIn("| g1 | 2 | 1 | 0 | 0 | 0 | 1 |\n\nLeft out of these counts because the manifest marks "
-                      "them superseded or withdrawn: V2 (g1; superseded), V3 (g1; withdrawn).\n", p)
-        line = next(l for l in p.splitlines() if l.startswith("- g1: "))
-        self.assertNotIn("V2", line); self.assertNotIn("V3", line)
-        self.assertNotIn("could not be read", p)
-        # a group with nothing left keeps its row, at zero
+        self.assertIn("| g1 | 2 | V1 (b=0.09, SE=0.03, p=0.055; paired diff 0.00 [-0.01, 0.01]; stable); "
+                      "V4 (b=0.02, SE=0.03, p=0.6) |", p)
+        self.assertIn("Excluded from counts as superseded/withdrawn/not_applicable: "
+                      "V2 (g1; superseded), V3 (g1; withdrawn).", p)
+        # a group with nothing active left keeps its row at 0
         man.write_text(man.read_text().replace(",NA,done,clean,verdict-bearing,,,,single_change",
                                                ",NA,superseded,clean,verdict-bearing,,,,single_change"))
         self.assertEqual(run(self.root)[0], 0)
-        self.assertIn("| g1 | 0 | 0 | 0 | 0 | 0 | 0 |", self.packet())
-        self.assertIn("- g1: no row counted", self.packet())
+        self.assertIn("| g1 | 0 | no active row |", self.packet())
 
-    def test_the_role_and_the_figures_behind_each_case_are_printed(self):
-        # The challenge cannot check a `rebuttal` label or a recorded case it cannot see.
+    def test_role_and_notes_are_printed_verbatim_for_every_test_row(self):
         man = self.CASE_HEAD
         res = "spec_id,artifact,estimate,std_error,p_value,published_estimate,estimand_id,scale_unit\nB1,b.log,1.0,0.4,0.01,,,\n"
-        rows = (("U1", "rebuttal", "single_change", "matters: 0.5 (half the estimate); movement: -0.7 [-0.9, -0.5]; "
-                                                    "case: moved towards zero"),
-                ("U2", "verdict-bearing", "external_data", "matters: a change of sign; change: 0.1 to 0.2; "
-                                                           "case: claim unaltered"),
-                ("U3", "verdict-bearing", "subsample", ""))
+        rows = (("U1", "rebuttal", "single_change", "paired diff -0.7 [-0.9, -0.5]"),
+                ("U2", "verdict-bearing", "external_data", "index moves 0.1 to 0.2"),
+                ("U3", "verdict-bearing", "subsample", ""),
+                ("U4", "verdict-bearing", "correction", ""))
         for rid, role, vc, notes in rows:
             man += f'{rid},F1,h,s,{rid}.log,NA,done,clean,{role},,,,{vc},,pre_treatment,,"{notes}"\n'
             res += f"{rid},{rid}.log,0.3,0.4,0.45,,,\n"
@@ -417,131 +277,13 @@ class PacketTest(unittest.TestCase):
         (self.root / "analysis/code-and-data/results.csv").write_text(res)
         self.assertEqual(run(self.root)[0], 0)
         p = self.packet()
-        self.assertIn("| U1 | F1 | single_change | rebuttal | pre_treatment | — | b=0.3, SE=0.4, p=0.45 | "
-                      "0.5 (half the estimate) | -0.7 [-0.9, -0.5] | moved towards or across zero |", p)
-        self.assertIn("| U2 | F1 | external_data | verdict-bearing | pre_treatment | — | b=0.3, SE=0.4, p=0.45 | "
-                      "a change of sign | change: 0.1 to 0.2 | claim unaltered |", p)
-        self.assertIn("| U3 | F1 | subsample | verdict-bearing | pre_treatment | — | b=0.3, SE=0.4, p=0.45 | "
-                      "— | — | not tested |", p)
-        self.assertIn("a `rebuttal` row bears on no grade", p)
-
-    def test_a_case_its_own_interval_contradicts_counts_as_not_tested_and_is_named(self):
-        p = self.group_packet([
-            ("V1", 0.09, 0.05, "", "matters: 0.2; movement: -0.7 [-1.4, 0.0]; case: stable"),          # reaches -0.2
-            ("V2", 0.09, 0.05, "", "matters: 0.2; movement: -0.7 [-1.4, 0.0]; case: moved towards zero"),  # includes zero
-            ("V3", 0.09, 0.05, "", "matters: 0.2; movement: -0.1 [-0.15, -0.05]; case: moved towards zero"),  # immaterial
-            ("V4", 0.09, 0.05, "", "matters: 0.2; movement: -0.1 [-0.15, -0.05]; case: cannot separate"),    # is stable
-            ("V5", 0.09, 0.05, "", "matters: 0.2; movement: -0.7 [-0.9, -0.5]; case: cannot separate"),      # is moved
-            ("V6", 0.09, 0.05, "", "matters: a change of sign; movement: -0.7 [-1.4, 0.2]; case: moved towards zero"),
-            # consistent records, and records whose `matters:` is no plain number, stand as written
-            ("V7", 0.09, 0.05, "", "matters: 0.2; movement: -0.1 [-0.15, -0.05]; case: stable"),
-            ("V8", 0.09, 0.05, "", "matters: 0.2; movement: -0.7 [-0.9, -0.5]; case: moved towards zero"),
-            ("V9", 0.09, 0.05, "", "matters: 0.2; movement: -0.15 [-0.4, -0.05]; case: cannot separate"),
-            ("V10", 0.09, 0.05, "", "matters: a change of sign; movement: -0.7 [-0.9, -0.5]; case: stable"),
-            ("V11", 0.09, 0.05, "", "matters: 50 per cent of the estimate; movement: -0.7 [-0.9, -0.5]; case: stable"),
-            # a sign on `matters:` says that only that direction matters
-            ("V12", 0.09, 0.05, "", "matters: -0.2; movement: 0.3 [0.1, 0.5]; case: stable"),
-            ("V13", 0.09, 0.05, "", "matters: 0.2; movement: 0.3 [0.1, 0.5]; case: stable"),
-        ])
-        self.assertIn("| g1 | 13 | 4 | 1 | 0 | 1 | 7 |", p)
-        note = next(l for l in p.splitlines() if l.startswith("Counted as not tested because"))
-        self.assertIn("V1: the record contradicts itself: `stable` is recorded, and the interval [-1.4, 0] "
-                      "reaches a movement that would matter (0.2)", note)
-        self.assertIn("V2: the record contradicts itself: a movement is recorded, and its interval [-1.4, 0] "
-                      "includes zero", note)
-        self.assertIn("V3: the record contradicts itself: a movement is recorded, and the estimated movement "
-                      "-0.1 would not matter (0.2)", note)
-        self.assertIn("V4: the record contradicts itself: `cannot separate` is recorded, and the interval "
-                      "[-0.15, -0.05] excludes every movement that would matter (0.2): the case is stable", note)
-        self.assertIn("V5: the record contradicts itself: `cannot separate` is recorded, and the interval "
-                      "[-0.9, -0.5] excludes zero around a movement that would matter (0.2): the case is moved", note)
-        self.assertIn("V6: the record contradicts itself: a movement is recorded, and its interval [-1.4, 0.2] "
-                      "includes zero", note)
-        self.assertIn("V13: the record contradicts itself: `stable` is recorded", note)
-        for rid in ("V7:", "V8:", "V9:", "V10:", "V11:", "V12:"):
-            self.assertNotIn(rid, note)
-
-    def test_a_stable_row_that_lost_the_effect_is_flagged(self):
-        # Baseline 1.0 (SE 0.4): the half-width of its interval is 0.784. A recorded `stable` is
-        # flagged where more than a quarter is gone and less than that half-width remains, and
-        # not for a wider interval alone.
-        stable = "matters: a change of sign; movement: {} [{}, {}]; case: stable"
-        man = self.CASE_HEAD
-        res = "spec_id,artifact,estimate,std_error,p_value,published_estimate,estimand_id,scale_unit\nB1,b.log,1.0,0.4,0.01,,,\n"
-        rows = (("U1", 0.3, 0.4, stable.format(-0.7, -0.9, -0.5)),          # most of the effect gone
-                ("U2", 0.9, 0.6, stable.format(-0.1, -0.15, -0.05)),        # barely moved; only the interval widened
-                ("U3", 0.3, 0.4, "matters: 0.5; movement: -0.7 [-0.9, -0.5]; case: moved towards zero"),
-                ("U4", 0.77, 0.4, stable.format(-0.23, -0.3, -0.16)),       # under 0.784, but less than a quarter gone
-                ("U5", 0.6, 0.4, "matters: +0.5; movement: -0.4 [-0.45, -0.35]; case: stable"))   # only a rise matters
-        for rid, est, se, notes in rows:
-            man += f'{rid},F1,h,s,{rid}.log,NA,done,clean,verdict-bearing,,,,single_change,,pre_treatment,,"{notes}"\n'
-            res += f"{rid},{rid}.log,{est},{se},0.4,,,\n"
-        (self.root / "analysis/code-and-data/battery-manifest.csv").write_text(man)
-        (self.root / "analysis/code-and-data/results.csv").write_text(res)
-        self.assertEqual(run(self.root)[0], 0)
-        flagged = {l.split("|")[1].strip() for l in self.packet().splitlines()
-                   if l.startswith("| U") and "the effect is lost" in l}
-        self.assertEqual(flagged, {"U1"})
-        self.assertIn("recorded stable, but the effect is lost: more than a quarter of the baseline (b0=1) is "
-                      "gone, and what remains (b=0.3) is smaller than the half-width of the baseline's interval "
-                      "(0.784). The case is `cannot separate`, unless the claim does not need the estimate to "
-                      "differ from zero", self.packet())
-
-    def test_cannot_separate_is_the_case_of_a_lost_effect_however_narrow_the_interval(self):
-        # Baseline 2.2 (SE 1.0), `matters:` the default half. The interval of each movement
-        # excludes 1.1, so the figures alone would give `stable`.
-        gone, kept = "matters: 1.1; movement: -0.8 [-1.0, -0.6]; case: {}", "matters: 1.1; movement: -0.5 [-0.8, -0.2]; case: {}"
-        p = self.group_packet([("V1", 1.4, 0.16, "", gone.format("cannot separate")),     # 36 per cent gone, 1.4 left
-                               ("V2", 1.4, 0.16, "", gone.format("stable")),
-                               ("V3", 1.4, 0.16, "", gone.format("moved towards zero")),
-                               ("V4", 1.7, 0.09, "", kept.format("cannot separate")),     # 23 per cent gone
-                               ("V5", 1.7, 0.09, "", kept.format("stable"))],
-                              baseline="B1,b.log,2.2,1.0,0.03,,,\n")
-        self.assertIn("| g1 | 5 | 2 | 0 | 0 | 1 | 2 |", p)
-        self.assertIn("cannot separate: V1 (", p)
-        note = next(l for l in p.splitlines() if l.startswith("Counted as not tested because"))
-        self.assertNotIn("V1:", note)
-        self.assertIn("V3: the record contradicts itself: a movement is recorded, and the estimated movement "
-                      "-0.8 would not matter (1.1)", note)
-        self.assertIn("V4: the record contradicts itself: `cannot separate` is recorded, and the interval "
-                      "[-0.8, -0.2] excludes every movement that would matter (1.1): the case is stable, since the "
-                      "row's and the baseline's estimates in results.csv do not show a lost effect", note)
-        # The baseline's own interval, where its results row records one, is read before 1.96
-        # standard errors: with [0.4, 5.6] on 3.0 the half-width is 2.6, and a remainder of 2.1 is lost.
-        man = self.CASE_HEAD + ('V1,F1,h,s,V1.log,NA,done,clean,verdict-bearing,,,,single_change,,pre_treatment,,'
-                                '"matters: 1.5; movement: -0.9 [-1.0, -0.8]; case: cannot separate"\n')
-        (self.root / "analysis/code-and-data/battery-manifest.csv").write_text(man)
-        for ends, case in ((",", "not tested"), ("0.4,5.6", "cannot separate")):
-            (self.root / "analysis/code-and-data/results.csv").write_text(
-                "spec_id,artifact,estimate,std_error,p_value,ci_low,ci_high\n"
-                f"B1,b.log,3.0,1.0,0.003,{ends}\nV1,V1.log,2.1,1.0,0.04,,\n")
-            self.assertEqual(run(self.root)[0], 0)
-            self.assertIn(f"| 1.5 | -0.9 [-1.0, -0.8] | {case} |", self.packet(), ends)
-
-    def test_a_stack_is_flagged_by_recorded_cases_never_by_p_values(self):
-        man = (self.CASE_HEAD
-               + 'P1,F1,h,s,P1.log,NA,done,clean,verdict-bearing,,,,single_change,,pre_treatment,,'
-                 '"matters: 0.5; movement: -0.1 [-0.2, 0.0]; case: stable"\n'
-               + 'P2,F1,h,s,P2.log,NA,done,clean,verdict-bearing,,,,single_change,,pre_treatment,,"{p2}"\n'
-               + 'ST,F1,h,s,ST.log,NA,done,clean,verdict-bearing,,,,stacked,P1;P2,pre_treatment,,"{st}"\n')
-        res = ("spec_id,artifact,estimate,std_error,p_value,published_estimate,estimand_id,scale_unit\n"
-               "B1,b.log,1.0,0.2,0.001,,,\nP1,P1.log,0.9,0.2,0.001,,,\nP2,P2.log,0.9,0.2,0.001,,,\n"
-               "ST,ST.log,0.3,0.2,0.13,,,\n")
-        stable, moved = ("matters: 0.5; movement: -0.1 [-0.2, 0.0]; case: stable",
-                         "matters: 0.5; movement: -0.7 [-0.9, -0.5]; case: moved towards zero")
-        for p2, st, flag in ((stable, moved, True), (moved, moved, False), ("", moved, False),
-                             (stable, "", False), (stable, stable, False)):
-            (self.root / "analysis/code-and-data/battery-manifest.csv").write_text(man.format(p2=p2, st=st))
-            (self.root / "analysis/code-and-data/results.csv").write_text(res)
-            self.assertEqual(run(self.root)[0], 0)
-            p = self.packet()
-            self.assertEqual("only the stack moved (each parent is recorded stable): no component is enough "
-                             "alone; is each one defensible?" in p, flag, (p2, st))
-            self.assertNotIn("joint sensitivity", p)
-        self.assertIn("P1 (b=0.9, SE=0.2, p=0.001; case: stable)", p)
-
-    def test_no_left_out_line_when_every_row_counts(self):
-        self.assertNotIn("Left out of these counts", self.group_packet([("V1", 0.09, 0.05, "", "case: stable")]))
+        self.assertIn("| U1 | F1 | single_change | rebuttal | pre_treatment | — | b=0.3, SE=0.4, p=0.45 | — | "
+                      "paired diff -0.7 [-0.9, -0.5] |", p)
+        self.assertIn("| U2 | F1 | external_data | verdict-bearing | pre_treatment | — | b=0.3, SE=0.4, p=0.45 | — | "
+                      "index moves 0.1 to 0.2 |", p)
+        self.assertIn("| U3 | F1 | subsample | verdict-bearing | pre_treatment | — | b=0.3, SE=0.4, p=0.45 | — | — |", p)
+        self.assertNotIn("| U4 |", p.split("### 3b.")[1])
+        self.assertNotIn("#### Perturbation groups", p)
 
     # ---- findings outside a Findings section ----------------------------------
     def test_finding_blocks_outside_a_findings_section_are_included_and_named(self):
@@ -833,38 +575,30 @@ class PacketTest(unittest.TestCase):
         self.assertIn("CL01_to_CL20_20rows_", names[0])
         self.assertIn("CL01_to_CL21_20rows_", names[1])
 
-    def test_movement_parser_and_asymmetric_effect_lost_regressions(self):
-        import sys
-        sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-        import build_challenge_packet as bcp
-        # "95% CI" and "95 per cent CI" must parse est=None (never 95 or 9),
-        # accepting valid intervals and rejecting intervals that fall short of matters:
-        self.assertEqual(bcp.read_figures("matters: 0.05; movement: 95% CI [-0.8, -0.5]")[2], None)
-        self.assertEqual(bcp.read_figures("matters: 0.05; movement: 95 per cent CI [-0.8, -0.5]")[2], None)
-        self.assertEqual(bcp.read_case("matters: 0.05; movement: 95% CI [-0.8, -0.5]; case: moved towards zero")[0], "towards")
-        self.assertEqual(bcp.read_case("matters: 0.05; movement: 95 per cent CI [-0.8, -0.5]; case: moved towards zero")[0], "towards")
-        word, why, _ = bcp.read_case("matters: 0.05; movement: 95% CI [-0.02, -0.01]; case: moved towards zero")
-        self.assertEqual(word, "untested")
-        self.assertIn("does not reach what would matter", why)
-        # Estimate outside its own interval contradicts itself
-        word2, why2, _ = bcp.read_case("matters: 0.05; movement: 0.10 [-0.02, -0.01]; case: moved towards zero")
-        self.assertEqual(word2, "untested")
-        self.assertIn("outside its interval", why2)
-        # Asymmetric baseline CI: [-0.1, 1.5] includes zero so baseline is not significant (not lost);
-        # [0.1, 2.5] excludes zero so dropping from 1.0 to 0.2 IS lost.
-        self.assertFalse(bcp.effect_lost("matters: 0.5", 0.2, 1.0, 0.8, ci_low=-0.1, ci_high=1.5))
-        self.assertTrue(bcp.effect_lost("matters: 0.5", 0.2, 1.0, 1.2, ci_low=0.1, ci_high=2.5))
-        # Leave-one-out / measurement change: checks against matters:
-        word3, why3, missing3 = bcp.read_case("matters: 0.5; change: 1.0 to 0.1; case: claim narrowed")
-        self.assertEqual((word3, why3, missing3), ("narrowed", "", ()))
-        word4, why4, _ = bcp.read_case("matters: 0.5; change: 1.0 to 0.1; case: claim unaltered")
-        self.assertEqual(word4, "untested")
-        self.assertIn("reaches what would matter", why4)
-        # Exact boundary float precision (0.3 - 0.1 = 0.19999999999999998 in IEEE-754)
-        word5, why5, _ = bcp.read_case("matters: 0.2; change: 0.3 to 0.1; case: claim unaltered")
-        self.assertEqual(word5, "untested")
-        self.assertIn("reaches what would matter", why5)
-        self.assertEqual(bcp.read_case("matters: 0.5; change: 1.0 to 0.8; case: claim unaltered")[0], "unaltered")
+    def test_investigate_report_included_and_version_gated(self):
+        # Pre-0.10 jobs without investigate-REPORT.md do not print a spurious (missing)
+        code, out = run(self.root)
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("investigate-REPORT.md", self.packet())
+        # Suite version >= 0.10 marks a missing investigate-REPORT.md visible
+        (self.root / "00_INTAKE.md").write_text("# Intake\nSuite version: 0.10.1\n")
+        code, out = run(self.root)
+        self.assertEqual(code, 0, out)
+        self.assertIn("review/investigate-REPORT.md\n\n(missing)", self.packet())
+        # Present investigate-REPORT.md enters full packets, --rows, and --findings
+        inv = ("# Investigate Report\n\n## Status\nCOMPLETE\n\n## Findings\n\n"
+               "### INV1. Out-of-domain units in controls\nbears on: CL01\n"
+               "evidence: V1; work/logs/inv_domain.log\npaper's answer: none found\n\nBody.\n")
+        (self.root / "review/investigate-REPORT.md").write_text(inv)
+        code, out = run(self.root)
+        self.assertEqual(code, 0, out)
+        self.assertIn("review/investigate-REPORT.md:8 — INV1. Out-of-domain units in controls", self.packet())
+        code, out = run(self.root, "--findings", "INV1")
+        self.assertEqual(code, 0, out)
+        p = self.packet("INV1")
+        self.assertIn("INV1. Out-of-domain units in controls", p)
+        self.assertIn("| V1 |", p)
+        self.assertIn("A claim, with a comma", p)
 
 
 if __name__ == "__main__":

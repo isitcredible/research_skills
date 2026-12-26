@@ -90,7 +90,7 @@ PAREN_SPAN = re.compile(r"\([^)]*\)")
 BARE_SEC = re.compile(r"§+\s*[0-9IVXivxA-Za-z]")
 INTERNAL_SEC = re.compile(
     r"\b(?:report|version-diff|research-design|spec-accuracy|"
-    r"fragility-battery|check-story|data-audit|code-and-data|"
+    r"fragility-battery|check-story|data-audit|code-and-data|investigate|"
     r"synthesis|crib|stage\s+[1-6])\b[^.)\n]{0,30}§+\s*[0-9A-Za-z]",
     re.I)
 

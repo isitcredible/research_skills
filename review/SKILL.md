@@ -7,7 +7,7 @@ description: >-
   context, and records what the evidence establishes claim by claim. Use when asked
   to review a paper, audit a draft, or start a replication.
 metadata:
-  version: "0.9.25"
+  version: "0.10.1"
 ---
 
 # Review
@@ -34,24 +34,24 @@ Establishes what an academic paper's evidence supports, claim by claim. Inputs: 
 
    Rules by kind:
    - **Code & data:** copy shipped code and patch only defective lines (if no code ships, write in `work/scripts/`); repair shipped data on a copy and save the diff.
-   - **Moments:** save `moments.json` (`assets/moments.json`) comparing baseline and variant outcome mean, standard deviation (SD), min, max, and N (validated by `scripts/check_manifest.py`; compare SD yourself). Exempt only when sample and outcome are unchanged (`exempt: sample and outcome unchanged` in `moments`, still keeping `patch`). For a single-figure outcome (one percentage or index value), write `exempt: outcome is a single figure` in `notes` and report the figure as mean with `N = 1`.
+   - **Moments:** save `moments.json` (`assets/moments.json`) comparing baseline and variant outcome mean, standard deviation (SD), min, max, and N (validated by `scripts/check_manifest.py`; compare SD yourself). Exempt only when sample and outcome are unchanged (`exempt: sample and outcome unchanged` in `moments`, still keeping `patch`). For a single-figure outcome (one percentage or index value), report the figure as mean with `N = 1` (SD, min, and max are not required when `N = 1`).
    - **Code-execution repairs:** run unmodified first and diff (or compare with print if unmodified code cannot run); if the repair moves a number past reproduction tolerance, treat it as a variant. Exception: the validated fast copy (`work/pkg_fast/`, `references/fast-execution.md`).
    - **Corrections from printed cells:** confirm inputs against page images, verify the formula on simulated data with a known answer, and recover any implied printed quantity (or state none exists). Label as computed from printed cells and pass a lead to `code-and-data` if data exist.
 7. **Status words** (record labels for review files only; never expose in operator chat):
    - `COMPLETE`: every applicable check ran and was inspected (blocked checks with proof do not prevent `COMPLETE`).
    - `INTERIM`: feasible required work remains unfinished and named; rolls up to stage and run.
    - `BLOCKED`: nothing can be anchored, with exact evidence.
-   - `unverifiable`: undeposited materials (a finding against the paper, not `INTERIM`). State which deposit policy applied (journal, year, restricted data; or that it could not be established). Missing deposits neither lower nor raise claim grades by themselves: grade on the print; a claim whose kind owes an unrun test is `not established` (`status = untested`); if the review ran the test on the deposit or print, grade on that result and attribute the test to the review; a plain statement resting only on undeposited material and uncontradicted in print keeps the grade comparison earns (`status = unverifiable`, `test:` naming passages compared, noting any unexplained anomaly).
+   - `unverifiable`: undeposited materials (a finding against the paper, not `INTERIM`). State which deposit policy applied (journal, year, restricted data; or that it could not be established). Missing deposits neither lower nor raise claim grades by themselves: grade on the print; a claim whose kind owes an unrun test is `not established` (`status = untested`); if the review ran the test on the deposit or print, grade on that result and attribute the test to the review; a plain statement resting only on undeposited material and uncontradicted in print keeps the grade comparison earns (`status = unverifiable`, naming passages compared in `evidence` and noting any unexplained anomaly).
    - `unverified-here`: source unobtainable after every logged route (caveat on the review, not against the paper); request in final message and reopen if obtained. Exception: in an interactive run where that source alone decides a `headline` claim, hold `INTERIM` until answered or waived (unattended runs use `unverified-here`).
    - `untested-here`: feasible test left unrun under the `claims` stopping rule (`supporting` or `peripheral` rows only; unrun `headline` tests are `INTERIM`).
 8. **Two-sided evidentiary bar.** Evidence for and against meets the same bar; tests that cannot fail support nothing. State precision at the design's required inference level.
-   - **Variant movement (`references/construction-validity.md`):** test the paired difference $\hat{\beta}_1 - \hat{\beta}_0$ with its own 95 per cent CI on matched cluster resamples or stacked equations (whether the variant's CI covers $\hat{\beta}_0$ decides nothing, and a significant control is not a significant movement). Read the size of movement that would matter from the claim — a change of sign, or of the size or comparison the paper's sentence asserts (default: half the estimate if the sentence asserts an effect without a size; write another figure only with the reason for it). Pre-specify it before running as `matters: <bare number>` in the estimate's units (put a sign on it only when indifferent to the other direction, with the reason in brackets), then record `movement: <est> [<lo>, <hi>]; case: ...` in `notes`. Classify in order:
+   - **Variant movement (`references/construction-validity.md`):** test the paired difference $\hat{\beta}_1 - \hat{\beta}_0$ with its own 95 per cent CI on matched cluster resamples or stacked equations (whether the variant's CI covers $\hat{\beta}_0$ decides nothing, and a significant control is not a significant movement). Read the size of movement that would matter from the claim — a change of sign, or of the size or comparison the paper's sentence asserts (default: half the estimate if the sentence asserts an effect without a size; write another figure only with the reason for it). Pre-specify what movement would matter before running and record the threshold, paired movement with its 95 per cent CI, and classification clearly in `notes`:
      1. *Stable*: movement CI excludes every movement that would matter and the effect is not lost. Passed check (even if SE grew).
      2. *Moved* (towards / across / away from zero): movement CI excludes zero and the point movement matters. Give direction and note if the CI reaches immaterial sizes; reserve "collapses", "breaks", "fails", "disappears", "refuted" for movements whose CI excludes negligible shifts (or lost effects).
      3. *Cannot separate*: anything else (undecided; state whether CI excludes zero; grading impact in `claims/SKILL.md`).
      Always report what remains ($\hat{\beta}_1$ and CI).
    - **Lost effect** (when the claim needs $\beta \ne 0$): baseline is distinguishable from zero at the deciding level, variant removes $> 25$ per cent of the baseline estimate, and $|\hat{\beta}_1|$ is smaller than the baseline CI half-width. Never *stable* (*moved* if case 2 holds, else *cannot separate*; details in `references/construction-validity.md`).
-   - **Leave-one-out (`subsample`, dropping 1–3 clusters or 1 unclustered unit) & rebuilt measurements:** paired-resample CIs cannot exclude zero on 1–3 dropped clusters, and measurements have no sampling CI. Report baseline and variant estimates (with deciding CIs where applicable) and log `matters: …; change: <from> to <to>; case: claim unaltered | claim narrowed | claim reversed` (scripts reject `claim unaltered` when the numeric shift reaches `matters:`; dropping 4+ clusters requires a paired interaction / Gelman–Stern difference test; grade measurements by `references/claim-grading-cases.md` §6).
+   - **Leave-one-out (`subsample`, dropping 1–3 clusters or 1 unclustered unit) & rebuilt measurements:** paired-resample CIs cannot exclude zero on 1–3 dropped clusters, and measurements have no sampling CI. Report baseline and variant estimates (with deciding CIs where applicable) and record the threshold, before/after change, and whether the claim is unaltered, narrowed, or reversed in `notes` (dropping 4+ clusters requires a paired interaction / Gelman–Stern difference test; grade measurements by `references/claim-grading-cases.md` §6).
    - **Power and nulls:** never compute observed (post-hoc) power at an estimate's own point value. Use MDE or simulated power over external plausible effects for non-Wald tests. A null rules out only values outside its 90 per cent equivalence interval against a pre-fixed threshold (`references/claim-grading-cases.md` §5), never MDE ranges.
    - **Weak identification:** an unbounded weak-IV-robust set or insignificant first stage establishes neither sign nor magnitude; if zero lies in the rejected gap and the instrument is valid, record "non-zero effect, sign and size open"; else at most the reduced form remains.
    - **Exemptions:** corrections of the paper's own estimand (bug fix, printed method run as written, or design-required inference with sample and controls unchanged) keep only the support the corrected estimate gives, regardless of power.
@@ -71,8 +71,8 @@ Establishes what an academic paper's evidence supports, claim by claim. Inputs: 
 ```
 <job>/
 ├── 00_INTAKE.md · AGENTS.md · PROGRESS.md · packet PDFs · 04_replication_*/ · lit/
-├── review/    paper-REPORT.md · code-and-data-REPORT.md · claims-REPORT.md ·
-│              challenge-REPORT*.md · deposit-inventory.json · extracts/
+├── review/    paper-REPORT.md · code-and-data-REPORT.md · investigate-REPORT.md ·
+│              claims-REPORT.md · challenge-REPORT*.md · deposit-inventory.json · extracts/
 ├── analysis/  paper/{drift-table.md, robustness-claims.csv}
 │              code-and-data/{formula-map.csv, battery-manifest.csv, results.csv,
 │                             source-coverage.csv, module-walk.md, <module>-REPORT.md}
@@ -87,10 +87,11 @@ Establishes what an academic paper's evidence supports, claim by claim. Inputs: 
 
 Run in order; mark inapplicable result families `NOT_APPLICABLE` with reason. Tiers *(analysis)* / *(verdict)* follow `references/coordinator-protocol.md`.
 
-1. **`paper/`** *(analysis)*: version history, printed-exhibit consistency, kind of argument, research-design critique (`paper/SKILL.md`).
+1. **`paper/`** *(analysis)*: version history, printed-exhibit consistency, kind of argument, research-design critique, and outside-frame leads (`paper/SKILL.md`).
 2. **`code-and-data/`** *(analysis + fired modules)*: code vs text, fast execution and reproduction, data audit, fragility battery (`code-and-data/SKILL.md`).
-3. **`claims/`** *(analysis)*: bounded chain-map subagent (`references/chain-map-protocol.md`), driver decomposition, initial `claim-ledger.csv` (`claims/SKILL.md`).
-4. **`challenge/`** *(verdict)*: fresh agent reads the paper, rebuilds evidence from the pristine deposit, and tests findings in both directions from the packet built by `scripts/build_challenge_packet.py` (`challenge/SKILL.md`).
-5. **`verdict/`** *(verdict)*: one fresh agent reads the paper, writes `SYNTHESIS.md`, and finalizes `claim-ledger.csv` (`verdict/SKILL.md`).
+3. **`investigate/`** *(verdict)*: fresh single-context substantive inquiry — traces first-pass surprises and anomalies to their root cause, inspects raw descriptive and accounting reality, and tests questions outside the author's frame (`investigate/SKILL.md`).
+4. **`claims/`** *(analysis)*: bounded chain-map subagent (`references/chain-map-protocol.md`), driver decomposition, initial `claim-ledger.csv` (`claims/SKILL.md`).
+5. **`challenge/`** *(verdict)*: fresh agent reads the paper, rebuilds evidence from the pristine deposit, and tests findings in both directions from the packet built by `scripts/build_challenge_packet.py` (`challenge/SKILL.md`).
+6. **`verdict/`** *(verdict)*: one fresh agent reads the paper, writes `SYNTHESIS.md`, and finalizes `claim-ledger.csv` (`verdict/SKILL.md`).
 
 Reports use `assets/report-template.md`; worked cases in `references/worked-cases.md`; methods notes in `references/methods/`.

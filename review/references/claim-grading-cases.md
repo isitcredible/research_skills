@@ -6,7 +6,7 @@ Canonical grading rubrics for the six special claim classes referenced from `../
 
 A sentence the paper itself presents as conjecture, hypothesis, or speculation ("may", "we speculate", "one possible explanation"), and does not elsewhere state or use as a finding, claims only that the proposition is plausible.
 
-- The one test such a claim owes is that nothing contradicts it. Set it beside the paper's own results and the evidence the review has gathered, and record `holds` (`ground = none`) where nothing does, with `test:` in the row's `evidence` naming what it was set beside; the `kernel` states that it is a conjecture the paper does not test.
+- The one test such a claim owes is that nothing contradicts it. Set it beside the paper's own results and the evidence the review has gathered, and record `holds` (`ground = none`) where nothing does, naming what it was set beside in the row's `evidence`; the `kernel` states that it is a conjecture the paper does not test.
 - No row holds by default. A claim nothing was run against is `INTERIM` where a feasible test was not run (`untested-here` on a `supporting` or `peripheral` row that the stopping rule left unrun, `../SKILL.md` Rule 7), and `untested` where none was possible, or where the paper offers no evidence of the kind the claim owes and the review could not supply it (`soundness.md`). No claim holds without a test: for a conjecture the test is the comparison described above.
 - Where the paper elsewhere states the same proposition as established — in the abstract or conclusion, or as the premise of a later result — that stronger statement governs the row, judged as stated.
 - A hedge in wording only — a "may" attached to a result the paper then builds on — does not count as a hedged conjecture.

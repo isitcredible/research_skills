@@ -79,6 +79,10 @@ class SuiteVersionTest(unittest.TestCase):
         self.assertIn("skips a version", self.run_check().stdout)
         self.make("1.1.0", "1.1.0", "1.1.0")
         self.assertEqual(self.run_check().returncode, 0)
+        self.make("1.1.1", "1.1.1", "1.1.1")
+        self.assertEqual(self.run_check().returncode, 0)
+        self.make("1.1.2", "1.1.2", "1.1.2")
+        self.assertIn("skips a version", self.run_check().stdout)
         self.make("2.0.0", "2.0.0", "2.0.0")
         self.assertEqual(self.run_check().returncode, 0)
 

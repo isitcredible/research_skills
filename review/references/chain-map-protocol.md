@@ -28,7 +28,7 @@ When the paper is `NOT_APPLICABLE`, write a stub at `analysis/claims/chain-map.m
 Open the pre-verdict record — never post-verdict summaries, which do not exist yet:
 
 - The paper's title, abstract, introduction, conclusion, and mechanism/identification sections (`review/extracts/` and the printed article for verbatim quotes and printed page numbers).
-- `review/paper-REPORT.md` and `review/code-and-data-REPORT.md`.
+- `review/paper-REPORT.md`, `review/code-and-data-REPORT.md`, and `review/investigate-REPORT.md` (when present).
 - Every fired module report (`analysis/code-and-data/*-REPORT.md`, skipping `NOT_APPLICABLE` stubs).
 - `analysis/code-and-data/source-coverage.csv`, `results.csv`, `module-walk.md`, and the data-audit/discretionary-choices sections of `review/code-and-data-REPORT.md` (read the needed rows and columns rather than dumping bulky logs).
 
@@ -105,9 +105,8 @@ Close with one short paragraph setting the surviving evidence beside the paper's
 ## Causal chain
 Numbered links in the paper's own words with printed pages, plus each link's
 estimator, load-bearing construct and coverage summary, and identifying margin.
-For each joint, the transmission-test sentence on a line of its own,
-`Transmission (J1): …`: why the paper's inference needs the two links to share
-units, or why it does not. (`check_manifest.py` warns where a joint has none; one line for `J2` covers `J2a` and `J2b`.)
+For each adjacent pair of links, state in one sentence why the paper's
+inference needs the two links to share units, or why it does not.
 
 ## Joint-by-joint alignment
 | Joint | Links bridged | Alignment check and numbers | Evidential basis | Verdict | Evidence |

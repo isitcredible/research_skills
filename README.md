@@ -13,21 +13,25 @@ and the review skills find out what the paper's evidence actually supports:
 
 - **`review`** reads the paper and its earlier drafts, checks the code against the
   text, re-runs the replication package, audits how the data were built, and tests the
-  results for fragility. A fresh agent then challenges every finding. Last, one agent
-  decides, claim by claim, whether the paper's evidence supports it as printed, only in
-  a narrower form, or not at all.
+  results for fragility. An unscripted investigative stage then steps back from the
+  checklist to trace surprises to their root causes, inspect raw descriptive and
+  accounting reality, and test questions outside the paper's framing. After building
+  the claim ledger, a fresh agent challenges every finding. Last, one agent decides,
+  claim by claim, whether the paper's evidence supports it as printed, only in a
+  narrower form, or not at all.
 - **`audit-review`** asks whether the finished review is complete, accurate, and
-  sound. Fresh agents read the paper before the review and rule on each finding and
-  on each claim the review says holds: does the paper say what the finding alleges,
-  does the reason support the conclusion, does the test fit the kind of claim, and
-  would the paper's strongest answer survive? The same bar applies for and against
-  the paper. The audit corrects what is wrong, sends a changed finding back to the
-  review's verdict stage, and takes in new evidence added after the fact.
+  sound. Fresh agents read the paper before the review and check findings and holding
+  claims against seven soundness questions: does the paper say what the finding
+  alleges, does the reason support the conclusion, does the test fit the kind of
+  claim, and does it survive the paper's strongest answer? The same bar applies for
+  and against the paper. The audit records exceptions in `work/audit/soundness.md`,
+  fixes authoritative outputs (`SYNTHESIS.md` and ledgers), routes substantive
+  changes to the verdict stage, and takes in new evidence added after the fact.
 - **`review-digest`** turns the audited review into a short digest for readers: the
   paper's headline claims, the issues that bear on them, most important first, and
-  what the evidence leaves standing. Before it is final, one fresh reader checks each
-  issue for fairness to the article and another checks it against the review; a
-  finding that fails goes back to the audit and is not reworded in place.
+  what the evidence leaves standing. Before it is final, one fresh reader checks the
+  digest against both the published article (for fairness) and the review (for
+  fidelity); any finding-bearing upstream error goes back to the audit.
 
 Standalone companion skill:
 
@@ -199,7 +203,7 @@ here for anyone who opens the review folder.
 | ground | `error` (a verified mistake in data, code, construction, arithmetic, or citation), `reach` (the claim goes beyond what the design, data, or precision can show), `none` (the claim holds) |
 | kernel, not established | what the evidence does support, and what the claim asserts beyond it |
 | status | `settled`; `INTERIM` (a decisive test can still be run); `untested` (the paper offers no test of the kind the claim owes and the review could not supply one); `untested-here` (a test the review left unrun, which is a limit on the review); `unverifiable` (the authors never deposited the materials, which is a finding about the paper); `unverified-here` (a source the review could not obtain, which is a limit on the review) |
-| evidence | for a claim that holds, a `test:` entry naming a test the claim could have failed |
+| evidence | for a claim that holds, the failable test the claim passed |
 
 **For a run:**
 - `COMPLETE`: every applicable check ran and was read.

@@ -1,7 +1,7 @@
 ---
 name: verdict
 description: >-
-  Fifth review stage, run by one fresh agent: read the paper, every finding, and
+  Sixth review stage, run by one fresh agent: read the paper, every finding, and
   the challenge reports, decide for each claim whether it holds, what survives and
   what is not established, test each finding for soundness, assemble the
   design-level findings, and write SYNTHESIS.md. Records what is true; assigns no
@@ -26,7 +26,7 @@ One fresh agent decides, claim by claim, what the paper's evidence establishes. 
 7. **Findings only, no run history:** name substance, never bare locators or IDs (`../SKILL.md` Rule 10). Keep run history in `PROGRESS.md`/`CHANGELOG.md` (exception: `## Moves and rulings`, plus post-hoc test selection where it bears on evidentiary weight).
 8. **Generalizations match their table:** use universal/directional words ("every", "all", "none", "only", "always", "same direction", "one-sided") only beside a full signed table or log confirming every case.
 9. **Name review-built calculations as such:** state that the paper does not report the number, what was done, and which way it cuts. Any calculation you build yourself must be saved with script/log, entered in `battery-manifest.csv`/`results.csv`, and checked per `../SKILL.md` Rule 6 — and no grade or opening sentence may rest on it until a challenge group rebuilds it (treat as Rule 4's `INTERIM` return regardless of centrality; if nothing rests on it, name it in closing limits).
-10. **Sensitivity discipline (`../SKILL.md` Rule 8, `../references/construction-validity.md`):** cite `stacked_from` parents beside `stacked` variants (noting if no single component suffices and whether each is defensible); report full `perturbation_group` denominators (*k* of *m* by recorded case, naming stable and strengthening rows); classify variants strictly by Rule 8 cases (never CI overlap or SE inflation alone; *stable* is a passed check; strong verbs reserved for equally defensible variants with Rule 8 movement excluding negligible shifts or lost effects, estimand corrections, or measurement/LOO reversals; *cannot separate* is undecided). Keep `ground` (`error | reach | none`) as the sole top-level split.
+10. **Sensitivity discipline (`../SKILL.md` Rule 8, `../references/construction-validity.md`):** cite `stacked_from` parents beside `stacked` variants (noting if no single component suffices and whether each is defensible); report full `perturbation_group` denominators (*k* of *m*, naming stable and strengthening rows); classify variants strictly by Rule 8 movement cases (never CI overlap or SE inflation alone; *stable* is a passed check; strong verbs reserved for equally defensible variants with Rule 8 movement excluding negligible shifts or lost effects, estimand corrections, or measurement/LOO reversals; *cannot separate* is undecided). Keep `ground` (`error | reach | none`) as the sole top-level split.
 
 ## `SYNTHESIS.md` layout
 
@@ -50,7 +50,7 @@ Confirm quoted print numbers against page images.
 ## Re-run after an audit correction
 
 Follow the scope set by `audit-review` (step 5):
-- **Scope (scoped re-runs):** re-decide only rows, findings, and bottom-line passages resting on routed `CHANGELOG.md` `→ VERDICT` entries; carry everything else unchanged, making only minimal edits outside scope where a routed change would otherwise create a false statement. (Cross-report propagation is `audit-review` step 6's job.)
+- **Scope (scoped re-runs):** re-decide only rows, findings, and bottom-line passages resting on routed `CHANGELOG.md` `→ VERDICT` entries; carry everything else unchanged, making only minimal edits outside scope where a routed change would otherwise create a false statement.
 - **Numbers:** preserve existing finding IDs (audit and downstream files cite them); new findings take the next unused number, dropped ones leave gaps; keep impact ordering regardless of sequence.
 - **Audit rulings:** read `work/audit/soundness.md` and answer each ruling on its ground — adopt its conclusion and valid reasons (your own wording is fine, checked by the re-reader; on partial adoption, name and refute any rejected reason) or refute it from the paper/evidence with page or path. Never restate reasoning ruled unsound. If an audit ruling and a challenge of audit additions conflict, weigh both against the paper and logs. Reconsider which finding leads whenever a finding is rebuilt.
 - **Record:** under `## Moves and rulings`, separate **Re-decided on the routed corrections** from **Changed outside the routed corrections**, and report any audit-addition challenge group counts separately from the first challenge.

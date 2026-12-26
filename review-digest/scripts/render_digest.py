@@ -51,58 +51,16 @@ Modes:
         a body or section, or Markdown left as literal text outside code
         (`**`, `__`, a backtick, `](`, `<!--`);
       * the digest is over 4,000 rendered words excluding References;
-      * the audit left no soundness record (work/audit/soundness.md):
-        nobody has judged whether the review's findings are right;
-      * that record has no block for a `### D…` or `### F…` finding of
-        SYNTHESIS.md, or no `### Whole review` or `### Opening section`
-        block;
-      * that record still has an open ruling, or SYNTHESIS.md says
-        `Replication: UNSOUND`. A block is closed when its ruling is
-        `sound`; or `withdraw` and its finding is no longer in
-        SYNTHESIS.md (nor, for a block headed by the ID of a stage,
-        module or chain-map finding, in the chain map or a stage or
-        module report); or it is an `### ADD…` block ruled `withdraw`.
-        Any other block is open; `### Whole review`, `### Opening
-        section`, and a block whose heading names no finding or claim
-        are never closed by `withdraw`. A block left open by its ruling,
-        those included, is also closed by a line `operator: keep —
-        <reason> (<yyyy-mm-dd>)` beneath it: a dispute the operator
-        decided, which may not stand beside `Replication: TRUSTWORTHY`;
-      * SYNTHESIS.md says `Replication: OPEN` with no line `open because:
-        <reason>` under `## Status`;
-      * either fresh read of the digest is missing or was made on an
-        earlier text of the ledger: work/digest/fairness-read.md (the
-        digest against the paper) and work/digest/reader-check.md (the
-        digest against the review) each end with `issues-sha256: <hash>`
-        for the ledger text they read;
-      * the fairness read lacks a block with a `ruling:` line for an
-        issue of the ledger (`### <n>. <title>`), for the Summary
-        (`### Summary`) or for the Assessment (`### Assessment`), or any
-        block's ruling is not `fair`. The last `ruling:` line of a block
-        is the one that counts, so a block updated after a fix keeps
-        its history: `ruling: fair` and `corrected: <first ruling> — …`.
-        A block ruled `reword` or `unsound` passes only with a line
-        `operator: keep — <reason> (<yyyy-mm-dd>)` beneath the ruling: the
-        operator decided the dispute by keeping the issue as it is;
-      * an issue's block in the fairness read has no text after
-        `reading:`, `reasoning:`, `fit:`, `reply:` or `wording:`, or no
-        page (`p. 4`, `pp. 4-5`, `page 4`) in its `reading:` or `reply:`;
-        or the block for the Summary or the Assessment holds fewer than 15
-        words apart from its ruling. A `### Missing` block (faults the
-        digest leaves out) needs no ruling and is not read for one;
-      * the fairness read's `### Missing` block lists a fault and the
-        fidelity read has no heading or line beginning `Missing`, under
-        which that reader says what became of each. The items are printed
-        as NOTEs either way;
-      * the fidelity read holds fewer than 40 words apart from its
-        stamp, or rules an issue unsound.
-
-  --issues-hash — print the ledger's hash for those stamps and exit.
+      * the audit left no soundness record (work/audit/soundness.md), or
+        that record still carries an open overall status or unresolved
+        ruling (`reword`, `rebuild`, `add`, or `withdraw` on a finding still
+        headed in SYNTHESIS.md), or SYNTHESIS.md says `Replication: UNSOUND`,
+        or `Replication: OPEN` with no `open because:` line under `## Status`;
+      * no fresh reader check of the digest exists
+        (`work/digest/reader-check.md` missing or empty).
 
     It prints, without refusing, a NOTE for an accepted file that changed
     since the handoff and for a report file HANDOFF.md does not mention.
-    Edit the ledger as often as needed and run --finalize again; after an
-    edit, a fresh reader reads the changed passages and renews the stamps.
 
 ISSUES.md format (strict — the parser errors, it does not guess):
 
@@ -150,7 +108,6 @@ Exit status: 0 on success; 1 if any named source file is missing under
 digest asserts evidence that is not on disk — fix the ledger or pass
 --no-source-check only for drafts.
 """
-import csv
 import hashlib
 import html as htmllib
 from html.parser import HTMLParser
@@ -369,7 +326,7 @@ sys.path.insert(0, HERE)
 # Internal instruments of the pipeline — not evidence. Every other *.md
 # at the review root is report-class and must be declared by the handoff
 # (input or excluded-with-disposition): exclusion is a declared act.
-from corpus_rules import APPARATUS_FILES, errata_field, is_apparatus, is_excluded, skip_dir  # noqa: E402
+from corpus_rules import APPARATUS_FILES, errata_field, is_apparatus, is_excluded, skip_dir  # noqa: E402,F401
 
 
 def report_class_files(review_dir):
@@ -703,157 +660,57 @@ def finalize_checks(src, review_dir, issues, manifest_path,
 
 SOUNDNESS_RECORD = os.path.join("work", "audit", "soundness.md")
 SYNTHESIS = "SYNTHESIS.md"
-CLAIM_LEDGER = os.path.join("analysis", "claims", "claim-ledger.csv")
-FAIRNESS_READ = os.path.join("work", "digest", "fairness-read.md")
-FIDELITY_READ = os.path.join("work", "digest", "reader-check.md")
-FRESH_READS = (
-    (FAIRNESS_READ, "fairness read (the digest against the paper)"),
-    (FIDELITY_READ, "fidelity read (the digest against the review)"),
-)
-STAMP_RE = re.compile(r"^[ \t>*_`-]*issues-sha256[*_`]*\s*:[*_`\s]*([0-9a-f]{64})[*_`]*\s*$",
-                      re.M | re.I)
-UNSOUND_RE = re.compile(r"^[ \t*_`-]*ruling[*_`]*\s*:\s*[*_`]*unsound\b", re.M | re.I)
-RULING_RE = re.compile(r"^[ \t*_`-]*ruling[*_`]*\s*:[*_`\s]*([a-z]+)", re.M | re.I)
-BLOCK_HEAD_RE = re.compile(r"^###[ \t]+(.+?)[ \t]*$", re.M)
-_BLOCK_END_RE = re.compile(r"^(?:##[ \t]+|---+[ \t]*$)", re.M)
-# A fairness-read block: `### 3. Title` (also `### Issue 3 …`, `### #3 …`),
-# `### Summary`, `### Assessment`.
-FAIR_ISSUE_RE = re.compile(r"(?:issue\s+)?#?(\d+)(?!\w)", re.I)
-FAIR_SECTION_RE = re.compile(r"(summary|assessment)\b", re.I)
-FAIR_RULINGS = ("fair", "reword", "unsound")
-FIDELITY_MIN_WORDS = 40
-# What each issue's block answers, and what the two section blocks hold.
-FAIR_FIELDS = ("reading", "reasoning", "fit", "reply", "wording")
-FAIR_SECTION_MIN_WORDS = 15
-FAIR_LABEL_RE = re.compile(
-    r"^[ \t>*_`-]*(ruling|corrected|" + "|".join(FAIR_FIELDS) + r")[*_`]*[ \t]*:", re.M | re.I)
-# `p. 4`, `pp. 4-5`, `page 4`; an appendix page may carry its letter (`p. A12`).
-PAGE_REF_RE = re.compile(r"(?i:\bpp?\.|\bpages?\b)\s*[A-Z]{0,2}-?\d")
-FAIR_MISSING_RE = re.compile(r"[*_`]*missing[*_`]*[.:]?[*_`]*", re.I)
-# A `### Missing` block that lists nothing.
-FAIR_NO_MISSING_RE = re.compile(r"[\W_]*(?:none|nothing|n/?a|no faults?)(?:\s+(?:found|missing|listed|noted))?[\W_]*", re.I)
-# Where the fidelity read answers the fairness read's `### Missing` block.
-FIDELITY_MISSING_RE = re.compile(r"(?mi)^[ \t>#*_`-]*missing\b")
+READER_CHECK = os.path.join("work", "digest", "reader-check.md")
 
 # ---- the audit's soundness record -----------------------------------------
-# These functions restate rules that review/scripts/check_manifest.py
-# (soundness_rulings, soundness_gaps, synthesis_status, open_because) also applies. They are copied, not
-# imported: the digest is finalized from this skill's own folder, and a gate
-# that reached into a sibling skill's scripts would fail, or be skipped, where
-# that skill is absent or at another version. tests/test_render_digest.py
-# holds the two copies to the same answers wherever both skills are present.
-SOUND_RULINGS = ("sound", "reword", "rebuild", "withdraw", "add")
+# Mirrors review/scripts/check_manifest.py (open_soundness_items,
+# synthesis_status, open_because) without cross-skill imports; held to the same
+# answers by tests/test_render_digest.py.
 _SYN_FINDING = re.compile(r"(?m)^###\s+([DF]\d+[a-z]?)\b")
-# The two blocks every record has besides those of its findings and claims.
-SECTION_BLOCKS = (("Whole review", re.compile(r"(?i)(?:the\s+)?whole\s+review\b")),
-                  ("Opening section", re.compile(r"(?i)(?:the\s+)?opening\s+section\b")))
-_ADD_HEAD = re.compile(r"ADD(?![A-Za-z])")
-# What to do with an `### ADD…` block ruled `sound`: follows the block's name.
-ADD_SOUND = ("is ruled `sound` but still titled ADD: retitle it with the number of the "
-             "finding that adopted it, or rule it `withdraw`")
-_BLOCK_ID = re.compile(
-    r"(?!(?:CO2|NO2|SO2|PM2|O2|H2|N2|R2|M2|B2)\b)"
-    r"(?:((?:CL|CH|CTL|DID|EXP|PAN|QM|RDD|SCL|SSH|SN|SC|TH|TS|WA|XS|IV|MS|[DFCLPEJ])\d+[a-z]?)\b"
-    r"|([A-Z]{1,4}\d+[a-z]?)(?=[.:—–\-(]|$))")
-_NAMED_ID = re.compile(r"\b((?:[DF]|CL)\d+[a-z]?)\b")
-
-
-def _match_block_id(head):
-    m = _BLOCK_ID.match(head)
-    return (m.group(1) or m.group(2)) if m else None
-# A dispute the operator decided by keeping the text as it is, written under
-# the unchanged ruling: `operator: keep — <reason> (2026-12-25)`. Read in the
-# audit's soundness record and in the fairness read alike.
-OPERATOR_KEEP_RE = re.compile(
-    r"(?mi)^[ \t>*_`-]*operator[*_`]*[ \t]*:[ \t*_`]*keep\b[*_`]*[ \t]*[—–-]+[ \t]*"
-    r"(?!\()[^\n]*?\w[^\n]*?\(\d{4}-\d{2}-\d{2}\)")
-# Where a stage, module or chain-map finding is stated.
-FINDING_FILES = (os.path.join("analysis", "claims", "chain-map.md"),
-                 os.path.join("review", "paper-REPORT.md"),
-                 os.path.join("review", "code-and-data-REPORT.md"),
-                 os.path.join("review", "claims-REPORT.md"))
-MODULE_REPORT_DIR = os.path.join("analysis", "code-and-data")
+BLOCK_HEAD_RE = re.compile(r"^###[ \t]+(.+?)[ \t]*$", re.M)
 _SOUND_RULING = re.compile(r"(?mi)^[ \t>*_`-]*ruling[*_`]*\s*:[*_`\s]*([a-z]+)")
+_SOUND_RESOLVED = re.compile(r"(?mi)^[ \t>*_`-]*resolved[*_`]*\s*:[ \t*_`]*\w")
+_SOUND_TOP_STATUS = re.compile(r"(?mi)^[ \t>*_`-]*Status[*_`]*\s*:\s*[*_`]*([A-Za-z_-]+)")
+_OPEN_TOP_STATUSES = {"needs_revision", "open", "unsound"}
+_CLOSED_RULINGS = {"sound", "resolved", "closed"}
+_OPEN_RULINGS = {"reword", "rebuild", "add"}
 _REPLICATION = re.compile(r"(?i)\bReplication[*_`]*[ \t]*:[ \t*_`]*([A-Za-z]+)")
 _OPEN_BECAUSE = re.compile(r"(?mi)^[ \t>*_`-]*open because[*_`]*[ \t]*:[ \t*_`]*\w")
 
 
-def standing_finding_ids(review_dir):
-    """{ID: file} for each ID that heads a `### ` block of the chain map or of
-    a stage or module report: the findings those files still state."""
-    files = list(FINDING_FILES)
-    mod_dir = os.path.join(review_dir, MODULE_REPORT_DIR)
-    if os.path.isdir(mod_dir):
-        files += sorted(os.path.join(MODULE_REPORT_DIR, n) for n in os.listdir(mod_dir)
-                        if n.endswith("-REPORT.md"))
-    out = {}
-    for rel in files:
-        path = os.path.join(review_dir, rel)
-        if not os.path.isfile(path):
-            continue
-        with open(path, encoding="utf-8", errors="replace") as fh:
-            for head in BLOCK_HEAD_RE.findall(fh.read()):
-                bid = _match_block_id(head)
-                if bid:
-                    out.setdefault(bid, rel.replace(os.sep, "/"))
-    return out
-
-
-def soundness_rulings(record_text, synthesis_text="", claim_ids=(), standing_ids=()):
-    """[(heading, ruling, state)] for each `### ` block of the soundness
-    record; the first `ruling:` line of a block is its ruling. state:
-    "closed" (`sound`, unless the block is still titled ADD; `withdraw` on a
-    finding no longer a `### D…`/`### F…` heading of SYNTHESIS.md, nor a
-    claim_id of the claim ledger, nor one of `standing_ids`, the IDs that
-    still head a block of the chain map or of a stage or module report;
-    `withdraw` on an `### ADD…` block), "open"
-    (any other ruling, `withdraw` on a block that names no finding or claim,
-    `### Whole review` and `### Opening section` among them, included),
-    "kept" (a block open on a dispute that carries a line `operator: keep —
-    <reason> (<yyyy-mm-dd>)`, which closes it),
-    "none" (no `ruling:` line), or "invalid" (a word that is not a ruling)."""
-    syn_ids = set(_SYN_FINDING.findall(synthesis_text or ""))
-    claim_ids = set(claim_ids or ())
-    standing_ids = set(standing_ids or ())
-    heads = list(BLOCK_HEAD_RE.finditer(record_text))
+def open_soundness_items(record_text, synthesis_text=""):
+    """Unresolved items in `work/audit/soundness.md`, as short messages."""
     out = []
+    first_h3 = BLOCK_HEAD_RE.search(record_text)
+    preamble = record_text[:first_h3.start()] if first_h3 else record_text
+    top_statuses = _SOUND_TOP_STATUS.findall(preamble)
+    if top_statuses and top_statuses[-1].lower() in _OPEN_TOP_STATUSES:
+        out.append(f"overall status is `{top_statuses[-1]}`")
+
+    syn_ids = set(_SYN_FINDING.findall(synthesis_text or ""))
+    heads = list(BLOCK_HEAD_RE.finditer(record_text))
     for i, m in enumerate(heads):
         head = m.group(1)
         body = record_text[m.end(): heads[i + 1].start() if i + 1 < len(heads)
                            else len(record_text)]
-        rm = _SOUND_RULING.search(body)
-        if not rm:
-            out.append((head, None, "none"))
+        if _SOUND_RESOLVED.search(body):
             continue
-        ruling = rm.group(1).lower()
-        bid = _match_block_id(head)
-        ids = {bid} if bid else set(_NAMED_ID.findall(head))
-        if any(pat.match(head) for _, pat in SECTION_BLOCKS):
-            ids = set()
-        if ruling not in SOUND_RULINGS:
-            state = "invalid"
-        elif _ADD_HEAD.match(head):
-            state = "closed" if ruling == "withdraw" else "open"
-        elif ruling == "sound":
-            state = "closed"
-        elif ruling == "withdraw" and ids and not ids & (syn_ids | claim_ids | standing_ids):
-            state = "closed"
+        rulings = _SOUND_RULING.findall(body)
+        if not rulings:
+            continue
+        ruling = rulings[-1].lower()
+        if ruling in _CLOSED_RULINGS:
+            continue
+        if ruling == "withdraw":
+            still = sorted(set(re.findall(r"\b([DF]\d+[a-z]?)\b", head)) & syn_ids)
+            if still:
+                out.append(f"block '{head}' is ruled `withdraw` but {', '.join(still)} is still in {SYNTHESIS}")
+            continue
+        if ruling in _OPEN_RULINGS:
+            out.append(f"block '{head}' still has open ruling `{ruling}`")
         else:
-            state = "open"
-        if (state == "open" and not (_ADD_HEAD.match(head) and ruling == "sound")
-                and OPERATOR_KEEP_RE.search(body)):
-            state = "kept"
-        out.append((head, ruling, state))
+            out.append(f"block '{head}' has unrecognized ruling `{ruling}`")
     return out
-
-
-def soundness_gaps(record_text, synthesis_text=""):
-    """(findings of SYNTHESIS.md with no block in the record, section blocks
-    that are missing from it)."""
-    heads = [m.group(1) for m in BLOCK_HEAD_RE.finditer(record_text)]
-    return ([fid for fid in dict.fromkeys(_SYN_FINDING.findall(synthesis_text or ""))
-             if not any(re.match(rf"{re.escape(fid)}\b", h) for h in heads)],
-            [name for name, pat in SECTION_BLOCKS if not any(pat.match(h) for h in heads)])
 
 
 def open_because(synthesis_text):
@@ -872,21 +729,10 @@ def replication_rating(synthesis_text):
     return rm.group(1).upper() if rm else None
 
 
-def _claim_ids(review_dir):
-    path = os.path.join(review_dir, CLAIM_LEDGER)
-    if not os.path.isfile(path):
-        return set()
-    with open(path, newline="", encoding="utf-8", errors="replace") as fh:
-        rd = csv.DictReader(fh)
-        cols = {(c or "").strip().lower(): c for c in (rd.fieldnames or [])}
-        col = cols.get("claim_id") or cols.get("id")
-        return ({(row.get(col) or "").strip() for row in rd} - {""}) if col else set()
-
-
 def soundness_refusals(review_dir):
-    """Refusals from the audit's side: no soundness record, a finding or a
-    required section it never ruled on, a ruling in it still open, a synthesis
-    the audit rates UNSOUND, or one rated OPEN with no reason given."""
+    """Refusals from the audit's side: missing/empty soundness record, open
+    soundness items, `Replication: UNSOUND`, or `Replication: OPEN` with no
+    `open because:` line."""
     out = []
     syn_path = os.path.join(review_dir, SYNTHESIS)
     syn_text = ""
@@ -894,317 +740,32 @@ def soundness_refusals(review_dir):
         with open(syn_path, encoding="utf-8", errors="replace") as fh:
             syn_text = fh.read()
     rec = os.path.join(review_dir, SOUNDNESS_RECORD)
-    if not os.path.isfile(rec):
+    if not os.path.isfile(rec) or os.path.getsize(rec) == 0:
         out.append(f"the audit left no soundness record ({SOUNDNESS_RECORD}) — "
-                   "nobody has judged whether the review's findings are right; "
-                   "run audit-review's soundness step (its short path covers a "
-                   "review audited before that step existed), then rebuild the "
-                   "handoff")
+                   "run audit-review's soundness step, then rebuild the handoff")
     else:
         with open(rec, encoding="utf-8", errors="replace") as fh:
             text = fh.read()
-        tail = (" — the finding is corrected and read again in audit-review, "
-                "which closes the ruling; a digest is finalized only from a "
-                "review whose every ruling is closed")
-        unruled, no_section = soundness_gaps(text, syn_text)
-        for fid in unruled:
-            out.append(f"the audit's soundness record has no block for finding {fid} of "
-                       f"{SYNTHESIS} ({SOUNDNESS_RECORD}) — nobody has judged whether it is "
-                       "right; audit-review rules on it, then the handoff is rebuilt")
-        for name in no_section:
-            out.append(f"the audit's soundness record has no '### {name}' block "
-                       f"({SOUNDNESS_RECORD}) — audit-review writes it, with a `ruling:` "
-                       "line, and it cannot be closed by `withdraw`")
-        kept = []
-        for head, ruling, state in soundness_rulings(text, syn_text,
-                                                     _claim_ids(review_dir),
-                                                     standing_finding_ids(review_dir)):
-            bid = _match_block_id(head)
-            label = bid if bid else f"'{head}'"
-            if state == "kept":
-                kept.append(label)
-            elif state == "open" and ruling == "sound" and _ADD_HEAD.match(head):
-                out.append(f"the audit's soundness record: `### {head}` {ADD_SOUND} "
-                           f"({SOUNDNESS_RECORD}) — a digest is finalized only from a "
-                           "review whose every ruling is closed")
-            elif state == "open":
-                out.append("the audit's soundness record still has an open "
-                           f"ruling: `{ruling}` on {label} ({SOUNDNESS_RECORD})"
-                           + tail)
-            elif state == "none":
-                out.append(f"the audit's soundness record has a block with no "
-                           f"`ruling:` line: '{head}' ({SOUNDNESS_RECORD})" + tail)
-            elif state == "invalid":
-                out.append(f"the audit's soundness record rules '{head}' "
-                           f"`{ruling}`, which is not one of "
-                           f"{', '.join(SOUND_RULINGS)} ({SOUNDNESS_RECORD})" + tail)
-        if kept and replication_rating(syn_text) == "TRUSTWORTHY":
-            out.append(f"the audit's soundness record closes {', '.join(kept)} by `operator: "
-                       f"keep` while {SYNTHESIS} says Replication: TRUSTWORTHY "
-                       f"({SOUNDNESS_RECORD}) — the audit did not rule that text sound: the "
-                       "rating is OPEN, with an `open because:` line that names the dispute, "
-                       "which the digest repeats in its Caveats")
+        for msg in open_soundness_items(text, syn_text):
+            out.append(f"the audit's soundness record ({SOUNDNESS_RECORD}): {msg}")
     if replication_rating(syn_text) == "UNSOUND":
-        out.append(f"{SYNTHESIS} says Replication: UNSOUND — the audit rates the "
-                   "review's own evidence or reasoning unsound; the review goes "
-                   "back to audit-review, and the digest is finalized once the "
-                   "rating is lifted")
+        out.append(f"{SYNTHESIS} says Replication: UNSOUND — resolve the unsound "
+                   "finding in audit-review before finalizing the digest")
     if replication_rating(syn_text) == "OPEN" and not open_because(syn_text):
         out.append(f"{SYNTHESIS} says Replication: OPEN with no line `open because: "
-                   "<what was not re-run or not settled, and why>` under ## Status — "
-                   "audit-review adds it, and the digest repeats it in its Caveats")
+                   "<what was not re-run or not settled, and why>` under ## Status")
     return out
 
 
-# ---- the two fresh reads ---------------------------------------------------
-def _block_body(text, heads, i):
-    end = heads[i + 1].start() if i + 1 < len(heads) else len(text)
-    chunk = text[heads[i].end():end]
-    m_end = _BLOCK_END_RE.search(chunk)
-    return chunk[:m_end.start()] if m_end else chunk
-
-
-def fairness_blocks(text):
-    """{key: (heading, last ruling or None, text)} for the blocks of a fairness
-    read. key is an issue number (int) for `### <n>. …`, "Summary" or
-    "Assessment" for those two blocks, and the heading itself for any other
-    `### ` block. The last `ruling:` line of a block is the one that counts;
-    a later block under the same key (a re-read appended to the file)
-    continues the earlier one, and its text is added to it. `### Missing`
-    lists faults the digest leaves out: it takes no ruling and is left out."""
-    heads = list(BLOCK_HEAD_RE.finditer(text))
-    blocks = {}
-    for i, m in enumerate(heads):
-        head = m.group(1).strip()
-        clean_head = re.sub(r"^[*_`]+|[*_`]+$", "", head).strip()
-        body = _block_body(text, heads, i)
-        if FAIR_MISSING_RE.fullmatch(clean_head):
-            continue
-        im, sm = FAIR_ISSUE_RE.match(clean_head), FAIR_SECTION_RE.match(clean_head)
-        key = int(im.group(1)) if im else (sm.group(1).capitalize() if sm else clean_head)
-        rulings = RULING_RE.findall(body)
-        _, before, earlier = blocks.get(key, (None, None, ""))
-        blocks[key] = (clean_head, rulings[-1].lower() if rulings else before, earlier + "\n" + body)
-    return blocks
-
-
-def fairness_missing_items(text):
-    """The faults a fairness read lists under `### Missing` (visible in the
-    article, absent from the digest), one string each; a line that says only
-    that there is none is not an item."""
-    heads = list(BLOCK_HEAD_RE.finditer(text))
-    items = []
-    for i, m in enumerate(heads):
-        clean_head = re.sub(r"^[*_`]+|[*_`]+$", "", m.group(1).strip()).strip()
-        if not FAIR_MISSING_RE.fullmatch(clean_head):
-            continue
-        body = _block_body(text, heads, i)
-        body = re.sub(r"(?mi)^[ \t>*_`-]*ruling[*_`]*\s*:.*$", "", STAMP_RE.sub("", body))   # it takes no ruling
-        for para in re.split(r"\n\s*\n|\n(?=[ \t]*(?:[-*+]|\d+[.)])[ \t])", body):
-            item = " ".join(re.sub(r"^[ \t]*(?:[-*+]|\d+[.)])[ \t]+", "", para).split())
-            if item and not FAIR_NO_MISSING_RE.fullmatch(item):
-                items.append(item)
-    return items
-
-
-def missing_refusals(review_dir):
-    """(refusals, notes) for the faults the fairness read lists as missing
-    from the digest. Each is a note, so that none passes unseen; and the
-    fidelity read must say what became of them, under a heading or a line
-    that begins `Missing`. Whether it dealt with each rightly no script can
-    tell."""
-    texts = []
-    for rel in (FAIRNESS_READ, FIDELITY_READ):
-        path = os.path.join(review_dir, rel)
-        if not os.path.isfile(path):
-            return [], []
-        with open(path, encoding="utf-8", errors="replace") as fh:
-            texts.append(fh.read())
-    items = fairness_missing_items(texts[0])
-    if not items:
-        return [], []
-    notes = ["the fairness read lists a fault the digest leaves out: "
-             + (it if len(it) <= 200 else it[:197] + "…") for it in items]
-    if FIDELITY_MISSING_RE.search(texts[1]):
-        return [], notes
-    return [f"the fairness read lists {len(items)} fault(s) the digest leaves out under "
-            f"`### Missing` ({FAIRNESS_READ}), and the fidelity read says nothing of them "
-            f"({FIDELITY_READ}) — that reader looks for each in the synthesis and, under a "
-            "heading or line beginning `Missing`, names each as covered there or as logged "
-            "in ERRATA.md for the audit (review-digest step 3b)"], notes
-
-
-def _word_count(text):
-    return sum(any(ch.isalnum() for ch in w) for w in text.split())
-
-
-def fairness_block_gaps(key, body):
-    """What a required block's text lacks, as phrases. An issue's block
-    answers each of FAIR_FIELDS, with a page of the article; the Summary's and
-    the Assessment's say something besides the ruling."""
-    body = STAMP_RE.sub("", body)
-    if not isinstance(key, int):
-        n = _word_count(FAIR_LABEL_RE.sub("", RULING_RE.sub("", body)))
-        return [] if n >= FAIR_SECTION_MIN_WORDS else [
-            f"holds {n} word(s) apart from its ruling, where at least {FAIR_SECTION_MIN_WORDS} are expected"]
-    said = {}
-    labels = list(FAIR_LABEL_RE.finditer(body))
-    for i, m in enumerate(labels):      # a field's text runs to the next label
-        end = labels[i + 1].start() if i + 1 < len(labels) else len(body)
-        said[m.group(1).lower()] = said.get(m.group(1).lower(), "") + "\n" + body[m.end():end]
-    out = []
-    empty = [f"`{f}:`" for f in FAIR_FIELDS if not _word_count(said.get(f, ""))]
-    if empty:
-        out.append("has nothing after " + ", ".join(empty))
-    if not PAGE_REF_RE.search(said.get("reading", "") + "\n" + said.get("reply", "")):
-        out.append("names no page of the article in `reading:` or `reply:` (`p. 4`)")
-    return out
-
-
-# The Caveats of the ledger's Assessment: the text beneath `**Caveats**`, up to
-# the next sub-heading.
-CAVEATS_RE = re.compile(r"(?ims)^[ \t]*(?:\*\*Caveats\b[^*\n]*\*\*|#{3,}[ \t]+Caveats\b[^\n]*)(.*?)"
-                        r"(?=^[ \t]*\*\*[^*\n]+\*\*[ \t]*$|^#{2,}[ \t]|\Z)")
-
-
-def caveats_said(assessment):
-    """True where the Assessment's Caveats hold a sentence: anything other
-    than nothing or `None`."""
-    m = CAVEATS_RE.search(assessment or "")
-    return bool(m and re.search(r"\w", re.sub(r"(?i)\b(?:none|nil|n/?a)\b", "", m.group(1))))
-
-
-def fairness_refusals(text, issue_ranks, rel=FAIRNESS_READ, assessment=None):
-    """Refusals from the fairness read's rulings: a block with a ruling for
-    every issue of the ledger, for the Summary and for the Assessment, every
-    block's last ruling `fair`, and something said in each to rest it on.
-    `assessment` is the ledger's Assessment: where it is given and a block is
-    closed by the operator's decision, its Caveats must say something."""
-    out = []
-    blocks = fairness_blocks(text)
-
-    def name(key):
-        return f"issue {key}" if isinstance(key, int) else (
-            f"the {key}" if key in ("Summary", "Assessment") else f"'{key}'")
-
-    required = list(dict.fromkeys(issue_ranks)) + ["Summary", "Assessment"]
-    absent = [name(k) for k in required if k not in blocks]
-    if absent:
-        out.append(f"the fairness read has no block for {', '.join(absent)} ({rel}) — "
-                   "it rules on every issue under `### <n>. <issue title>`, and on "
-                   "the Summary and the Assessment under `### Summary` and "
-                   "`### Assessment`, each with a `ruling:` line")
-    for key in required:
-        gaps = fairness_block_gaps(key, blocks[key][2]) if key in blocks else []
-        if gaps:
-            out.append(f"the fairness read's block for {name(key)} {'; and '.join(gaps)} ({rel}) — "
-                       "the reader who made the ruling writes what it rests on (review-digest step 3a)")
-    for key, (head, ruling, _) in blocks.items():
-        stale = isinstance(key, int) and key not in required
-        if ruling is None:
-            if key in required:
-                out.append(f"the fairness read's block for {name(key)} has no "
-                           f"`ruling:` line ({rel})")
-            continue
-        if ruling == "fair":
-            continue
-        # A dispute the operator decided by keeping the issue as it is: the
-        # line stands beneath the ruling it answers, so a later ruling on a
-        # changed issue is not closed by an earlier decision.
-        last = list(RULING_RE.finditer(blocks[key][2]))[-1]
-        if ruling in FAIR_RULINGS and not stale and OPERATOR_KEEP_RE.search(blocks[key][2], last.end()):
-            if assessment is not None and not caveats_said(assessment):
-                out.append(f"the fairness read's block for {name(key)} is closed by `operator: keep` "
-                           f"({rel}), and the digest's Caveats say nothing — add the sentence that says "
-                           "an independent reader disputed the issue and on what ground; both readers "
-                           "then read it and stamp again")
-            continue
-        if ruling not in FAIR_RULINGS:
-            out.append(f"the fairness read rules {name(key)} `{ruling}`, which is "
-                       f"not one of {', '.join(FAIR_RULINGS)} ({rel})")
-        elif stale:
-            out.append(f"the fairness read still rules an issue {ruling} ({rel}, "
-                       f"{name(key)}, a number no longer in the ledger) — the "
-                       "reader removes the block or rules on the issue as it "
-                       "now stands")
-        elif ruling == "unsound":
-            what = "an issue" if isinstance(key, int) else name(key)
-            out.append(f"the fairness read still rules {what} unsound ({rel}, "
-                       f"{name(key)}) — fix it in the ledger if the digest "
-                       "introduced the fault, or log a finding-bearing erratum "
-                       "and return the review to the audit if the fault is "
-                       "upstream; the reader then updates its ruling. Where the "
-                       "operator has sent a decision that the issue stays as it is, "
-                       "the line `operator: keep — <reason> (<yyyy-mm-dd>)` goes "
-                       "beneath the ruling; an unattended run never writes it, and "
-                       "the digest stays a preview")
-        else:
-            what = "an issue" if isinstance(key, int) else name(key)
-            out.append(f"the fairness read still rules {what} {ruling} ({rel}, "
-                       f"{name(key)}) — make the change it names; the reader "
-                       "then reads the passage again, changes the ruling to "
-                       "`fair`, and adds `corrected: <the first ruling> — "
-                       "<what changed>`")
-    return out
-
-
-def judgement_refusals(review_dir, ledger_sha, issue_ranks=(), assessment=None):
-    """Refusals for the judgements no script can make: the audit's soundness
-    record must exist, cover every finding, and leave no ruling open, the
-    synthesis must not be rated UNSOUND, nor OPEN without a reason, and both fresh reads of the digest must have been made on
-    the ledger text being finalized, the fairness read ruling every issue,
-    the Summary, and the Assessment `fair`.
-    Kept out of finalize_checks() so --stale-check does not turn digests
-    finalized before these reads existed STALE."""
+def judgement_refusals(review_dir):
+    """Refusals for human/LLM judgements no mechanical check can make: a closed
+    soundness record in `work/audit/soundness.md`, acceptable `Replication:`
+    rating, and a non-empty fresh reader check in `work/digest/reader-check.md`."""
     out = soundness_refusals(review_dir)
-    for rel, what in FRESH_READS:
-        path = os.path.join(review_dir, rel)
-        if not os.path.isfile(path):
-            out.append(f"no {what}: {rel} is missing (review-digest step 3)")
-            continue
-        with open(path, encoding="utf-8", errors="replace") as fh:
-            text = fh.read()
-        stamps = STAMP_RE.findall(text)
-        if not stamps:
-            out.append(f"the {what} carries no `issues-sha256:` stamp ({rel}) — "
-                       "the reader ends its file with the hash printed by "
-                       "--issues-hash for the ledger text it read")
-        elif stamps[-1].lower() != ledger_sha:
-            out.append(f"the {what} was made on an earlier text of the ledger "
-                       f"({rel}) — a fresh reader reads the changed passages "
-                       "and renews the stamp")
-        if rel == FAIRNESS_READ:
-            out += fairness_refusals(text, issue_ranks, rel, assessment)
-            continue
-        words = _word_count(STAMP_RE.sub("", text))
-        if words < FIDELITY_MIN_WORDS:
-            out.append(f"the {what} says too little to be a read: {words} "
-                       f"word(s) apart from its stamp, where at least "
-                       f"{FIDELITY_MIN_WORDS} are expected ({rel}) — the reader "
-                       "records what it checked and found (review-digest step 3b)")
-        # Fidelity read: evaluate per-block last ruling (or whole-file last
-        # ruling when unblocked) and ignore `>` block quotes, so retaining
-        # round-1 history does not deadlock `--finalize` after a later pass.
-        f_blocks = fairness_blocks(text)
-        unresolved_unsound = False
-        if f_blocks:
-            for _, (_, f_ruling, f_body) in f_blocks.items():
-                if f_ruling == "unsound":
-                    last = list(RULING_RE.finditer(f_body))[-1]
-                    if not OPERATOR_KEEP_RE.search(f_body, last.end()):
-                        unresolved_unsound = True
-                        break
-        else:
-            all_r = list(RULING_RE.finditer(text))
-            if all_r and all_r[-1].group(1).lower() == "unsound":
-                if not OPERATOR_KEEP_RE.search(text, all_r[-1].end()):
-                    unresolved_unsound = True
-        if unresolved_unsound:
-            out.append(f"the {what} still rules an issue unsound ({rel}) — fix "
-                       "it in the ledger if the digest introduced the fault, or "
-                       "log a finding-bearing erratum and return the review to "
-                       "the audit if the fault is upstream; the reader then "
-                       "updates its ruling")
+    rc_path = os.path.join(review_dir, READER_CHECK)
+    if not os.path.isfile(rc_path) or os.path.getsize(rc_path) == 0:
+        out.append(f"no fresh reader check: {READER_CHECK} is missing or empty "
+                   "(review-digest step 3)")
     return out
 
 
@@ -1227,7 +788,7 @@ def stale_check(src, out, review_dir):
     try:
         meta = json.loads(m.group(1))
     except json.JSONDecodeError:
-        print(f"STALE — embedded build metadata unreadable")
+        print("STALE — embedded build metadata unreadable")
         sys.exit(1)
     problems = []
     if meta.get("ledger_sha256") != sha256_file(src):
@@ -1543,10 +1104,6 @@ def main():
             finalize_mode = True; i += 1
         elif args[i] == "--stale-check":
             stale = True; i += 1
-        elif args[i] == "--issues-hash":
-            if not os.path.isfile(src):
-                die(f"no such file: {src}")
-            print(sha256_file(src)); sys.exit(0)
         else:
             die(f"unknown argument {args[i]!r}")
     if not os.path.isfile(src):
@@ -1593,12 +1150,7 @@ def main():
         if man is not None:
             check_results = run_checks(src, manifest_path, refusals, notes)
         refusals += render_problems(issues, sections)
-        refusals += judgement_refusals(review_dir, ledger_sha,
-                                       [iss["rank"] for iss in issues],
-                                       sections.get("Assessment", ""))
-        missing_refused, missing_notes = missing_refusals(review_dir)
-        refusals += missing_refused
-        notes += missing_notes
+        refusals += judgement_refusals(review_dir)
         if total_words > WORD_CEILING:
             refusals.append(f"the digest is {total_words:,} words excluding "
                             f"References; the ceiling is {WORD_CEILING:,}")

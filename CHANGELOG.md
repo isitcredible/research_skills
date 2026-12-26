@@ -8,6 +8,67 @@ from `0.9.13` onward this file is the sole release log.
 
 Below 1.0 any release may change what the skills require of a run.
 
+## 0.10.1 — 2026-12-26
+
+Adds an unscripted investigative stage (`review/investigate/`) between
+`code-and-data` and `claims`, and strips seven compliance layers added in
+`0.9.21` while keeping all soundness substance (the seven soundness questions,
+claim kinds, the equal bar in both directions, and checking the digest against
+the published article):
+
+- **New Stage 3 investigative pass (`review/investigate/SKILL.md`,
+  `review/paper/SKILL.md`, `review/code-and-data/SKILL.md`,
+  `review/references/coordinator-protocol.md`).** Moves `review` from five
+  stages to six. After `code-and-data` unpacks the deposit and runs the
+  diagnostic modules, a fresh verdict-tier agent reads the published article
+  alongside the raw data and first-pass surprises to trace anomalies to root
+  causes, check raw descriptive and accounting reality, join files inspected
+  separately by modules, and test outside-frame leads passed from `paper`.
+  Promoted findings (`INV1, INV2, …`) enter `claims`, `challenge`, and
+  `verdict` under the same rebuild and soundness bar; `## Threads checked and
+  cleared` records the full denominator of exploratory threads that turned out
+  benign or already covered. Pre-`0.10` jobs remain backwards-compatible in
+  `build_challenge_packet.py` and `check_manifest.py` (which gates
+  `review/investigate-REPORT.md` when `00_INTAKE.md` declares suite version
+  `>= 0.10`); `check_suite_version.py` allows new minor/major series to start
+  at `.1` as well as `.0`.
+- **Exception-based soundness audit and no backwards-propagation into old stage
+  reports (`audit-review/SKILL.md`, `review/scripts/check_manifest.py`,
+  `review-digest/scripts/render_digest.py`).** Keeps all seven soundness
+  questions across all findings, claims, and the review as a whole, while
+  replacing the mandatory 10-field-per-item form and its duplicated parser with
+  a concise three-section `work/audit/soundness.md` (`## Overall assessment`,
+  `## Findings and claims requiring changes` for actual faults or borderline
+  items only, and `## Standing findings and claims`). Fixes apply to the
+  authoritative outputs (`SYNTHESIS.md` and CSV ledgers) without chasing
+  wording tweaks or withdrawn IDs back into historical stage/module reports or
+  challenge reports; removed `standing_finding_ids` from both gate scripts and
+  removed the re-audit temporary `INTERIM`/`OPEN` status flip.
+- **Single fresh digest reader and no stamp or pause deadlocks
+  (`review-digest/SKILL.md`, `audit-review/SKILL.md`,
+  `review/references/coordinator-protocol.md`,
+  `review-digest/scripts/render_digest.py`).** Collapses the separate fairness
+  and fidelity digest readers into one fresh verdict-tier reader writing
+  `work/digest/reader-check.md` (reading the published article first for
+  fairness, then `SYNTHESIS.md` and `claim-ledger.csv` for fidelity). Removes
+  `issues-sha256:` stamps (`--issues-hash`), the ban on proposing replacement
+  wording, micro-formatting word-count/page-regex gates, `operator: keep`, and
+  hard round caps that froze runs over minor slips. Mechanical slips are fixed
+  directly against primary files; only genuine finding-bearing upstream faults
+  return to `audit-review`.
+- **Lighter CSV and challenge-packet gates (`review/scripts/check_manifest.py`,
+  `review/scripts/build_challenge_packet.py`, `review/SKILL.md`,
+  `review/references/construction-validity.md`, `review/claims/SKILL.md`,
+  `review/references/chain-map-protocol.md`,
+  `review/modules/measurement-diagnostics/SKILL.md`).** Keeps all substantive
+  Rule 8 paired-difference and sensitivity rules while removing the brittle
+  free-text mini-DSL regex compiler (`matters:`/`movement:`/`case:`,
+  `test: <row>` parsing inside `evidence`, bare single-word `status` failures,
+  literal `Transmission (J1):` warnings, and `exempt: outcome is a single
+  figure` — `moments.json` files with `N = 1` on both sides now skip SD, min,
+  and max automatically). Challenge Packet Section 3b surfaces `row_role`,
+  `notes`, and full perturbation-group member rows directly to `challenge`.
+
 ## 0.9.25 — 2026-12-26
 
 Fixes for the IV-diagnostics inference gate and the spelled-out cluster-count

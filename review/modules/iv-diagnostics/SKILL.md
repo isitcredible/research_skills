@@ -184,8 +184,8 @@ not run IV diagnostics on an OLS paper to fill a checklist.
 - **A rebuilt variable in an instrumented regression.** Where the review
   rebuilds a constructed variable the regression uses (a recoded treatment
   series, another deflator), record two rows: the variable itself, as a
-  measurement (`change:`, `../measurement-diagnostics/SKILL.md`), and the
-  regression run on it (`movement:`, Rule 8). Test the movement in each
+  measurement (before/after change, `../measurement-diagnostics/SKILL.md`), and the
+  regression run on it (paired-difference movement, Rule 8). Test the movement in each
   regression the variable enters. A rebuilt treatment does not enter the
   reduced form, which therefore cannot move and would record every recoding
   as stable: test the movement in the first stage, where what matters is the

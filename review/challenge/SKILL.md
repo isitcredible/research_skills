@@ -1,7 +1,7 @@
 ---
 name: challenge
 description: >-
-  Fourth review stage, run by a fresh agent: test the review's evidence and its
+  Fifth review stage, run by a fresh agent: test the review's evidence and its
   reasoning in both directions — where the review errs against the authors and
   where it errs in their favour. Read the paper, rebuild the evidence from the
   pristine deposit and the printed page, test whether each finding follows from
@@ -44,7 +44,7 @@ Keep each agent under ~100 tool calls; at the limit, list remaining items under 
 - Mis-specified tests or tests the claim's kind does not owe; review repairs that move the baseline (diff against unmodified deposit).
 - Observed/post-hoc power or MDE evaluated at the estimate's own point value; low-power/degenerate tests called "collapses"; movement judged by CI overlap instead of paired differences (`../SKILL.md` Rule 8; estimand corrections remain exempt unless mislabelled).
 - Statistically significant estimates treated as refuting negligibility when the 90 per cent equivalence interval lies inside $\pm\delta$ (`../references/claim-grading-cases.md` §5).
-- Section 3b reviewer degrees of freedom (`../references/construction-validity.md`): `stacked` rows without parents; selective reporting in a `perturbation_group`; unannotated contemporaneous/post-treatment added controls; nested subsamples; 4+-cluster exclusions without paired interactions; inflated SEs called a collapse; untested variants cited as stable/moved; misassigned `rebuttal` rows; recorded cases contradicted by their figures or qualitative `matters:`.
+- Section 3b reviewer degrees of freedom (`../references/construction-validity.md`): `stacked` rows without parents; selective reporting in a `perturbation_group` or across `review/investigate-REPORT.md` (read its `## Threads checked and cleared` alongside `## Findings`); unannotated contemporaneous/post-treatment added controls; nested subsamples; 4+-cluster exclusions without paired interactions; inflated SEs called a collapse; untested variants cited as stable/moved; misassigned `rebuttal` rows; movement classifications contradicted by their paired-difference figures.
 - Misquoted or de-qualified claims; author disclosures/justifications treated as omissions; hedged conjectures (§1), conditional estimates (§2), measurements (§6), or interpretations (§3) graded under the wrong rubric; descriptive chain-map shares or untested stories called `tested` breaks.
 
 **Errors in the authors' favour:**

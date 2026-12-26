@@ -51,7 +51,7 @@ Tests whether code matches text (A), the deposit reproduces print (B), data matc
 
 **Source status:** assign bare `SOURCE_CHECKED`, `PARTIAL`, `INTERNAL_ONLY`, `BLOCKED`, or `NOT_APPLICABLE` in `coverage_status`. Never say "the data passed" while any chain is open.
 
-**Construction choices:** quantify every construction choice reaching estimation (strata, weights, linkage) in `battery-manifest.csv`/`results.csv`. A rebuilt variable used in estimation gets two rows: the variable (`change:`) and the estimate (`movement:`, Rule 8; see `../modules/iv-diagnostics/SKILL.md` for IV).
+**Construction choices:** quantify every construction choice reaching estimation (strata, weights, linkage) in `battery-manifest.csv`/`results.csv`. A rebuilt variable used in estimation gets two rows: the rebuilt variable (before/after change) and the estimate run on it (paired-difference movement, Rule 8; see `../modules/iv-diagnostics/SKILL.md` for IV).
 
 **Five-rung evidence ladder** (report in `code-and-data-REPORT.md`; `verdict` inherits the rung):
 1. documentation gap; 2. verified error; 3. undisclosed discretion; 4. misrepresentation; 5. fabrication.
@@ -110,4 +110,4 @@ Loops follow `../references/simulation-harness.md`.
 
 - `review/code-and-data-REPORT.md` (`../assets/report-template.md`, findings `C1, C2, …`): code vs text (feasibility, discretionary choices), reproduction (with fast-copy timings), data audit (ladder rung and findings), and battery.
 - `formula-map.csv`, `battery-manifest.csv`, `results.csv`, `source-coverage.csv`, `module-walk.md`, and fired module reports.
-- Named feasible unresolved verdict-bearing items (run each or get an operator waiver) and leads for `claims`.
+- Named feasible unresolved verdict-bearing items (run each or get an operator waiver) and leads for `investigate` (especially surprising estimate movements, unresolved anomalies, broken bounds, and cross-file puzzles) and `claims`.
