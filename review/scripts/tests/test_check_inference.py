@@ -531,9 +531,19 @@ class InferenceGateTest(unittest.TestCase):
             "WCR-S p = 0.04; residuals follow AR(p) errors; effective F = 12.1\n",
             "Null-imposed AR confidence set with ordinary CR1 clustered errors; effective F = 12.1\n",
             "The jackknife AR set was not computed; effective F = 12.1\n",
+            "The jackknife AR set has not been computed; effective F = 12.1\n",
+            "WCR-S p=.03; no Anderson-Rubin set is available; effective F = 12.1\n",
+            "WCR-S p=.03. No Anderson-Rubin set is available. Effective F = 12.1\n",
+            "WCR-S p=.03, and no Anderson-Rubin set is available; effective F = 12.1\n",
+            "The jackknife AR set is unavailable; effective F = 12.1\n",
+            "The jackknife AR set cannot be computed; effective F = 12.1\n",
             "Could not compute WCR-S Anderson-Rubin CI; effective F = 12.1\n",
             "No jackknife AR set reported; effective F = 12.1\n",
             "Jackknife VtF: omitted; effective F = 12.1\n",
+            "Jackknife AR: —; effective F = 12.1\n",
+            "| Method | Result |\n| --- | --- |\n| Jackknife AR | not computed |\nEffective F = 12.1\n",
+            "| Method | Clusters | Result |\n| --- | --- | --- |\n| Jackknife AR | 20 | was not computed |\nEffective F = 12.1\n",
+            "| Spec | Jackknife AR | Jackknife VtF |\n| --- | --- | --- |\n| (1) | not computed | omitted |\nEffective F = 12.1\n",
         ):
             rep.write_text(bad_line)
             code, out = run(self.root)
@@ -545,6 +555,14 @@ class InferenceGateTest(unittest.TestCase):
             "Delete-one-cluster jackknife AR set is unbounded (does not exclude zero); effective F = 4.5\n",
             "Jackknife AR set computed after dropping missing rows; effective F = 12.1\n",
             "Randomization inference on the Anderson-Rubin statistic p = 0.08; effective F = 9.2\n",
+            "Jackknife AR set [0.1, 0.9]; VtF not reported; effective F = 12.1\n",
+            "Jackknife AR set is unbounded; VtF not reported; effective F = 4.5\n",
+            "Jackknife AR set [0.1, 0.9]. VtF was not computed. Effective F = 12.1\n",
+            "WCR-S Anderson-Rubin test cannot reject zero (p = 0.32); effective F = 12.1\n",
+            "| Spec | AR | VtF |\n| --- | --- | --- |\n| (1) | Jackknife AR [0.1, 0.9] | VtF not reported |\nEffective F = 12.1\n",
+            "| Spec | Jackknife AR | Jackknife VtF |\n| --- | --- | --- |\n| (1) | [-0.2, 0.8] | not reported |\nEffective F = 12.1\n",
+            "| Method | Clusters | Result | Notes |\n| --- | --- | --- | --- |\n| Jackknife AR | 20 | [-0.2, 0.8] | — |\nEffective F = 12.1\n",
+            "| Test | Estimator | 95% CI |\n| --- | --- | --- |\n| Anderson-Rubin | WCR-S | [-0.2, 0.8] |\nEffective F = 12.1\n",
         ):
             rep.write_text(good_line)
             code, out = run(self.root)

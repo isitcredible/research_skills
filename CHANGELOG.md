@@ -8,6 +8,26 @@ from `0.9.13` onward this file is the sole release log.
 
 Below 1.0 any release may change what the skills require of a run.
 
+## 0.9.25 — 2026-12-26
+
+Fixes for the IV-diagnostics inference gate and the spelled-out cluster-count
+exemption:
+
+- **Clause- and table-aware IV-diagnostics check
+  (`review/scripts/check_inference.py`).** F7 now evaluates prose lines clause
+  by clause (splitting on semicolons and sentence breaks) and Markdown tables
+  per cell and column rather than across whole lines, fixes the `"has/have not
+  been computed"` typo and bare `"no Anderson-Rubin/AR/VtF"` negation patterns,
+  and stops companion disclaimers (such as `"Jackknife AR set [0.1, 0.9]; VtF
+  not reported"`) from rejecting valid Anderson–Rubin sets while rejecting
+  missing-test lines such as `"WCR-S p=.03; no Anderson-Rubin set is available"`
+  and `"The jackknife AR set has not been computed"`.
+- **Spelled-out cluster-count boundary (`review/scripts/check_manifest.py`).**
+  Added hyphen and tens-word lookbehinds on the 1–3 cluster exemption so
+  compound spelled-out counts such as `"twenty-three clusters dropped"` or
+  `"thirty two clusters omitted"` no longer suppress the Check 13 interaction
+  warning.
+
 ## 0.9.24 — 2026-12-26
 
 Closed handoff leaks between review stages and the digest, added raw-data and

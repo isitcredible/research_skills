@@ -481,6 +481,122 @@ def has_nonnull_fe_arg(call_text):
     return False
 
 
+_VJK_NA = re.compile(r"[*_`]*(?:VtF|AR|Anderson.?Rubin)[- ]*jackknife[*_`]*:\s*not applicable", re.I)
+_VJK = re.compile(
+    r"VtF.*(jackknif|CV3)|(jackknif|CV3).*VtF|"
+    r"boottest[^\n]*(?:\bar\b[^\n]*\bjk\b|\bjk\b[^\n]*\bar\b)|"
+    r"(?:jackknif|CV3|WCR-S|delete-one-shock|delete-one-cluster|randomi[sz]ation\s+inference|permutation|\bRI\b).*(?:Anderson.?Rubin|\bAR\b(?!\s*\(\s*[0-9pq]\b))|"
+    r"(?:Anderson.?Rubin|\bAR\b(?!\s*\(\s*[0-9pq]\b)).*(?:jackknif|CV3|WCR-S|delete-one-shock|delete-one-cluster|randomi[sz]ation\s+inference|permutation|\bRI\b)",
+    re.I,
+)
+_VJK_NEG = re.compile(
+    r"\b(?:was|were|is|are)\s+(?:not(?:\s+yet)?|never)\s+(?:computed|run|estimated|calculated|constructed|reported|available|feasible|possible|performed|produced|obtained|inverted)\b|"
+    r"\b(?:wasn't|weren't|isn't|aren't)\s+(?:computed|run|estimated|calculated|constructed|reported|available|feasible|possible|performed|produced|obtained|inverted)\b|"
+    r"\b(?:has|have|had)\s+(?:not|never)\s+been\s+(?:computed|run|estimated|calculated|constructed|reported|performed|produced|obtained|inverted)\b|"
+    r"\b(?:hasn't|haven't|hadn't)\s+been\s+(?:computed|run|estimated|calculated|constructed|reported|performed|produced|obtained|inverted)\b|"
+    r"\b(?:not\s+(?:yet\s+)?(?:computed|run|estimated|calculated|constructed|reported|available|feasible|possible|performed|produced|obtained|inverted)|"
+    r"never\s+(?:computed|run|estimated|calculated|constructed|reported|performed|produced|obtained|inverted)|uncomputed|unavailable|infeasible)\b|"
+    r"\b(?:was|were|is|are|been)\s+(?:missing|omitted|skipped|blocked|absent)\b|"
+    r":\s*(?:missing|omitted|skipped|blocked|none|n/?a|unavailable|infeasible|uncomputed)\b|"
+    r":\s*[—–-]+\s*$|"
+    r"\b(?:could\s+not|cannot|can't|couldn't|unable\s+to|failed\s+to|did\s+not|didn't|does\s+not|doesn't|do\s+not|don't|refused\s+to)\s+(?:be\s+)?"
+    r"(?:computed?|run|estimated?|calculated?|construct(?:ed)?|obtain(?:ed)?|produced?|reported?|perform(?:ed)?|invert(?:ed)?)\b|"
+    r"\b(?:no|without(?:\s+(?:a|an|any))?|lacks?|lacking)\s+(?:(?:null[- ]imposed|jackknife|CV3|WCR-S|delete-one-shock|delete-one-cluster|randomi[sz]ation|permutation|valid|robust)\s+){0,3}(?:VtF|AR|Anderson.?Rubin)\b|"
+    r"\b(?:omit(?:s|ted|ting)?|skip(?:s|ped|ping)?)\s+(?:the\s+)?(?:(?:null[- ]imposed|jackknife|CV3|WCR-S|delete-one-shock|delete-one-cluster)\s+){0,3}(?:VtF|AR|Anderson.?Rubin)\b",
+    re.I,
+)
+_F7_ABBREV = re.compile(
+    r"\b(?:e\.g|i\.e|vs|al|eq|eqs|fig|figs|tab|sec|col|cols|no|pp|p|dr|mr|mrs|ms|st|app|supp|cf|ref|approx|est)\.$",
+    re.I,
+)
+_F7_SENT_END = re.compile(r"[.!?]\s+(?=[A-Z`\"*_(\[])")
+_F7_MD_SEP = re.compile(r"^\s*\|?(?:\s*:?-{2,}:?\s*\|)+\s*:?-{2,}:?\s*\|?\s*$")
+_F7_CELL_NEG = re.compile(
+    r"^\s*(?:not\s+(?:yet\s+)?(?:computed|run|estimated|calculated|constructed|reported|available|feasible|possible|performed|produced|obtained|inverted)|"
+    r"never\s+(?:computed|run|estimated|calculated|constructed|reported|performed|produced|obtained|inverted)|"
+    r"uncomputed|unavailable|infeasible|missing|omitted|skipped|blocked|none|n/?a|[—–-]+)?\s*$",
+    re.I,
+)
+_F7_RESULT_TOKEN = re.compile(
+    r"[\[(]\s*[-−–]?(?:\d*\.?\d+|∞|inf(?:inity)?)\s*,\s*[-−–]?(?:\d*\.?\d+|∞|inf(?:inity)?)\s*[\])]|"
+    r"\b(?:unbounded|empty(?:\s+set)?|entire\s+real\s+line)\b|"
+    r"\bp(?:-value)?\s*[=<>≤≥]\s*[0-9.]",
+    re.I,
+)
+_F7_OTHER_STAT = re.compile(r"\b(?:VtF|AR|Anderson.?Rubin|effective\s+F|F[_~]?eff|MOP)\b", re.I)
+
+
+def _f7_clauses(text):
+    """Split a line into clauses on semicolons and sentence breaks (skipping common abbreviations)."""
+    out = []
+    for part in text.split(";"):
+        start = 0
+        for m in _F7_SENT_END.finditer(part):
+            if part[m.start()] == "." and _F7_ABBREV.search(part[start:m.start() + 1]):
+                continue
+            seg = part[start:m.start() + 1].strip()
+            if seg:
+                out.append(seg)
+            start = m.end()
+        tail = part[start:].strip()
+        if tail:
+            out.append(tail)
+    return out
+
+
+def _f7_clause_ok(text):
+    return any(_VJK_NA.search(c) or (_VJK.search(c) and not _VJK_NEG.search(c)) for c in _f7_clauses(text))
+
+
+def _f7_following_cells_ok(cells, start_idx):
+    """Verify value cells after a table cell naming an F7 check without an inline result."""
+    saw_value = False
+    for nxt in cells[start_idx:]:
+        if _F7_OTHER_STAT.search(nxt):
+            return saw_value
+        if _F7_CELL_NEG.match(nxt) or _VJK_NEG.search(nxt):
+            return False
+        if _F7_RESULT_TOKEN.search(nxt):
+            return True
+        saw_value = True
+    return saw_value
+
+
+def f7_report_ok(txt):
+    """True when an IV-diagnostics report carries a non-negated jackknife/WCR-S AR or jackknife VtF result
+    (or an explicit `not applicable` waiver), evaluated per clause and per Markdown table cell/column."""
+    lines = txt.splitlines()
+    headers = None
+    for idx, line in enumerate(lines):
+        if _VJK_NA.search(line):
+            return True
+        if line.lstrip().startswith("|"):
+            cells = [c.strip() for c in line.strip().strip("|").split("|")]
+            if _F7_MD_SEP.match(line):
+                continue
+            if idx + 1 < len(lines) and _F7_MD_SEP.match(lines[idx + 1]):
+                headers = cells
+                continue
+            if headers:
+                for h, val in zip(headers, cells):
+                    if _VJK.search(h) and not _VJK_NEG.search(h) and not _F7_CELL_NEG.match(val) and not _VJK_NEG.search(val):
+                        return True
+            for i, cell in enumerate(cells):
+                if _f7_clause_ok(cell):
+                    if _F7_RESULT_TOKEN.search(cell) or _f7_following_cells_ok(cells, i + 1):
+                        return True
+                elif i + 1 < len(cells) and not _VJK_NEG.search(cell) and not _VJK_NEG.search(cells[i + 1]):
+                    pair = f"{cell} {cells[i + 1]}"
+                    if _VJK.search(pair) and not _VJK_NEG.search(pair):
+                        if _f7_following_cells_ok(cells, i + 2):
+                            return True
+        else:
+            headers = None
+            if _f7_clause_ok(line):
+                return True
+    return False
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--root", default=".")
@@ -725,28 +841,11 @@ def main():
     for p in ivr_cands:
         if p not in ivr and not is_excluded(p) and not stub(p):
             ivr.append(p)
-    vjk_na = re.compile(r"[*_`]*(?:VtF|AR|Anderson.?Rubin)[- ]*jackknife[*_`]*:\s*not applicable", re.I)
-    vjk = re.compile(
-        r"VtF.*(jackknif|CV3)|(jackknif|CV3).*VtF|"
-        r"boottest[^\n]*(?:\bar\b[^\n]*\bjk\b|\bjk\b[^\n]*\bar\b)|"
-        r"(?:jackknif|CV3|WCR-S|delete-one-shock|delete-one-cluster|randomi[sz]ation\s+inference|permutation|\bRI\b).*(?:Anderson.?Rubin|\bAR\b(?!\s*\(\s*[0-9pq]\b))|"
-        r"(?:Anderson.?Rubin|\bAR\b(?!\s*\(\s*[0-9pq]\b)).*(?:jackknif|CV3|WCR-S|delete-one-shock|delete-one-cluster|randomi[sz]ation\s+inference|permutation|\bRI\b)",
-        re.I,
-    )
-    vjk_neg = re.compile(
-        r"\b(?:was|were|is|are|been)\s+not\s+(?:computed|run|estimated|calculated|constructed|reported|available|feasible|possible|performed)\b|"
-        r"\b(?:not\s+(?:computed|run|estimated|calculated|constructed|reported|performed)|uncomputed)\b|"
-        r"\b(?:was|were|is|are)\s+(?:missing|omitted|skipped)\b|"
-        r":\s*(?:missing|omitted|skipped|none|n/?a)\b|"
-        r"\b(?:could\s+not|cannot|can't|unable\s+to|failed\s+to|did\s+not)\s+(?:compute|run|estimate|calculate|construct|obtain|produce|report|perform)\b|"
-        r"\bno\s+(?:jackknife|CV3|WCR-S|delete-one-shock|delete-one-cluster)\s+(?:VtF|AR|Anderson.?Rubin)\b",
-        re.I,
-    )
     eff = re.compile(r"(?:(?i:effective\s+F|F[_~]?eff\b|Montiel\s+Olea|Olea.{0,20}Pflueger|weakivtest|Effective-F:\s*not applicable)|\bMOP\b)")
     for p in ivr:
         rel = str(p.relative_to(root))
         txt = p.read_text(errors="ignore")
-        if not any(vjk_na.search(l) or (vjk.search(l) and not vjk_neg.search(l)) for l in txt.splitlines()):
+        if not f7_report_ok(txt):
             fails.append(f"F7 IV-diagnostics report without a jackknife/WCR-S Anderson-Rubin or jackknife VtF set: {rel}")
         if not any(eff.search(l) for l in txt.splitlines()):
             fails.append(f"F13 IV-diagnostics report without Montiel Olea-Pflueger effective F: {rel}")

@@ -1349,6 +1349,9 @@ class SensitivityDisciplineTest(ManifestSchemaTest):
             ("thirteen_c", "F5", "drop 13 clusters"),
             ("twentyone_c", "F6", "drop 21 clusters"),
             ("incidental_c", "F7", "sample has 3 clusters; drop north region"),
+            ("word_twentythree", "F8", "twenty-three clusters dropped"),
+            ("word_twentyone", "F9", "twenty-one clusters dropped"),
+            ("word_spaced", "F10", "thirty two clusters omitted"),
         )
         man = SENS_HEADER + "".join(
             f"{rid},{fam},h,drop clusters,work/out.txt,NA,done,clean,verdict-bearing,,,work/sub.json,,,"
@@ -1359,7 +1362,8 @@ class SensitivityDisciplineTest(ManifestSchemaTest):
         proc = self.run_manifest(man)
         self.assertNotIn("Check 13 (two_c): multi-unit", proc.stdout)
         self.assertNotIn("Check 13 (three_c): multi-unit", proc.stdout)
-        for rid in ("four_c", "twelve_c", "thirteen_c", "twentyone_c", "incidental_c"):
+        for rid in ("four_c", "twelve_c", "thirteen_c", "twentyone_c", "incidental_c",
+                    "word_twentythree", "word_twentyone", "word_spaced"):
             self.assertIn(f"Check 13 ({rid}): multi-unit subsample row has no paired interaction", proc.stdout)
 
     def test_subsample_without_moments_and_family_without_baseline_warn(self):
